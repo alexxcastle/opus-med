@@ -4,11 +4,11 @@
 
 Perform real cardiothoracic procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
 
-- **Live 3D Simulator:** https://opusmed.vercel.app
-- **Community Hub, Updates & Clinical Feedback:** https://opusmed.vercel.app/hub
+- **Live 3D Simulator:** https://opusmed.app
+- **Community Hub, Updates & Clinical Feedback:** https://opusmed.app/hub
 - **Direct Links:**
-  - Case 01 — Orthotopic Heart Transplantation (*Four Hours*, 58 steps): https://opusmed.vercel.app/?case=heart-transplant
-  - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA*, 42 steps): https://opusmed.vercel.app/?case=cabg
+  - Case 01 — Orthotopic Heart Transplantation (*Four Hours*, 58 steps): https://opusmed.app/?case=heart-transplant
+  - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA*, 42 steps): https://opusmed.app/?case=cabg
 - **Support Development:** https://buymeacoffee.com/alex.castle
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
@@ -71,4 +71,4 @@ Drop an MP4 clip at `assets/demo.mp4` (or set `VIDEO_EMBED_URL` near the bottom 
 This project's source code is licensed under the **PolyForm Noncommercial License 1.0.0** — see [LICENSE](./LICENSE) for the complete unmodified license text.
 
 - **Copyright:** Copyright (c) 2026 Alex Castle
-- **Commercial inquiries & institutional licensing:** Reach out via [X (@Alexxcastlee)](https://x.com/Alexxcastlee) or the [Opus Med Hub](https://opusmed.vercel.app/hub).
+- **Commercial inquiries & institutional licensing:** Reach out via [X (@Alexxcastlee)](https://x.com/Alexxcastlee) or the [Opus Med Hub](https://opusmed.app/hub).

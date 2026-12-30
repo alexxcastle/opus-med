@@ -120,7 +120,7 @@ function hubCard() {
                             fontSize: '18px',
                             fontWeight: 700,
                           },
-                          children: 'opusmed.vercel.app/hub',
+                          children: 'opusmed.app/hub',
                         },
                       },
                       {
