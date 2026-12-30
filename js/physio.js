@@ -57,10 +57,18 @@ export class Physio {
     const p = this.ph, sh = p < .16 ? 0 : p < .34 ? Math.sin((p - .16) / .18 * Math.PI / 2) : p < .58 ? Math.cos((p - .34) / .24 * Math.PI / 2) : 0;
     this.sys = Math.max(sh, 0) * this.amp; this.atr = G(p, .06, .05) * this.amp;
     const own = 1 - x.flow / 5;
-    const mapT = cpb && !x.wean ? 64 : rh === 'sick' ? (isCabg ? 68 : 61) : rh === 'sinus' ? 64 + 17 * own - x.over * 45 : rh === 'spegne' ? 20 : 5;
+    const cr = x.crisis || {};
+    let mapT = cpb && !x.wean ? 64 : rh === 'sick' ? (isCabg ? 68 : 61) : rh === 'sinus' ? 64 + 17 * own - x.over * 45 : rh === 'spegne' ? 20 : 5;
+    if (cr.dissection === 'active') mapT = x.aoHalted ? 58 : 36;
+    else if (cr.suckdown === 'active') mapT = Math.min(mapT, 47);
+    else if (cr.leak === 'active') mapT = x.hypo ? 45 : Math.min(mapT, 54);
+    else if (cr.tee_rv === 'active') mapT = Math.min(mapT, 50);
     this.dip = to(this.dip, 0, .25, dt); this.map = to(this.map, mapT - this.dip, 1.4, dt);
-    const cvT = cpb && !x.wean ? (D('lacci') && !D('lacci_off') ? 2 : 5) : rh === 'sinus' ? 8 + x.over * 40 : (isCabg ? 11 : 19);
+    let cvT = cpb && !x.wean ? (D('lacci') && !D('lacci_off') ? 2 : 5) : rh === 'sinus' ? 8 + x.over * 40 : (isCabg ? 11 : 19);
+    if (cr.suckdown === 'active') cvT = -4;
+    else if (cr.tee_rv === 'active') cvT = 18;
     this.cvp = to(this.cvp, cvT, 1.8, dt);
+    this.chatter = cr.suckdown === 'active' ? 1 : 0;
     const ap = !x.vent && !cpb; this.apnea = ap ? this.apnea + dt : 0;
     this.spo2 = to(this.spo2, ap && this.apnea > 9 ? 70 : cpb || x.vent ? (D('ino') || cpb ? 99 : 97) : 95, ap ? .05 : .5, dt);
     this.temp = to(this.temp, D('caldo') ? 37 : D('freddo') ? this.coolTemp : 36.4, .16, dt);
@@ -76,7 +84,7 @@ export class Physio {
     const stShift = this.procId === 'cabg' && r === 'sick' ? -.11 * G(p, .26, .04) : 0;
     return k * (.13 * G(p, .05, .022) - .12 * G(p, .135, .008 * w) + (r === 'sinus' ? 1 : .72) * G(p, .155, .0095 * w) - .24 * G(p, .178, .010 * w) + stShift + (r === 'sinus' ? .27 : -.18) * G(p, .40, .045));
   }
-  art(p) { const pul = this.amp * (1 - .92 * this.flow / 5), q = (p + .82) % 1; const s = q < .16 ? Math.sin(q / .16 * Math.PI / 2) : Math.exp(-(q - .16) * 2.6) + .16 * G(q, .36, .035); return this.map + (s - .52) * 62 * pul + (this.flow > .1 ? Math.sin(this.t * 14) * 1.3 : 0); }
+  art(p) { const pul = this.amp * (1 - .92 * this.flow / 5), q = (p + .82) % 1; const s = q < .16 ? Math.sin(q / .16 * Math.PI / 2) : Math.exp(-(q - .16) * 2.6) + .16 * G(q, .36, .035); const jit = this.chatter ? Math.sin(this.t * 37) * 5.5 : 0; return this.map + (s - .52) * 62 * pul + (this.flow > .1 ? Math.sin(this.t * 14) * 1.3 : 0) + jit; }
   get sbp() { return Math.round(this.map + 34 * this.amp * (1 - this.flow / 5)); }
   get dbp() { return Math.round(this.map - 18 * this.amp * (1 - this.flow / 5)); }
 }
@@ -85,7 +93,7 @@ export class Monitor {
   constructor(cv) { this.c = cv; this.g = cv.getContext('2d'); this.x = 0; this.last = {}; this.size(); }
   size() { const r = this.c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); this.w = r.width || 220; this.h = r.height || 132; this.c.width = this.w * d; this.c.height = this.h * d; this.g.setTransform(d, 0, 0, d, 0, 0); this.x = 0; this.g.clearRect(0, 0, this.w, this.h); this.last = {}; }
   draw(ph, dt) { const g = this.g, n = Math.max(1, Math.round(dt * 62)), H = this.h / 3; for (let i = 0; i < n; i++) { const nx = this.x + 1; if (nx > this.w) { this.x = 0; this.last = {}; continue; } g.clearRect(nx, 0, 9, this.h);
-      const p = ((ph.ph - (n - 1 - i) / n * dt * ph.hr / 60) % 1 + 1) % 1, Y = { e: ['#4be384', H * .72 - ph.ecg(p) * H * .62], a: ['#ff6253', H * 2 - 4 - clamp((ph.art(p) - 0) / 125, 0, 1) * (H - 6)], v: ['#5cc4ff', H * 3 - 5 - clamp((ph.cvp + (ph.rh === 'none' ? 0 : 1.6 * Math.sin(p * 6.28) + 1.1 * Math.sin(p * 12.6))) / 30, 0, 1) * (H - 8)] };
+      const p = ((ph.ph - (n - 1 - i) / n * dt * ph.hr / 60) % 1 + 1) % 1, cvJit = ph.chatter ? Math.sin(ph.t * 44 + i) * 3.8 : 0, Y = { e: ['#4be384', H * .72 - ph.ecg(p) * H * .62], a: ['#ff6253', H * 2 - 4 - clamp((ph.art(p) - 0) / 125, 0, 1) * (H - 6)], v: ['#5cc4ff', H * 3 - 5 - clamp((ph.cvp + cvJit + (ph.rh === 'none' ? 0 : 1.6 * Math.sin(p * 6.28) + 1.1 * Math.sin(p * 12.6))) / 30, 0, 1) * (H - 8)] };
       for (const k in Y) { const [c, y] = Y[k]; if (this.last[k] !== undefined) { g.strokeStyle = c; g.lineWidth = 1.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(this.x, this.last[k]); g.lineTo(nx, y); g.stroke(); } this.last[k] = y; } this.x = nx; } }
 }
 
@@ -103,4 +111,6 @@ export class Sound {
   thump(v = .5) { if (!this.a) return; this.tone(64, .20, v, 'sine', 34); this.hit(90, .10, v * .5); setTimeout(() => this.tone(80, .13, v * .55, 'sine', 42), 250); }
   beep(sp) { this.tone(620 + (sp - 85) * 22, .11, .10); } ok() { this.tone(740, .12, .05); setTimeout(() => this.tone(1110, .16, .05), 80); } bad() { this.tone(210, .35, .12, 'square', 130); } click() { this.hit(3200, .05, .25); } snip() { this.hit(4200, .06, .18); } clack() { this.hit(1500, .09, .5); this.tone(2100, .12, .04, 'triangle'); } shock() { this.hit(180, .28, 1.4); this.tone(90, .25, .4, 'square', 40); }
   flat(on) { if (!this.a) return; this.fl ??= this.osc('sine', 610, 0); this.fl.setTargetAtTime(on ? .05 : 0, this.a.currentTime, .05); }
+  alarm() { if (!this.a) return; this.tone(880, .14, .11, 'triangle'); setTimeout(() => this.tone(660, .16, .11, 'triangle'), 170); setTimeout(() => this.tone(880, .18, .12, 'triangle'), 360); }
+  chatter() { if (!this.a) return; this.hit(240, .06, .16); setTimeout(() => this.hit(190, .05, .14), 85); }
 }

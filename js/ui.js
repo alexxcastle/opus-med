@@ -108,10 +108,16 @@ export class UI {
     this.ordK = guide && n?.order && !G.x.wean ? n : null;
     for (const b of $('who').children) b.classList.toggle('cue', this.ordK?.who === b.dataset.w);
     const cnt = proc.PHASES.map(() => [0, 0]);
-    for (const a of proc.ACTIONS) { if (a.iff && !st.pfo) continue; cnt[a.ph][1]++; if (a.id in st.done) cnt[a.ph][0]++; }
+    for (const a of proc.ACTIONS) {
+      if (a.crisis) continue;
+      if (a.iff && !(a.iff === 'hasPFO' && st.pfo)) continue;
+      cnt[a.ph][1]++; if (a.id in st.done) cnt[a.ph][0]++;
+    }
     [...$('pha_s').children].forEach((l, i) => l.style.setProperty('--p', (cnt[i][1] ? cnt[i][0] / cnt[i][1] : 0) * 100 + '%'));
     $('pha_t').textContent = proc.PHASES[G.phase] || '';
     const bb = $('bench'); bb.hidden = !G.benchOk || st.mode === 'guida'; bb.textContent = st.bench ? 'Back to the field' : 'Go to back table';
+    const cardEl = $('card');
+    cardEl.classList.toggle('crisis', !!(n && n.crisis));
   }
 
   // --- ordini
@@ -119,10 +125,15 @@ export class UI {
     if (this.anc === b) return this.close();
     this.close(); const p = $('pop'), G = this.game, proc = this.proc;
     this.anc = b; b.setAttribute('aria-expanded', 'true');
-    const it = proc.ORDERS.find(o => o[0] === w)[1];
-    p.replaceChildren(...it.map(([k, t]) => {
-      const q = el('button', t); q.type = 'button';
-      const L = proc.ACTIONS.filter(a => a.order === k), dn = L.every(a => a.id in G.st.done);
+    const base = proc.ORDERS.find(o => o[0] === w)?.[1] || [];
+    const dyn = (proc.CRISIS_ORDERS?.[w] || [])
+      .filter(([, , ck]) => Array.isArray(ck) ? ck.some(k => G.st.crises?.[k] === 'active') : G.st.crises?.[ck] === 'active')
+      .map(([k, t]) => [k, t, true]);
+    const it = [...dyn, ...base.map(([k, t]) => [k, t, false])];
+    p.replaceChildren(...it.map(([k, t, isCr]) => {
+      const q = el('button', t, isCr ? 'pop-crisis' : undefined); q.type = 'button';
+      const L = proc.ACTIONS.filter(a => a.order === k && (!a.crisis || G.live(a) || a.id in G.st.done));
+      const dn = L.length > 0 && L.every(a => a.id in G.st.done);
       if (dn) { q.dataset.d = 1; q.append(el('span', 'done')); }
       if (this.ordK?.order === k) q.classList.add('cue');
       q.onclick = () => { sfx.select(); this.close(); G.order(k); }; return q;
@@ -132,7 +143,7 @@ export class UI {
   doses(a) {
     const p = $('pop'), b = [...$('who').children].find(q => q.dataset.w === a.who);
     this.anc = b;
-    const prompt = a.id === 'inotropi' || a.id === 'cplegia' ? 'With what?' : 'How much?';
+    const prompt = a.id === 'inotropi' || a.id === 'cplegia' || a.id === 'cr_rv_drug' ? 'With what?' : 'How much?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
       const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
@@ -235,7 +246,8 @@ export class UI {
   end(r) {
     const s = r.score, proc = this.proc, T = proc.endTitles;
     $('e_t').textContent = s >= 88 ? T[0] : s >= 70 ? T[1] : s >= 50 ? T[2] : T[3];
-    $('e_s').textContent = `${s} points out of 100, as ${r.mode === 'guida' ? 'resident' : 'chief surgeon'}${r.from ? `, starting from “${proc.PHASES[r.from]}”` : ''}.`;
+    const crTxt = r.crisesTotal ? ` · ${r.crisesHandled}/${r.crisesTotal} emergencies resolved` : '';
+    $('e_s').textContent = `${s} points out of 100, as ${r.mode === 'guida' ? 'resident' : 'chief surgeon'} · ${r.scenarioLabel || 'Basic'}${crTxt}${r.from ? `, starting from “${proc.PHASES[r.from]}”` : ''}.`;
     $('e_d').replaceChildren(...[
       [proc.clockMetricLabel, r.isch],
       ['Precision', r.prec + '%'],

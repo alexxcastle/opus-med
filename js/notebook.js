@@ -4,6 +4,7 @@
 // Clicking any live procedure flips forward onto its Operative Launch Sheet inside the notebook!
 
 import { sfx } from './sfx.js';
+import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario } from './scenarios.js';
 
 export function mountNotebook({
   container,
@@ -16,6 +17,8 @@ export function mountNotebook({
   hasSave,
   onOpenSources,
   openCaseId = null,
+  initialScenario = null,
+  onScenarioChange = null,
 }) {
   if (!container) return { sync() {}, setReady() {} };
 
@@ -46,6 +49,8 @@ export function mountNotebook({
   let turning = false;
   let flipTimer = 0;
   let plannedNotice = '';
+  let scenario = normalizeScenario(initialScenario || DEFAULT_SCENARIO());
+  const emitScenario = () => onScenarioChange?.(normalizeScenario(scenario));
 
   const ringsHtml = Array.from({ length: 11 }, () => '<span class="nb-ring"><i></i><u></u></span>').join('');
   container.innerHTML = `
@@ -98,6 +103,55 @@ export function mountNotebook({
       </div>`;
   }
 
+  function renderScenarioHTML(proc) {
+    const sc = scenario;
+    const comps = COMPLICATIONS.filter(c => c.cases.includes(proc.id));
+    let body = '';
+    if (sc.preset === 'basic') {
+      body = `<div class="nb-scen-note">Standard canonical sequence. No randomized intraoperative crises.</div>`;
+    } else if (sc.preset === 'advanced') {
+      const pills = comps.map(c => `<span class="nb-pill">${c.short} <b>${c.badge}</b></span>`).join('');
+      body = `
+        <div class="nb-scen-note">Randomized emergencies weighted by clinical incidence (poor aortic sutures also trigger leaks):</div>
+        <div class="nb-pills">${pills}</div>`;
+    } else {
+      const rows = comps.map(c => `
+        <label class="nb-chk">
+          <input type="checkbox" data-sc-flag="${c.id}"${sc.flags[c.id] ? ' checked' : ''}>
+          <span><strong>${c.title}</strong><em>${c.badge}</em></span>
+        </label>`).join('');
+      const pfoRow = proc.hasPFO ? `
+        <div class="nb-sc-sub">
+          <span>Donor PFO</span>
+          <div class="nb-mini-seg" role="group" aria-label="Donor PFO">
+            <button type="button" data-sc-pfo="auto" aria-pressed="${sc.pfo === 'auto'}">25%</button>
+            <button type="button" data-sc-pfo="on" aria-pressed="${sc.pfo === 'on'}">Always</button>
+            <button type="button" data-sc-pfo="off" aria-pressed="${sc.pfo === 'off'}">Off</button>
+          </div>
+        </div>` : '';
+      body = `
+        <div class="nb-sc-sub">
+          <span>Trigger mode</span>
+          <div class="nb-mini-seg" role="group" aria-label="Trigger mode">
+            <button type="button" data-sc-trig="always" aria-pressed="${sc.trigger === 'always'}">Drill (100%)</button>
+            <button type="button" data-sc-trig="incidence" aria-pressed="${sc.trigger === 'incidence'}">Weighted %</button>
+          </div>
+        </div>
+        <div class="nb-chks">${rows}</div>
+        ${pfoRow}`;
+    }
+    return `
+      <div class="nb-scen">
+        <div class="nb-sc-head"><span>Simulation scenario</span></div>
+        <div class="nb-seg" role="group" aria-label="Simulation scenario preset">
+          <button type="button" data-sc-preset="basic" aria-pressed="${sc.preset === 'basic'}">Basic</button>
+          <button type="button" data-sc-preset="advanced" aria-pressed="${sc.preset === 'advanced'}">Advanced</button>
+          <button type="button" data-sc-preset="custom" aria-pressed="${sc.preset === 'custom'}">Custom</button>
+        </div>
+        ${body}
+      </div>`;
+  }
+
   function renderDetailHTML(proc) {
     const saved = hasSave?.(proc.id);
     const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
@@ -107,6 +161,8 @@ export function mountNotebook({
         <div class="nb-l-meta">${proc.specialty} · ${proc.estTime}</div>
         <h3>${proc.title}</h3>
         <p class="nb-l-lead">${proc.lead}</p>
+
+        ${renderScenarioHTML(proc)}
 
         <div class="nb-launch-modes">
           <button type="button" class="nb-m-res" data-launch="guida"${disAttr}>
@@ -255,6 +311,43 @@ export function mountNotebook({
         }
       };
     });
+    root.querySelectorAll('[data-sc-preset]').forEach(btn => {
+      btn.onclick = () => {
+        const p = btn.dataset.scPreset;
+        if (scenario.preset === p) return;
+        sfx.tab();
+        scenario = { ...scenario, preset: p };
+        emitScenario();
+        renderCurrent();
+      };
+    });
+    root.querySelectorAll('[data-sc-trig]').forEach(btn => {
+      btn.onclick = () => {
+        const t = btn.dataset.scTrig;
+        if (scenario.trigger === t) return;
+        sfx.tab();
+        scenario = { ...scenario, trigger: t };
+        emitScenario();
+        renderCurrent();
+      };
+    });
+    root.querySelectorAll('[data-sc-pfo]').forEach(btn => {
+      btn.onclick = () => {
+        const v = btn.dataset.scPfo;
+        if (scenario.pfo === v) return;
+        sfx.tab();
+        scenario = { ...scenario, pfo: v };
+        emitScenario();
+        renderCurrent();
+      };
+    });
+    root.querySelectorAll('[data-sc-flag]').forEach(inp => {
+      inp.onchange = () => {
+        sfx.click();
+        scenario = { ...scenario, flags: { ...scenario.flags, [inp.dataset.scFlag]: inp.checked } };
+        emitScenario();
+      };
+    });
     root.querySelectorAll('[data-launch]').forEach(btn => {
       btn.onclick = () => {
         if (!ready || !detailCase) return;
@@ -262,7 +355,7 @@ export function mountNotebook({
         const mode = btn.dataset.launch;
         const sel = root.querySelector('#nb_from');
         const phase = sel ? +sel.value : 0;
-        onLaunch?.(detailCase.id, mode, phase);
+        onLaunch?.(detailCase.id, mode, phase, normalizeScenario(scenario));
       };
     });
     root.querySelectorAll('[data-resume]').forEach(btn => {

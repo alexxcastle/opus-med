@@ -1,7 +1,19 @@
 import { HEART_TRANSPLANT } from './heart-transplant.js';
 import { CABG } from './cabg.js';
+import { buildCrisisPack } from '../scenarios.js';
 
-export const CASES = [HEART_TRANSPLANT, CABG];
+function withCrises(proc) {
+  const pack = buildCrisisPack(proc.id);
+  return {
+    ...proc,
+    FAIL: { ...proc.FAIL, ...pack.FAIL },
+    ACTIONS: [...proc.ACTIONS, ...pack.ACTIONS],
+    SAY: { ...proc.SAY, ...pack.SAY },
+    CRISIS_ORDERS: pack.ORDERS,
+  };
+}
+
+export const CASES = [withCrises(HEART_TRANSPLANT), withCrises(CABG)];
 
 export const UPCOMING_CASES = [
   {

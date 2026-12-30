@@ -49,6 +49,9 @@ async function boot(data) {
     } catch { /* noop */ }
   };
 
+  let savedScenario = null;
+  try { savedScenario = JSON.parse(store.get(KEY + '-scenario') || 'null'); } catch { savedScenario = null; }
+
   // Mount notebook immediately at 0ms so user can browse/open cover while 3D theatre loads
   const notebook = mountNotebook({
     container: $('notebook'),
@@ -56,10 +59,12 @@ async function boot(data) {
     upcoming: UPCOMING_CASES,
     getActiveId: () => selectedId,
     onSelectCase: selectCase,
-    onLaunch: (id, mode, phase) => {
+    initialScenario: savedScenario,
+    onScenarioChange: (sc) => { store.set(KEY + '-scenario', JSON.stringify(sc)); },
+    onLaunch: (id, mode, phase, scenario) => {
       if (!G || !begin) return;
       if (id !== G.proc.id) selectCase(id);
-      begin(mode, phase);
+      begin(mode, phase, null, scenario);
     },
     onResume: (id) => {
       if (!G || !begin) return;
@@ -103,11 +108,11 @@ async function boot(data) {
 
   G.persist = s => { store.set(saveKey(G.proc.id), s); notebook.sync(); };
 
-  begin = (mode, phase, saved) => {
+  begin = (mode, phase, saved, scenario = null) => {
     tour.close();
     if (saved?.caseId && saved.caseId !== G.proc.id) selectCase(saved.caseId);
     snd.start(); $('start').scrollTop = 0;
-    G.start(mode, phase, saved);
+    G.start(mode, phase, saved, scenario);
     mon.size(); G.camSnap = true;
     if (G.st.flow) snd.pumpOn(1);
     tour.openOrIfFirstVisit();

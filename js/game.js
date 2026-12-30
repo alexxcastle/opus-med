@@ -3,29 +3,38 @@ import * as THREE from 'three';
 import { CASES } from './procedures/index.js';
 import { TOOLS, TB } from './tools.js';
 import { CAMS } from './scene.js';
+import { DEFAULT_SCENARIO, normalizeScenario, rollScenario, scenarioSummary } from './scenarios.js';
 const V3 = THREE.Vector3, { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-const fresh = (mode, proc) => ({
-  caseId: proc.id,
-  mode,
-  done: {},
-  part: {},
-  tr: {},
-  bites: {},
-  qs: {},
-  crank: 0,
-  pool: 0,
-  blood: 0,
-  err: [],
-  helps: 0,
-  isch: 0,
-  clock: 0,
-  perf: 0,
-  flow: 0,
-  vent: 1,
-  pfo: proc.hasPFO ? (Math.random() < .25 ? 1 : 0) : 0,
-  real: 0,
-});
+const fresh = (mode, proc, scenario = null, startPhase = 0) => {
+  const sc = normalizeScenario(scenario || DEFAULT_SCENARIO());
+  const rolled = rollScenario(sc, proc, startPhase);
+  return {
+    caseId: proc.id,
+    mode,
+    scenario: sc,
+    done: {},
+    part: {},
+    tr: {},
+    bites: {},
+    qs: {},
+    crank: 0,
+    pool: 0,
+    blood: 0,
+    err: [],
+    helps: 0,
+    isch: 0,
+    clock: 0,
+    perf: 0,
+    flow: 0,
+    vent: 1,
+    pfo: rolled.pfo,
+    crisesArmed: rolled.armed,
+    crises: {},
+    crisesLog: [],
+    real: 0,
+  };
+};
 
 export class Game {
   constructor(o) {
@@ -62,19 +71,38 @@ export class Game {
   }
 
   D = id => id in this.st.done;
-  live(a) { return !this.D(a.id) && (!a.iff || (a.iff === 'hasPFO' && this.st.pfo)); }
+  live(a) {
+    if (this.D(a.id)) return false;
+    if (!a.iff) return true;
+    if (a.iff === 'hasPFO') return !!this.st.pfo;
+    if (a.iff.startsWith('crisis:')) return this.st.crises?.[a.iff.slice(7)] === 'active';
+    return true;
+  }
+  activeCrisis() {
+    const cr = this.st?.crises; if (!cr) return null;
+    for (const k of ['dissection', 'suckdown', 'leak', 'tee_air', 'tee_rv']) if (cr[k] === 'active') return k;
+    return null;
+  }
   missing(a) { for (const r of a.req || []) { const [id, f] = Array.isArray(r) ? r : [r]; if (!this.D(id)) return { id, f }; } return null; }
   avail(a) { return this.live(a) && !this.missing(a) && (!a.bench || this.st.bench) && (a.bench || a.type === 'request' || a.type === 'wean' || !this.st.bench); }
-  next() { return this.proc.ACTIONS.find(a => this.live(a) && !this.missing(a)); }
+  next() {
+    const cr = this.proc.ACTIONS.find(a => a.crisis && this.live(a) && !this.missing(a));
+    if (cr) return cr;
+    return this.proc.ACTIONS.find(a => !a.crisis && this.live(a) && !this.missing(a));
+  }
 
   // --- avvio, salvataggio
-  start(mode, phase = 0, saved) {
+  start(mode, phase = 0, saved, scenario = null) {
     const proc = this.proc;
-    const st = this.st = saved || fresh(mode, proc);
+    const st = this.st = saved || fresh(mode, proc, scenario, phase);
     st.caseId = proc.id;
+    st.scenario = normalizeScenario(st.scenario);
+    st.crises ??= {};
+    st.crisesArmed ??= {};
+    st.crisesLog ??= [];
     if (!saved && phase) {
       for (const a of proc.ACTIONS) {
-        if (a.ph < phase && (!a.iff || st.pfo)) {
+        if (!a.crisis && a.ph < phase && (!a.iff || (a.iff === 'hasPFO' && st.pfo))) {
           st.done[a.id] = .85;
           st.clock += a.min || 0;
           if (a.type === 'suture') st.bites[a.id] = Array(a.n).fill(.85);
@@ -84,7 +112,10 @@ export class Game {
       st.from = phase;
     }
     this.x.flow = st.flow; this.x.vent = st.vent; this.x.over = 0; this.x.wean = false;
-    this.dead = false; this.run = true; this.drag = this.hold = null; this.lapse = 0;
+    this.x.crisis = st.crises;
+    this.x.hypo = !!this.D('cr_hypo') && st.crises.leak === 'active';
+    this.x.aoHalted = !!this.D('cr_ao_halt');
+    this.dead = false; this.run = true; this.drag = this.hold = null; this.lapse = 0; this.leakJetT = 0; this.chatT = 0;
     this.ph.reset?.(st, this.D); this.w.sickOff.set(0, 0, 0);
     this.over_ = false; this.cp = null; this.lens = 0; this.use = {}; this.gl = undefined; this.view = null; this.lastPhase = -1;
     this.refresh(true); this.w.snap(); this.save();
@@ -119,7 +150,7 @@ export class Game {
     this.focus = f;
     const baseTray = proc.TRAY[st.bench ? 3 : Math.min(this.phase, proc.TRAY.length - 1)] || proc.TRAY[0];
     const tr = new Set(baseTray);
-    ACTIONS.forEach(a => a.tool && this.avail(a) && a.ph <= this.phase + 1 && tr.add(a.tool[0]));
+    ACTIONS.forEach(a => a.tool && ((this.avail(a) && a.ph <= this.phase + 1) || (a.crisis && this.live(a))) && tr.add(a.tool[0]));
     tr.add('mano');
     this.tray = Object.keys(TOOLS).filter(k => tr.has(k));
     if (!this.tray.includes(this.tool)) this.tray.push(this.tool);
@@ -166,6 +197,57 @@ export class Game {
     }
     this.ui.fail(f, a, msg || f.m);
     if (f.sev < 3) { const c = JSON.parse(this.cp || '{}'); c.err = st.err; c.blood = st.blood; if (this.cp) this.cp = JSON.stringify(c); }
+  }
+
+  triggerCrisis(key) {
+    const st = this.st;
+    if (st.crises[key]) return;
+    st.crises[key] = 'active';
+    st.crisesLog.push({ k: key, resolved: false });
+    this.snd.alarm?.();
+    if (key === 'dissection') {
+      const p = this.w.targets('canAo')[0];
+      if (p) {
+        this.w.jet(p.clone(), new V3(5, 21, 6), 240, 1.5, 1.4, .08);
+        this.w.ooze(p.clone(), 1.6, .16, 18);
+      }
+      st.blood += 180; st.pool = Math.min(.75, st.pool + .26); this.lens = Math.max(this.lens || 0, .32);
+      this.ui.say('Perfusion', 'High arterial line pressure — over 350 mmHg! Hematoma expanding around the aortic cannula!');
+      this.ui.say('Anesthesia', 'TEE shows an intimal flap propagating up the ascending aorta — acute iatrogenic Type A dissection!');
+      this.ui.banner('', 'Iatrogenic aortic dissection', 'Plaque fracture at cannulation: halt ascending line pressure, switch to femoral/axillary return, and repair the intimal tear.', 7200);
+    } else if (key === 'suckdown') {
+      st.flow = 3.4; this.x.flow = 3.4;
+      this.snd.chatter?.();
+      this.ui.say('Perfusion', 'Venous chatter! Line is sucking down — negative venous pressure, flow dropping to 3.4 L/min. Need volume and check the venous cannula!');
+      this.ui.banner('', 'Venous suck-down & cannula chatter', 'Add volume via Perfusion and reposition the venous cannula by hand to restore 5.0 L/min flow.', 6800);
+    } else if (key === 'leak') {
+      const tk = this.proc.id === 'cabg' ? 'aorto' : 'root';
+      const p = this.w.targets(tk)[0];
+      if (p) {
+        this.w.jet(p.clone(), new V3(4, 18, 6), 220, 1.2, 1.8, .09);
+        this.w.ooze(p.clone(), 1.3, .14, 14);
+      }
+      st.blood += 140; st.pool = Math.min(.75, st.pool + .22);
+      this.ui.say('First assistant', 'Active pulsatile jet from the aortic suture line! Ask Perfusion to briefly drop pressure and place a pledgeted rescue stitch.');
+      this.ui.banner('', 'Active anastomotic leak', 'Pulsatile bleeding from the aortic anastomosis: drop MAP transiently via Perfusion, then place a felt-pledgeted rescue stitch.', 7000);
+    } else if (key === 'tee_air') {
+      this.ui.say('Anesthesia', 'Hold weaning! TEE shows a mobile air pocket trapped at the LV apex and aortic root — high risk of coronary or cerebral air embolism.');
+      this.ui.banner('', 'TEE alert: Retained LV air', 'Re-vent the aortic root to clear residual air bubbles, then confirm clearance on repeat TEE.', 6800);
+    } else if (key === 'tee_rv') {
+      this.ui.say('Anesthesia', 'TEE alert: Right ventricle is severely dilated with poor excursion and severe tricuspid regurgitation. Standard support won’t carry it off pump.');
+      this.ui.banner('', 'TEE alert: Acute RV failure', 'Start targeted inodilator support (Milrinone + Epinephrine) via Anesthesia and repeat TEE before weaning.', 6800);
+    }
+  }
+
+  resolveCrisis(key, msgWho, msgText) {
+    const st = this.st;
+    if (st.crises[key] !== 'active') return;
+    st.crises[key] = 'resolved';
+    const item = st.crisesLog.find(e => e.k === key);
+    if (item) item.resolved = true;
+    this.snd.ok();
+    if (msgWho && msgText) this.ui.say(msgWho, msgText);
+    this.ui.banner('warn', 'Complication controlled', msgText || '', 4400);
   }
 
   block(a) {
@@ -218,7 +300,33 @@ export class Game {
       const m = q;
       this.ui.say('First assistant', m > .85 ? 'Even suture line. It holds.' : m > .65 ? 'It holds, but we’ll have to keep an eye on it.' : 'This will bleed when the clamp comes off.');
     }
+
+    // --- Crisis triggers & resolutions
+    if (id === 'can_ao' && st.crisesArmed?.dissection) this.triggerCrisis('dissection');
+    if (((proc.id === 'cabg' && id === 'clamp') || (proc.id !== 'cabg' && id === 'lacci')) && st.crisesArmed?.suckdown) this.triggerCrisis('suckdown');
+    if (id === 'defib') {
+      const aoKey = proc.id === 'cabg' ? 'an_svg_p' : 'an_ao';
+      const poorAo = st.scenario?.preset === 'advanced' && (st.done[aoKey] ?? 1) < 0.78;
+      if (st.crisesArmed?.leak || poorAo) this.triggerCrisis('leak');
+    }
+    if (id === 'cr_ao_fix' && this.D('cr_ao_halt')) {
+      this.resolveCrisis('dissection', 'First assistant', 'Aortic entry tear sealed with felt pledgets. TEE confirms false lumen thrombosed and true-lumen flow steady.');
+    }
+    if ((id === 'cr_vol' || id === 'cr_ven_adj') && this.D('cr_vol') && this.D('cr_ven_adj')) {
+      st.flow = 5; this.x.flow = 5;
+      this.resolveCrisis('suckdown', 'Perfusion', 'Smooth venous drainage restored — back to full 5.0 L/min.');
+    }
+    if (id === 'cr_leak_fix' && this.D('cr_hypo')) {
+      st.flow = 5; this.x.flow = 5;
+      this.resolveCrisis('leak', 'First assistant', 'Dry as a bone. Felt-pledgeted rescue stitch holds — Perfusion, bring pressure back up.');
+    }
+    if (id === 'cr_tee_air_ok') this.resolveCrisis('tee_air');
+    if (id === 'cr_tee_rv_ok') this.resolveCrisis('tee_rv');
+
     this.x.flow = st.flow; this.x.vent = st.vent; this.x.wean = false;
+    this.x.crisis = st.crises;
+    this.x.hypo = !!this.D('cr_hypo') && st.crises.leak === 'active';
+    this.x.aoHalted = !!this.D('cr_ao_halt');
     this.refresh(); this.save(); this.ui.done(a, q);
     if (id === 'pelle') this.finish();
   }
@@ -229,6 +337,12 @@ export class Game {
     const proc = this.proc;
     const c = proc.ACTIONS.filter(a => a.order === key), a = c.find(q => this.avail(q)) || c.find(q => this.live(q));
     if (!a) { this.note('Already done.'); return; }
+    if (!a.crisis && this.st.crises?.dissection === 'active' && (a.id === 'cec' || a.id === 'clamp')) { this.fail('diss_ignore', a); return; }
+    if (a.type === 'wean') {
+      if (this.st.crises?.leak === 'active') { this.fail('leak_ignore', a); return; }
+      if (this.st.crises?.tee_air === 'active') { this.fail('tee_air_wean', a); return; }
+      if (this.st.crises?.tee_rv === 'active') { this.fail('tee_rv_wean', a); return; }
+    }
     if (this.block(a)) return;
     if (a.opt && opt === undefined) { this.ui.doses(a); return; }
     if (a.opt && !a.opt[opt][1]) { this.fail('dose', a, a.bad); return; }
@@ -239,6 +353,13 @@ export class Game {
     }
     if (a.id === 'act' && this.ph.act < 480) { this.ui.say('Perfusion', proc.SAY.act_low(Math.round(this.ph.act))); return; }
     if (a.id === 'riperf') { this.lapse = this.perfNeed(); this.ui.say('Perfusion', 'I’ll keep supporting it. Let’s let the heart rest.'); return; }
+    if (a.id === 'tee' && (this.st.crisesArmed?.tee_air || this.st.crisesArmed?.tee_rv)) {
+      const ck = this.st.crisesArmed.tee_air ? 'tee_air' : 'tee_rv';
+      this.complete(a, 1);
+      this.triggerCrisis(ck);
+      this.refresh(); this.save();
+      return;
+    }
     const s = proc.SAY[a.id];
     this.ui.say(a.who, typeof s === 'function' ? s(Math.round(a.id === 'act' ? this.ph.act : this.st.perf)) : s);
     this.complete(a, 1);
@@ -292,7 +413,14 @@ export class Game {
     const C = this.proc.ACTIONS.filter(a => a.tool && this.live(a) && (!!a.bench === !!this.st.bench)).map(a => ({ a, n: this.#near(a), ok: this.avail(a), tool: a.tool.includes(k) })).filter(c => c.n[0] < c.n[2]);
     const pick = (f) => C.filter(f).sort((x, y) => x.n[0] - y.n[0])[0];
     const F = pick(c => c.tool && c.ok && c.a === this.focus) || pick(c => c.tool && c.ok);
-    if (F) return this.#begin(F.a, F.n);
+    if (F) {
+      if (!F.a.crisis) {
+        if (this.st.crises?.dissection === 'active' && (F.a.id === 'clamp' || F.a.id === 'can_svc' || F.a.id === 'can_ivc' || F.a.id === 'can_ra')) { this.fail('diss_ignore', F.a); return; }
+        if (this.st.crises?.suckdown === 'active' && /^(la1|cut_|art_|an_)/.test(F.a.id)) { this.fail('suckdown_ignore', F.a); return; }
+        if (this.st.crises?.leak === 'active' && /^(dec_|drenaggi)/.test(F.a.id)) { this.fail('leak_ignore', F.a); return; }
+      }
+      return this.#begin(F.a, F.n);
+    }
     const w = pick(c => !c.tool && c.ok), b = pick(c => c.tool);
     if (b && !(w && w.n[0] < b.n[0] * .6)) { this.block(b.a); return; }
     if (w) {
@@ -443,6 +571,22 @@ export class Game {
       let l = 0; for (const a of proc.ACTIONS) if (a.type === 'suture' && this.D(a.id)) l += Math.max(0, .92 - st.done[a.id]);
       st.blood += l * dt * 5; st.pool = clamp(st.pool + l * dt * .012 - dt * .002, 0, .75); this.w.tg.pool = st.pool;
     }
+    if (st.crises?.leak === 'active') {
+      const hypo = !!this.D('cr_hypo');
+      st.blood += dt * (hypo ? 6 : 20);
+      st.pool = clamp(st.pool + dt * (hypo ? .012 : .032), 0, .82);
+      this.w.tg.pool = st.pool;
+      this.leakJetT = (this.leakJetT || 0) + dt;
+      if (this.leakJetT > (hypo ? 2.6 : 1.55)) {
+        this.leakJetT = 0;
+        const p = this.w.targets(proc.id === 'cabg' ? 'aorto' : 'root')[0];
+        if (p) this.w.jet(p.clone(), new V3((Math.random() - .5) * 6, hypo ? 9 : 17, 5), hypo ? 110 : 190, hypo ? .6 : 1.1, 1.8, .10);
+      }
+    }
+    if (st.crises?.suckdown === 'active') {
+      this.chatT = (this.chatT || 0) + dt;
+      if (this.chatT > 1.35) { this.chatT = 0; this.snd.chatter?.(); }
+    }
     if (st.pool > .5 && this.t - (this.poolT || -99) > 14) { this.poolT = this.t; this.note('I can’t see a thing. Suction.'); }
     if (this.lapse && this.byId.riperf) {
       st.perf += dt * 11;
@@ -524,6 +668,9 @@ export class Game {
       warn: st.err.filter(e => e.sev < 2).length,
       helps: st.helps,
       mode: st.mode,
+      scenarioLabel: scenarioSummary(st.scenario),
+      crisesHandled: (st.crisesLog || []).filter(e => e.resolved).length,
+      crisesTotal: (st.crisesLog || []).length,
       sut: ACTIONS.filter(a => a.type === 'suture').map(a => [a.t, Math.round((st.done[a.id] || 0) * 100)]),
       worst: [...new Set(st.err.filter(e => e.sev > 1).map(e => e.t))],
       from: st.from || 0,
