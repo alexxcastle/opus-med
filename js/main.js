@@ -7,7 +7,7 @@ import { Physio, Monitor, Sound } from './physio.js';
 import { Game } from './game.js';
 import { UI, icons } from './ui.js';
 import { U } from './tissue.js';
-import { CASES, getCase } from './procedures/index.js';
+import { CASES, UPCOMING_CASES, getCase } from './procedures/index.js';
 import { mountGeometricBg } from './geom-bg.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
@@ -55,28 +55,81 @@ async function boot(data) {
   const saveKey = () => `${KEY}-save-${G.proc.id}`;
   G.persist = s => { store.set(saveKey(), s); $('go_r').hidden = !s; };
 
-  // Build Opus Med Case Selector cards
+  // Build Interactive Black Surgical Casebook grouped by medical specialty
   const caseList = $('cases');
-  const renderCases = () => {
-    caseList.replaceChildren(...CASES.map(c => {
+  const nbCats = $('nb_cats');
+  const nbCount = $('nb_count');
+  const nbNote = $('nb_note');
+  const allEntries = [
+    ...CASES.map((c, idx) => ({ ...c, num: String(idx + 1).padStart(2, '0'), playable: true })),
+    ...UPCOMING_CASES.map((c, idx) => ({ ...c, num: String(CASES.length + idx + 1).padStart(2, '0'), playable: false })),
+  ];
+  const specialties = ['All', ...new Set(allEntries.map(e => e.specialty))];
+  let activeCat = 'All';
+
+  if (nbCount) nbCount.textContent = `${CASES.length} LIVE · ${UPCOMING_CASES.length} SOON`;
+
+  const renderCats = () => {
+    if (!nbCats) return;
+    nbCats.replaceChildren(...specialties.map(sp => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'case-btn';
-      b.dataset.id = c.id;
-      b.setAttribute('aria-pressed', c.id === G.proc.id ? 'true' : 'false');
-      b.innerHTML = `<span class="case-meta">${c.code} · ${c.specialty} · ${c.stepsCount} steps · ${c.estTime}</span><strong>${c.title}</strong><em>${c.aka}</em>`;
-      b.onclick = () => selectCase(c.id);
+      b.className = 'nb-cat';
+      b.role = 'tab';
+      b.textContent = sp;
+      b.setAttribute('aria-selected', sp === activeCat ? 'true' : 'false');
+      b.onclick = () => { activeCat = sp; renderCats(); renderCases(); };
       return b;
     }));
+  };
+
+  const renderCases = () => {
+    const filtered = activeCat === 'All' ? allEntries : allEntries.filter(e => e.specialty === activeCat);
+    const groups = new Map();
+    for (const item of filtered) {
+      if (!groups.has(item.specialty)) groups.set(item.specialty, []);
+      groups.get(item.specialty).push(item);
+    }
+    const nodes = [];
+    for (const [spec, items] of groups) {
+      const sec = document.createElement('div');
+      sec.className = 'nb-group';
+      const h = document.createElement('div');
+      h.className = 'nb-group-h';
+      h.textContent = spec;
+      sec.appendChild(h);
+      for (const c of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'nb-item' + (c.playable ? '' : ' soon');
+        b.dataset.id = c.id;
+        b.setAttribute('aria-pressed', c.playable && c.id === G.proc.id ? 'true' : 'false');
+        const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.estTime}` : `${c.aka}`;
+        const tag = c.playable ? (c.id === G.proc.id ? 'Active' : 'Open') : 'Soon';
+        b.innerHTML = `<span class="nb-num">${c.num}</span><span><strong>${c.title}</strong><em>${sub}</em></span><span class="nb-tag">${tag}</span>`;
+        b.onclick = () => {
+          if (c.playable) {
+            selectCase(c.id);
+          } else if (nbNote) {
+            nbNote.innerHTML = `<span><strong>${c.title}</strong> is planned — request or contribute protocols:</span><a href="/hub">Feedback Hub →</a>`;
+          }
+        };
+        sec.appendChild(b);
+      }
+      nodes.push(sec);
+    }
+    caseList.replaceChildren(...nodes);
   };
 
   const selectCase = (id) => {
     const proc = getCase(id);
     G.setProc(proc);
     store.set(KEY + '-case', proc.id);
+    const sm = $('sel_meta');
+    if (sm) sm.innerHTML = `<b>${proc.code}</b> ${proc.title} <span>· ${proc.specialty} · ${proc.stepsCount} steps · ${proc.estTime}</span>`;
     $('lead').textContent = proc.lead;
     $('go_r').hidden = !store.get(saveKey());
-    for (const b of caseList.children) b.setAttribute('aria-pressed', b.dataset.id === proc.id ? 'true' : 'false');
+    renderCases();
     // Sync query param without reloading
     try {
       const url = new URL(location.href);
@@ -84,6 +137,8 @@ async function boot(data) {
       history.replaceState(null, '', url);
     } catch { /* noop */ }
   };
+
+  renderCats();
 
   // Title background scene: open chest, beating heart
   const title = () => {
@@ -178,6 +233,7 @@ async function boot(data) {
   const frame = now => {
     requestAnimationFrame(frame); if (pause || G.manual) return;
     const raw = Math.max(0, Math.min(.25, (now - last) / 1000)); last = now;
+    if (!G.run) return;
     tick(Math.min(raw, .05), now / 1000);
     if (auto && now > 3000) { acc += raw; if (++n === 50) { const f = acc / n; acc = n = 0; if (f > .030) { const i = Q.indexOf(stage.q); if (i < 2) setQ(Q[i + 1]); else if (stage.scale > .6) { stage.scale *= .85; stage.resize(); layout(); } else auto = false; } } }
   };
