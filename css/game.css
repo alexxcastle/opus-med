@@ -172,27 +172,31 @@ dialog .bmc-end{display:flex;margin-top:14px;background:#f6f7f9;border-color:var
 #load{display:grid;gap:8px}#load i{height:6px;border-radius:3px;background:#e4e8ec;overflow:hidden}#load u{display:block;height:100%;width:0;background:#0d1117}#load span{font-size:15px;color:var(--soft)}
 /* finestre */
 dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px 28px;border:1px solid var(--riga);border-radius:14px;background:#ffffff;color:var(--ink);box-shadow:0 24px 60px rgba(13,17,23,0.24)}dialog::backdrop{background:rgba(13,17,23,0.46);backdrop-filter:blur(4px)}dialog h2{font-size:34px;line-height:1.05;font-weight:800;font-stretch:105%}dialog h3{margin-top:18px;font-size:17px}dialog p{margin-top:10px;color:#2b343d}dialog button{margin-top:18px;background:var(--ink);color:#ffffff;border:0}dialog button:hover{background:#242b33}dialog button.alt{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px}dialog a{color:var(--ink);font-weight:600}dialog ul{margin-top:12px;padding-left:18px;display:grid;gap:6px}dialog :focus-visible{outline-color:var(--ink)}
-/* First-visit stepped tutorial popup */
-dialog.d-tour{width:min(480px,calc(100vw - 28px));padding:22px 24px 20px;border-radius:16px;border:1px solid rgba(17,20,24,0.14);background:#ffffff;color:var(--ink);box-shadow:0 28px 72px rgba(13,17,23,0.28)}
-.d-tour::backdrop{background:rgba(13,17,23,0.42);backdrop-filter:blur(5px)}
-.tour-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.tour-kicker{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--art);text-transform:uppercase}
-.d-tour .tour-skip{margin:0;min-height:30px;padding:4px 10px;border-radius:7px;border:1px solid var(--riga);background:transparent;color:var(--soft);font-size:12.5px;font-weight:700}
-.d-tour .tour-skip:hover{background:#f3f4f6;color:var(--ink);border-color:var(--riga-strong)}
-.tour-art{width:100%;height:126px;border-radius:11px;background:#f8f9fb;border:1px solid rgba(17,20,24,0.08);display:grid;place-items:center;margin-bottom:16px;overflow:hidden}
-.tour-art svg{width:220px;height:112px}
-.d-tour .tour-title{font-size:23px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
-.d-tour .tour-body{margin-top:8px;font-size:14.5px;line-height:1.52;color:#2b343d}
-.d-tour .tour-tip{margin-top:12px;padding:9px 12px;border-radius:8px;background:#f6f7f9;border-left:3px solid #111418;font-size:12.5px;line-height:1.45;color:#4b5563}
-.tour-foot{margin-top:18px;padding-top:14px;border-top:1px solid rgba(17,20,24,0.09);display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tour-dots{display:flex;gap:6px;align-items:center}
-.d-tour .tour-dot{margin:0;min-height:0;width:8px;height:8px;padding:0;border-radius:999px;border:0;background:#d1d5db;transition:width .2s ease,background .2s ease}
-.d-tour .tour-dot[aria-current=step]{width:22px;background:#111418}
-.tour-actions{display:flex;gap:8px;align-items:center}
-.d-tour .tour-prev{margin:0;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--riga);background:#ffffff;color:var(--ink);font-size:13.5px;font-weight:700}
-.d-tour .tour-prev:hover:not(:disabled){background:#f3f4f6;border-color:var(--riga-strong)}
-.d-tour .tour-next{margin:0;min-height:36px;padding:6px 15px;border-radius:8px;border:0;background:#111418;color:#ffffff;font-size:13.5px;font-weight:700}
-.d-tour .tour-next:hover{background:#242b33}
+/* Anchored spotlight coachmark walkthrough */
+.tour-shield{position:fixed;inset:0;z-index:89;background:transparent}
+.tour-spot{position:fixed;z-index:90;pointer-events:none;border-radius:12px;border:2px solid #ffffff;box-shadow:0 0 0 9999px rgba(13,17,23,0.46),0 0 0 4px rgba(185,28,28,0.45);transition:left .28s cubic-bezier(.22,1,.36,1),top .28s cubic-bezier(.22,1,.36,1),width .28s cubic-bezier(.22,1,.36,1),height .28s cubic-bezier(.22,1,.36,1)}
+.tour-pop{position:fixed;z-index:92;width:min(334px,calc(100vw - 24px));padding:16px 18px 14px;border-radius:13px;background:#ffffff;color:var(--ink);border:1px solid rgba(17,20,24,0.16);box-shadow:0 24px 60px rgba(13,17,23,0.32);transition:left .28s cubic-bezier(.22,1,.36,1),top .28s cubic-bezier(.22,1,.36,1)}
+.tour-arrow{position:absolute;width:12px;height:12px;background:#ffffff;border:1px solid rgba(17,20,24,0.16);transform:rotate(45deg);pointer-events:none}
+.tour-pop[data-side=left] .tour-arrow{right:-7px;margin-top:-6px;border-left:0;border-bottom:0}
+.tour-pop[data-side=right] .tour-arrow{left:-7px;margin-top:-6px;border-right:0;border-top:0}
+.tour-pop[data-side=top] .tour-arrow{bottom:-7px;margin-left:-6px;border-top:0;border-left:0}
+.tour-pop[data-side=bottom] .tour-arrow{top:-7px;margin-left:-6px;border-bottom:0;border-right:0}
+.tour-pop[data-side=none] .tour-arrow{display:none}
+.tour-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.tour-kicker{font-size:10.5px;font-weight:800;letter-spacing:.13em;color:var(--art);text-transform:uppercase}
+.tour-skip{min-height:26px;padding:2px 8px;border-radius:6px;border:1px solid var(--riga);background:transparent;color:var(--soft);font-size:12px;font-weight:700;backdrop-filter:none}
+.tour-skip:hover{background:#f3f4f6;color:var(--ink);border-color:var(--riga-strong)}
+.tour-title{font-size:18px;line-height:1.2;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+.tour-body{margin-top:6px;font-size:13.5px;line-height:1.48;color:#2b343d}
+.tour-foot{margin-top:14px;padding-top:10px;border-top:1px solid rgba(17,20,24,0.09);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tour-dots{display:flex;gap:5px;align-items:center}
+.tour-dot{min-height:0;width:7px;height:7px;padding:0;border-radius:999px;border:0;background:#d1d5db;backdrop-filter:none;transition:width .2s ease,background .2s ease}
+.tour-dot[aria-current=step]{width:18px;background:#111418}
+.tour-actions{display:flex;gap:6px;align-items:center}
+.tour-prev{min-height:32px;padding:4px 10px;border-radius:7px;border:1px solid var(--riga);background:#ffffff;color:var(--ink);font-size:12.5px;font-weight:700;backdrop-filter:none}
+.tour-prev:hover:not(:disabled){background:#f3f4f6;border-color:var(--riga-strong)}
+.tour-next{min-height:32px;padding:4px 12px;border-radius:7px;border:0;background:#111418;color:#ffffff;font-size:12.5px;font-weight:700;backdrop-filter:none}
+.tour-next:hover{background:#242b33}
 #d_fail{background:#b91c1c;color:#ffffff;border-color:#991b1b}#d_fail p{color:#fee2e2}#d_fail button{background:#ffffff;color:#991b1b}#d_fail button.alt{background:none;color:#ffffff}#d_fail :focus-visible{outline-color:#ffffff}
 #e_d{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;margin-top:18px}#e_d dt{font-size:14px;color:var(--soft)}#e_d dd{font-size:28px;font-weight:750;font-stretch:88%;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink)}#e_u{display:grid;gap:7px;margin-top:8px}#e_u div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:15px}#e_u i{height:8px;border-radius:4px;background:#e5e9ed;overflow:hidden}#e_u u{display:block;height:100%;background:var(--ink)}#e_u u.b{background:var(--art)}#e_u b{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:1080px){#side{width:256px}#mon,#say{width:300px}}

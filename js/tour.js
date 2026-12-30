@@ -1,191 +1,377 @@
-// Classic stepped first-visit popup tutorial for Opus Med.
-// Ultra-minimal institutional design, persisted via localStorage, replayable anytime.
+// Anchored spotlight coachmark walkthrough for Opus Med.
+// Highlights the exact live UI element and positions the step popover right beside it
+// with a directional pointer arrow — both on the Start Screen and inside the 3D OR.
 import { sfx } from './sfx.js';
 
-const TOUR_KEY = 'opusmed-v1-tour-done';
+const START_KEY = 'opusmed-v1-tour-start';
+const OR_KEY = 'opusmed-v1-tour-or';
 
-const STEPS = [
-  {
-    kicker: 'STEP 01 · SURGICAL CASEBOOK',
-    title: 'Open the black notebook',
-    body: 'All procedures live inside the ring-bound surgical casebook on the right. Click the matte-black cover to open it, flip through the Preface, Index, and medical specialties, and click any live operation.',
-    tip: 'You can turn pages with the Prev / Next buttons, chapter tabs, corner curl, or swipe on touchscreens.',
-    svg: `<svg viewBox="0 0 220 112" fill="none" aria-hidden="true">
-      <rect x="66" y="14" width="88" height="84" rx="8" fill="#111418"/>
-      <rect x="74" y="20" width="76" height="72" rx="5" fill="#fcfbf8"/>
-      <line x1="84" y1="36" x2="138" y2="36" stroke="#111418" stroke-width="2.2" stroke-linecap="round"/>
-      <line x1="84" y1="48" x2="130" y2="48" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round"/>
-      <line x1="84" y1="58" x2="122" y2="58" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round"/>
-      <rect x="84" y="68" width="54" height="14" rx="3" fill="#111418"/>
-      <rect x="84" y="68" width="4" height="14" rx="1" fill="#b91c1c"/>
-      <rect x="59" y="24" width="16" height="5" rx="2.5" fill="#6b7280"/>
-      <rect x="59" y="42" width="16" height="5" rx="2.5" fill="#6b7280"/>
-      <rect x="59" y="60" width="16" height="5" rx="2.5" fill="#6b7280"/>
-      <rect x="59" y="78" width="16" height="5" rx="2.5" fill="#6b7280"/>
-      <path d="M136 14h8v16l-4-3.5L136 30V14z" fill="#b91c1c"/>
-    </svg>`,
-  },
-  {
-    kicker: 'STEP 02 · OPERATIVE BRIEFING',
-    title: 'Pick your difficulty & phase',
-    body: 'Selecting a procedure flips to its Operative Briefing sheet inside the notebook. Choose <strong>Resident</strong> for step-by-step guidance with peer-reviewed clinical sources, or <strong>Chief surgeon</strong> for zero hints and real consequences.',
-    tip: 'Use the “Start from phase” menu inside the briefing sheet if you want to jump straight to anastomoses or weaning.',
-    svg: `<svg viewBox="0 0 220 112" fill="none" aria-hidden="true">
-      <rect x="26" y="18" width="80" height="48" rx="8" fill="#ffffff" stroke="#111418" stroke-width="1.8"/>
-      <line x1="38" y1="35" x2="82" y2="35" stroke="#111418" stroke-width="2.6" stroke-linecap="round"/>
-      <line x1="38" y1="47" x2="94" y2="47" stroke="#6b7280" stroke-width="1.6" stroke-linecap="round"/>
-      <rect x="114" y="18" width="80" height="48" rx="8" fill="#b91c1c"/>
-      <line x1="126" y1="35" x2="176" y2="35" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
-      <line x1="126" y1="47" x2="180" y2="47" stroke="#fecaca" stroke-width="1.6" stroke-linecap="round"/>
-      <rect x="26" y="76" width="168" height="20" rx="6" fill="#f6f7f9" stroke="#d1d5db" stroke-width="1.2"/>
-      <line x1="38" y1="86" x2="122" y2="86" stroke="#374151" stroke-width="1.8" stroke-linecap="round"/>
-      <path d="M178 83l4 5 4-5" stroke="#374151" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`,
-  },
-  {
-    kicker: 'STEP 03 · OPERATING THEATRE',
-    title: 'Instruments & precision controls',
-    body: 'Move the surgical hand with your mouse and <strong>press &amp; hold left-click</strong> to incise, cauterize, clamp, or place stitches. Pick instruments from the bottom tray or press keys <strong>1–9</strong>.',
-    tip: 'Hold Shift to steady hand tremor · Scroll wheel to zoom · Right-click & drag to move the camera view.',
-    svg: `<svg viewBox="0 0 220 112" fill="none" aria-hidden="true">
-      <rect x="30" y="18" width="38" height="58" rx="18" fill="#ffffff" stroke="#111418" stroke-width="1.8"/>
-      <path d="M30 40h38M49 18v22" stroke="#111418" stroke-width="1.6"/>
-      <path d="M32 38V34c0-8 6-14 15-14v18H32z" fill="#b91c1c" opacity=".9"/>
-      <rect x="86" y="24" width="54" height="26" rx="6" fill="#f6f7f9" stroke="#111418" stroke-width="1.5"/>
-      <text x="113" y="41" text-anchor="middle" fill="#111418" font-size="11" font-weight="700" font-family="system-ui,sans-serif">SHIFT</text>
-      <rect x="148" y="24" width="42" height="26" rx="6" fill="#f6f7f9" stroke="#9ca3af" stroke-width="1.4"/>
-      <text x="169" y="41" text-anchor="middle" fill="#374151" font-size="11" font-weight="700" font-family="system-ui,sans-serif">1 – 9</text>
-      <line x1="86" y1="68" x2="190" y2="68" stroke="#d1d5db" stroke-width="1.5" stroke-dasharray="4 4"/>
-      <circle cx="138" cy="68" r="5" fill="#b91c1c"/>
-      <text x="110" y="96" text-anchor="middle" fill="#55606d" font-size="10.5" font-weight="600" font-family="system-ui,sans-serif">HOLD TO ACT  ·  SHIFT TO STEADY</text>
-    </svg>`,
-  },
-  {
-    kicker: 'STEP 04 · CLINICAL TEAM & SAFETY',
-    title: 'Coordinate Anesthesia, Perfusion & Nurse',
-    body: 'Real clinical order matters. Use the <strong>Anesthesia</strong>, <strong>Perfusion</strong>, and <strong>Nurse</strong> buttons (bottom-left) to hold ventilation before sawing, give heparin and check ACT &gt;480 s before cannulating, initiate bypass, and complete counts.',
-    tip: 'Skipping a critical prerequisite causes real hemodynamic complications — you can always retry from the last safe step.',
-    svg: `<svg viewBox="0 0 220 112" fill="none" aria-hidden="true">
-      <rect x="24" y="16" width="68" height="22" rx="6" fill="#ffffff" stroke="#111418" stroke-width="1.5"/>
-      <text x="58" y="30" text-anchor="middle" fill="#111418" font-size="10" font-weight="700" font-family="system-ui,sans-serif">Anesthesia</text>
-      <rect x="24" y="45" width="68" height="22" rx="6" fill="#111418"/>
-      <text x="58" y="59" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700" font-family="system-ui,sans-serif">Perfusion</text>
-      <rect x="24" y="74" width="68" height="22" rx="6" fill="#ffffff" stroke="#111418" stroke-width="1.5"/>
-      <text x="58" y="88" text-anchor="middle" fill="#111418" font-size="10" font-weight="700" font-family="system-ui,sans-serif">Nurse</text>
-      <rect x="106" y="16" width="90" height="80" rx="8" fill="#0a0e12"/>
-      <polyline points="114,44 128,44 133,38 138,50 144,24 149,54 155,44 166,44 171,39 178,44 188,44" stroke="#4be384" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <polyline points="114,72 134,72 142,62 152,74 168,72 176,63 188,72" stroke="#ff5a48" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>`,
-  },
-];
+function readFlag(k) {
+  try { return localStorage.getItem(k) === '1'; } catch { return false; }
+}
+function writeFlag(k) {
+  try { localStorage.setItem(k, '1'); } catch { /* noop */ }
+}
 
-export function mountTour({ dialog, replayBtn }) {
-  if (!dialog) return { open() {} };
+function getVisibleTarget(selector) {
+  if (!selector) return null;
+  const parts = selector.split(',').map(s => s.trim());
+  for (const sel of parts) {
+    const el = document.querySelector(sel);
+    if (!el || el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 4 && r.height > 4) return el;
+  }
+  return null;
+}
 
-  let step = 0;
+export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
+  // Build lightweight fixed overlay layer once
+  const shield = document.createElement('div');
+  shield.className = 'tour-shield';
+  shield.hidden = true;
 
-  function markDone() {
-    try { localStorage.setItem(TOUR_KEY, '1'); } catch { /* noop */ }
+  const spot = document.createElement('div');
+  spot.className = 'tour-spot';
+  spot.hidden = true;
+
+  const pop = document.createElement('div');
+  pop.className = 'tour-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-modal', 'true');
+  pop.hidden = true;
+
+  document.body.append(shield, spot, pop);
+
+  let activeSteps = null;
+  let activeKey = null;
+  let idx = 0;
+  let rafId = 0;
+  let trackUntil = 0;
+
+  const START_STEPS = [
+    {
+      kicker: 'SURGICAL CASEBOOK',
+      title: 'Open the black notebook',
+      body: 'Click this ring-bound cover to open the monograph and browse procedures grouped by specialty.',
+      selector: '#notebook',
+      prefer: 'left',
+      pad: 12,
+      onEnter: () => notebook?.goTo(0),
+      settleMs: 520,
+    },
+    {
+      kicker: 'INDEX & CHAPTERS',
+      title: 'Flip pages & choose a surgery',
+      body: 'Use the chapter tabs, Prev/Next, or the bottom-right corner curl to browse. Click any live procedure to open its briefing.',
+      selector: '#notebook .nb-front',
+      prefer: 'left',
+      pad: 8,
+      onEnter: () => notebook?.goTo(2),
+      settleMs: 560,
+    },
+    {
+      kicker: 'OPERATIVE BRIEFING',
+      title: 'Choose Resident or Chief surgeon',
+      body: 'Launch directly from this sheet: pick <strong>Resident</strong> (guided with medical sources) or <strong>Chief surgeon</strong> (no hints), and optionally jump to any phase.',
+      selector: '#notebook .nb-front .nb-launch-modes, #notebook .nb-front',
+      prefer: 'left',
+      pad: 10,
+      onEnter: () => notebook?.openDetail('heart-transplant'),
+      settleMs: 560,
+    },
+    {
+      kicker: 'COMMUNITY & UPDATES',
+      title: 'Hub, source code & feedback',
+      body: 'Open the <strong>Updates &amp; Feedback Hub</strong> to get notified on new surgeries, star the repo on GitHub, or propose clinical corrections.',
+      selector: '#start .bmc-row',
+      prefer: 'top',
+      pad: 8,
+      onEnter: () => notebook?.goTo(0),
+      settleMs: 540,
+    },
+  ];
+
+  const OR_STEPS = [
+    {
+      kicker: 'OPERATIVE STEP',
+      title: 'Follow the clinical protocol',
+      body: 'Each card shows the required tool, maneuver, clinical rationale, and peer-reviewed source.',
+      selector: '#card',
+      prefer: 'left',
+      pad: 8,
+      settleMs: 120,
+    },
+    {
+      kicker: 'INSTRUMENTS & CONTROLS',
+      title: 'Pick tools & hold click to act',
+      body: 'Select tools here (or keys <strong>1–9</strong>). Press &amp; hold left-click to incise or suture, hold <strong>Shift</strong> to steady tremor, scroll to zoom, right-drag to pan.',
+      selector: '#tray',
+      prefer: 'top',
+      pad: 8,
+      settleMs: 120,
+    },
+    {
+      kicker: 'SURGICAL TEAM',
+      title: 'Coordinate Anesthesia, Perfusion & Nurse',
+      body: 'Order ventilation holds, IV heparin, ACT checks, cardiopulmonary bypass, and counts here — real clinical prerequisites apply.',
+      selector: '#who',
+      prefer: 'right',
+      pad: 8,
+      settleMs: 120,
+    },
+    {
+      kicker: 'LIVE HEMODYNAMICS',
+      title: 'Monitor vitals in real time',
+      body: 'Track ECG, HR, BP, CVP, SpO₂, temperature, and ACT. Mistakes trigger real physiological consequences.',
+      selector: '#mon',
+      prefer: 'right',
+      pad: 8,
+      settleMs: 120,
+    },
+  ];
+
+  function positionElements() {
+    if (!activeSteps) return;
+    const st = activeSteps[idx];
+    const target = getVisibleTarget(st.selector);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const margin = 12;
+    const gap = 16;
+
+    if (!target) {
+      spot.style.left = `${W / 2}px`;
+      spot.style.top = `${H / 2}px`;
+      spot.style.width = '0px';
+      spot.style.height = '0px';
+      pop.dataset.side = 'none';
+      const pr = pop.getBoundingClientRect();
+      pop.style.left = `${Math.round((W - pr.width) / 2)}px`;
+      pop.style.top = `${Math.round((H - pr.height) / 2)}px`;
+      return;
+    }
+
+    const r = target.getBoundingClientRect();
+    const pad = st.pad ?? 8;
+    const sx = Math.max(4, r.left - pad);
+    const sy = Math.max(4, r.top - pad);
+    const sw = Math.min(W - sx - 4, r.width + pad * 2);
+    const sh = Math.min(H - sy - 4, r.height + pad * 2);
+
+    spot.style.left = `${Math.round(sx)}px`;
+    spot.style.top = `${Math.round(sy)}px`;
+    spot.style.width = `${Math.round(sw)}px`;
+    spot.style.height = `${Math.round(sh)}px`;
+
+    const pr = pop.getBoundingClientRect();
+    const pw = pr.width || 320;
+    const ph = pr.height || 180;
+
+    // Available space on each side of the spotlight box
+    const space = {
+      left: sx - margin - gap,
+      right: W - (sx + sw) - margin - gap,
+      top: sy - margin - gap,
+      bottom: H - (sy + sh) - margin - gap,
+    };
+
+    const fits = (side) =>
+      side === 'left' ? space.left >= pw :
+      side === 'right' ? space.right >= pw :
+      side === 'top' ? space.top >= ph :
+      space.bottom >= ph;
+
+    const order = [st.prefer || 'left', 'left', 'right', 'top', 'bottom'];
+    let side = order.find(fits);
+    if (!side) {
+      // Pick the side with greatest relative headroom
+      side = ['top', 'bottom', 'left', 'right'].sort((a, b) => space[b] - space[a])[0];
+    }
+
+    let left = 0, top = 0;
+    const cx = sx + sw * 0.5;
+    const cy = sy + sh * 0.5;
+
+    if (side === 'left') {
+      left = sx - gap - pw;
+      top = cy - ph * 0.5;
+    } else if (side === 'right') {
+      left = sx + sw + gap;
+      top = cy - ph * 0.5;
+    } else if (side === 'top') {
+      left = cx - pw * 0.5;
+      top = sy - gap - ph;
+    } else {
+      left = cx - pw * 0.5;
+      top = sy + sh + gap;
+    }
+
+    // Clamp cleanly inside viewport
+    left = Math.max(margin, Math.min(W - pw - margin, left));
+    top = Math.max(margin, Math.min(H - ph - margin, top));
+
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+    pop.dataset.side = side;
+
+    // Aim the triangular pointer arrow directly at the target center
+    const arrow = pop.querySelector('.tour-arrow');
+    if (arrow) {
+      if (side === 'left' || side === 'right') {
+        const ay = Math.max(22, Math.min(ph - 22, cy - top));
+        arrow.style.top = `${Math.round(ay)}px`;
+        arrow.style.left = '';
+      } else {
+        const ax = Math.max(24, Math.min(pw - 24, cx - left));
+        arrow.style.left = `${Math.round(ax)}px`;
+        arrow.style.top = '';
+      }
+    }
   }
 
-  function hasSeen() {
-    try { return localStorage.getItem(TOUR_KEY) === '1'; } catch { return false; }
+  function trackLoop(now) {
+    if (!activeSteps) return;
+    positionElements();
+    if (now < trackUntil) {
+      rafId = requestAnimationFrame(trackLoop);
+    } else {
+      rafId = 0;
+    }
   }
 
-  function render() {
-    const s = STEPS[step];
-    const isFirst = step === 0;
-    const isLast = step === STEPS.length - 1;
-    const dots = STEPS.map((_, i) =>
-      `<button type="button" class="tour-dot" data-jump="${i}" aria-label="Go to step ${i + 1}" aria-current="${i === step ? 'step' : 'false'}"></button>`
+  function startTracking(ms = 560) {
+    cancelAnimationFrame(rafId);
+    trackUntil = performance.now() + ms;
+    rafId = requestAnimationFrame(trackLoop);
+  }
+
+  function renderStep() {
+    if (!activeSteps) return;
+    const st = activeSteps[idx];
+    const total = activeSteps.length;
+    const isFirst = idx === 0;
+    const isLast = idx === total - 1;
+
+    const dots = activeSteps.map((_, i) =>
+      `<button type="button" class="tour-dot" data-jump="${i}" aria-label="Step ${i + 1}" aria-current="${i === idx ? 'step' : 'false'}"></button>`
     ).join('');
 
-    dialog.innerHTML = `
+    pop.innerHTML = `
+      <span class="tour-arrow" aria-hidden="true"></span>
       <div class="tour-top">
-        <span class="tour-kicker">${s.kicker}</span>
+        <span class="tour-kicker">${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} · ${st.kicker}</span>
         <button type="button" class="tour-skip" data-close="1" aria-label="Skip tutorial">Skip</button>
       </div>
-      <div class="tour-art">${s.svg}</div>
-      <h2 class="tour-title">${s.title}</h2>
-      <p class="tour-body">${s.body}</p>
-      <p class="tour-tip">${s.tip}</p>
+      <h3 class="tour-title">${st.title}</h3>
+      <p class="tour-body">${st.body}</p>
       <div class="tour-foot">
-        <div class="tour-dots" role="tablist" aria-label="Tutorial steps">${dots}</div>
+        <div class="tour-dots">${dots}</div>
         <div class="tour-actions">
           <button type="button" class="tour-prev" data-prev="1"${isFirst ? ' disabled' : ''}>← Back</button>
-          <button type="button" class="tour-next" data-next="1">${isLast ? 'Start exploring →' : 'Next →'}</button>
+          <button type="button" class="tour-next" data-next="1">${isLast ? 'Got it' : 'Next →'}</button>
         </div>
       </div>
     `;
 
-    dialog.querySelector('[data-close]').onclick = () => {
-      sfx.click();
-      closeTour();
+    pop.querySelector('[data-close]').onclick = () => { sfx.click(); close(); };
+    pop.querySelector('[data-prev]').onclick = () => {
+      if (idx > 0) { sfx.tab(); goStep(idx - 1); }
     };
-    dialog.querySelector('[data-prev]').onclick = () => {
-      if (step > 0) { step--; sfx.tab(); render(); }
+    pop.querySelector('[data-next]').onclick = () => {
+      if (isLast) { sfx.success(); close(); }
+      else { sfx.tab(); goStep(idx + 1); }
     };
-    dialog.querySelector('[data-next]').onclick = () => {
-      if (isLast) {
-        sfx.success();
-        closeTour();
-      } else {
-        step++;
-        sfx.tab();
-        render();
-      }
-    };
-    dialog.querySelectorAll('[data-jump]').forEach(btn => {
-      btn.onclick = () => {
-        const idx = +btn.dataset.jump;
-        if (idx !== step) { step = idx; sfx.tab(); render(); }
+    pop.querySelectorAll('[data-jump]').forEach(b => {
+      b.onclick = () => {
+        const j = +b.dataset.jump;
+        if (j !== idx) { sfx.tab(); goStep(j); }
       };
     });
+
+    st.onEnter?.();
+    positionElements();
+    startTracking(st.settleMs ?? 500);
   }
 
-  function openTour(startAt = 0) {
-    step = startAt;
-    render();
-    if (!dialog.open) dialog.showModal();
+  function goStep(nextIdx) {
+    if (!activeSteps || nextIdx < 0 || nextIdx >= activeSteps.length) return;
+    idx = nextIdx;
+    renderStep();
   }
 
-  function closeTour() {
-    markDone();
-    if (dialog.open) dialog.close();
+  function open(steps, storageKey) {
+    // Filter out steps whose element doesn't exist when no onEnter reveals it
+    const usable = steps.filter(s => s.onEnter || getVisibleTarget(s.selector));
+    if (!usable.length) return;
+    activeSteps = usable;
+    activeKey = storageKey;
+    idx = 0;
+    shield.hidden = false;
+    spot.hidden = false;
+    pop.hidden = false;
+    document.body.classList.add('tour-active');
+    renderStep();
   }
 
-  dialog.addEventListener('cancel', () => markDone());
-  dialog.addEventListener('click', (e) => {
-    // Allow clicking outside the dialog card on the backdrop to dismiss cleanly
-    if (e.target === dialog) { sfx.click(); closeTour(); }
-  });
-  dialog.addEventListener('keydown', (e) => {
-    if (!dialog.open) return;
-    if (e.key === 'ArrowRight') {
+  function close() {
+    cancelAnimationFrame(rafId);
+    if (activeKey) writeFlag(activeKey);
+    activeSteps = null;
+    activeKey = null;
+    shield.hidden = true;
+    spot.hidden = true;
+    pop.hidden = true;
+    document.body.classList.remove('tour-active');
+  }
+
+  shield.onclick = () => { sfx.click(); close(); };
+  window.addEventListener('resize', () => { if (activeSteps) positionElements(); }, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (!activeSteps) return;
+    if (e.key === 'Escape') { e.preventDefault(); sfx.click(); close(); }
+    else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      if (step < STEPS.length - 1) { step++; sfx.tab(); render(); }
-      else { sfx.success(); closeTour(); }
-    } else if (e.key === 'ArrowLeft' && step > 0) {
+      if (idx < activeSteps.length - 1) { sfx.tab(); goStep(idx + 1); }
+      else { sfx.success(); close(); }
+    } else if (e.key === 'ArrowLeft' && idx > 0) {
       e.preventDefault();
-      step--; sfx.tab(); render();
+      sfx.tab();
+      goStep(idx - 1);
     }
   });
 
-  if (replayBtn) {
-    replayBtn.onclick = () => {
+  if (replayStartBtn) {
+    replayStartBtn.onclick = () => {
       sfx.click();
-      openTour(0);
+      open(START_STEPS, START_KEY);
+    };
+  }
+  if (replayOrBtn) {
+    replayOrBtn.onclick = () => {
+      sfx.click();
+      open(OR_STEPS, OR_KEY);
     };
   }
 
   return {
-    open: openTour,
-    openIfFirstVisit() {
-      if (!hasSeen()) {
-        // Gentle delay so the page & 3D background settle cleanly first
+    close,
+    openStartIfFirstVisit() {
+      if (!readFlag(START_KEY)) {
         setTimeout(() => {
-          if (document.body.classList.contains('menu') && !dialog.open) openTour(0);
+          if (document.body.classList.contains('menu') && !activeSteps) {
+            open(START_STEPS, START_KEY);
+          }
         }, 420);
+      }
+    },
+    openOrIfFirstVisit() {
+      if (!readFlag(OR_KEY)) {
+        setTimeout(() => {
+          if (!document.body.classList.contains('menu') && !activeSteps) {
+            open(OR_STEPS, OR_KEY);
+          }
+        }, 550);
       }
     },
   };

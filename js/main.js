@@ -48,10 +48,6 @@ async function boot(data) {
     } catch { /* noop */ }
   };
 
-  // Mount first-visit stepped popup tutorial (also replayable via ? button top-right)
-  const tour = mountTour({ dialog: $('d_tour'), replayBtn: $('start_tour') });
-  tour.openIfFirstVisit();
-
   // Mount notebook immediately at 0ms so user can browse/open cover while 3D theatre loads
   const notebook = mountNotebook({
     container: $('notebook'),
@@ -74,6 +70,10 @@ async function boot(data) {
     onOpenSources: () => $('d_src').showModal(),
     openCaseId: explicitCase || null,
   });
+
+  // Anchored spotlight coachmark walkthrough (Start Screen + first 3D OR entry)
+  const tour = mountTour({ notebook, replayStartBtn: $('start_tour'), replayOrBtn: $('b_guide') });
+  tour.openStartIfFirstVisit();
 
   let q = store.get(KEY + '-q'), auto = !Q.includes(q);
   if (auto) q = matchMedia('(pointer:coarse)').matches ? 'media' : 'alta';
@@ -102,11 +102,13 @@ async function boot(data) {
   G.persist = s => { store.set(saveKey(G.proc.id), s); notebook.sync(); };
 
   begin = (mode, phase, saved) => {
+    tour.close();
     if (saved?.caseId && saved.caseId !== G.proc.id) selectCase(saved.caseId);
     snd.start(); $('start').scrollTop = 0;
     G.start(mode, phase, saved);
     mon.size(); G.camSnap = true;
     if (G.st.flow) snd.pumpOn(1);
+    tour.openOrIfFirstVisit();
   };
 
   // Title background scene

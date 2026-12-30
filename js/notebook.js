@@ -44,6 +44,7 @@ export function mountNotebook({
 
   let ready = false;
   let turning = false;
+  let flipTimer = 0;
   let plannedNotice = '';
 
   const ringsHtml = Array.from({ length: 11 }, () => '<span class="nb-ring"><i></i><u></u></span>').join('');
@@ -291,7 +292,19 @@ export function mountNotebook({
     curlBtn.classList.toggle('on-cover', isCover);
   }
 
+  function finishFlipNow() {
+    if (!turning) return;
+    clearTimeout(flipTimer);
+    flipTimer = 0;
+    turning = false;
+    frontEl.classList.remove('flip-fwd-out', 'flip-back-in');
+    underEl.classList.remove('show');
+    underEl.innerHTML = '';
+    renderCurrent();
+  }
+
   function animateFlip(dir, nextCur, nextDetail) {
+    finishFlipNow();
     const nextIsCover = !nextDetail && !!PAGES[nextCur].isCover;
     const curIsCover = !detailCase && !!PAGES[cur].isCover;
 
@@ -318,7 +331,7 @@ export function mountNotebook({
       void frontEl.offsetWidth;
       frontEl.classList.add('flip-fwd-out');
 
-      setTimeout(() => {
+      flipTimer = setTimeout(() => {
         cur = nextCur;
         detailCase = nextDetail;
         frontEl.classList.remove('flip-fwd-out');
@@ -326,6 +339,7 @@ export function mountNotebook({
         underEl.classList.remove('show');
         underEl.innerHTML = '';
         turning = false;
+        flipTimer = 0;
       }, flipMs);
     } else {
       applyLeafMode(underEl, curIsCover);
@@ -338,17 +352,18 @@ export function mountNotebook({
       void frontEl.offsetWidth;
       frontEl.classList.add('flip-back-in');
 
-      setTimeout(() => {
+      flipTimer = setTimeout(() => {
         frontEl.classList.remove('flip-back-in');
         underEl.classList.remove('show');
         underEl.innerHTML = '';
         turning = false;
+        flipTimer = 0;
       }, flipMs);
     }
   }
 
   function openDetail(caseId) {
-    if (turning) return;
+    finishFlipNow();
     const proc = cases.find(c => c.id === caseId);
     if (!proc) return;
     returnPage = cur >= 1 ? cur : 3;
@@ -357,12 +372,14 @@ export function mountNotebook({
   }
 
   function closeDetail() {
-    if (turning || !detailCase) return;
+    finishFlipNow();
+    if (!detailCase) return;
     animateFlip(-1, returnPage, null);
   }
 
   function goTo(target) {
-    if (turning || target < 0 || target >= PAGES.length) return;
+    finishFlipNow();
+    if (target < 0 || target >= PAGES.length) return;
     if (!detailCase && target === cur) return;
     const dir = detailCase ? -1 : (target > cur ? 1 : -1);
     animateFlip(dir, target, null);
