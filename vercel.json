@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/og-image.png", "destination": "/api/og" },
+    { "source": "/og-hub.png", "destination": "/api/og?page=hub" },
     { "source": "/hub", "destination": "/hub.html" },
     { "source": "/links", "destination": "/hub.html" }
   ],
@@ -12,7 +13,7 @@
       ]
     },
     {
-      "source": "/(og-image.png|thumb.jpg)",
+      "source": "/(og-image.png|og-hub.png|thumb.jpg)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
       ]
