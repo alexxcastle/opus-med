@@ -27,6 +27,7 @@ export function mountCookieBanner({ hideWhenOperating = false } = {}) {
       .om-ck .ck-no:hover{background:#f3f4f6;color:#111418;border-color:rgba(17,20,24,0.3)}
       .om-ck .ck-ok{background:#111418;border:1px solid #111418;color:#ffffff}
       .om-ck .ck-ok:hover{background:#242b33;border-color:#242b33}
+      @media(max-width:560px){.om-ck{left:12px;right:12px;bottom:12px;width:auto}}
       body.om-ck-hide-or:not(.menu):not(.boot) .om-ck{display:none}
     `;
     document.head.appendChild(st);

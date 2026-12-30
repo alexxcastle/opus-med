@@ -68,7 +68,7 @@ export class UI {
     if (!this.told) {
       this.told = 1;
       this.say('First assistant', document.body.classList.contains('touch')
-        ? 'Drag your finger to move the hand, then press and hold Use. Two fingers to zoom.'
+        ? 'Drag the field to aim, or press and slide the Use joystick to move the instrument while acting. Two fingers to zoom.'
         : 'Move the hand with the mouse, press and hold to act. Shift steadies the tremor, the wheel zooms, the right button moves the view.', 16000);
     }
   }

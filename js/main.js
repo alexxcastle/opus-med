@@ -197,8 +197,49 @@ async function boot(data) {
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
   gl.addEventListener('contextmenu', e => e.preventDefault());
   gl.addEventListener('wheel', e => { e.preventDefault(); G.cam.zoom = Math.max(.55, Math.min(1.35, G.cam.zoom * Math.exp(e.deltaY * .0011))); }, { passive: false });
-  const ab = $('act'); ab.addEventListener('pointerdown', e => { e.preventDefault(); ab.setPointerCapture(e.pointerId); pt.down = true; });
-  for (const n of ['pointerup', 'pointercancel']) ab.addEventListener(n, () => pt.down = false);
+  // Mobile/touch analog Use-joystick: press to activate tool & slide thumb to steer instrument smoothly
+  const ab = $('act'), knob = $('act_knob');
+  const joy = { id: null, x0: 0, y0: 0, vx: 0, vy: 0, maxR: 28 };
+  const resetJoy = () => {
+    joy.id = null; joy.vx = 0; joy.vy = 0; pt.down = false;
+    ab.classList.remove('on');
+    if (knob) knob.style.transform = '';
+  };
+  ab.addEventListener('pointerdown', e => {
+    if (!G.run) return;
+    e.preventDefault();
+    snd.start();
+    ab.setPointerCapture(e.pointerId);
+    joy.id = e.pointerId;
+    joy.x0 = e.clientX;
+    joy.y0 = e.clientY;
+    joy.vx = 0;
+    joy.vy = 0;
+    pt.down = true;
+    ab.classList.add('on');
+  });
+  ab.addEventListener('pointermove', e => {
+    if (joy.id !== e.pointerId) return;
+    e.preventDefault();
+    const dx = e.clientX - joy.x0, dy = e.clientY - joy.y0;
+    const dist = Math.hypot(dx, dy);
+    const maxR = joy.maxR;
+    const clamped = Math.min(dist, maxR);
+    const nx = dist > 0.001 ? (dx / dist) * (clamped / maxR) : 0;
+    const ny = dist > 0.001 ? (dy / dist) * (clamped / maxR) : 0;
+    if (knob) knob.style.transform = `translate(${(nx * maxR).toFixed(1)}px, ${(ny * maxR).toFixed(1)}px)`;
+    const mag = Math.hypot(nx, ny);
+    const dead = 0.09;
+    if (mag <= dead) { joy.vx = 0; joy.vy = 0; return; }
+    // Smooth nonlinear precision curve: gentle micro-control near center, brisk travel at rim
+    const scaled = Math.pow((mag - dead) / (1 - dead), 1.45);
+    const speed = 0.92; // NDC units per second at full deflection
+    joy.vx = (nx / mag) * scaled * speed;
+    joy.vy = (ny / mag) * scaled * speed;
+  });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    ab.addEventListener(n, e => { if (joy.id === e.pointerId) resetJoy(); });
+  }
   addEventListener('keydown', e => {
     if (!G.run || e.target.closest?.('dialog,input,select')) return;
     if (e.key === 'Shift') G.steady = G.breath > .15;
@@ -207,7 +248,7 @@ async function boot(data) {
     if (e.key === 'h') G.help();
   });
   addEventListener('keyup', e => { if (e.key === 'Shift') G.steady = false; if (e.code === 'Space') pt.down = false; });
-  addEventListener('blur', () => { pt.down = false; G.steady = false; tp.clear(); });
+  addEventListener('blur', () => { resetJoy(); G.steady = false; tp.clear(); });
 
   const layout = () => { const h = innerHeight, small = innerWidth <= 820; stage.cam.setViewOffset(innerWidth, h, G.run || small ? 0 : -innerWidth * .19, G.run ? (small ? h * .05 : 30) : (small ? h * .25 : h * .02), innerWidth, h); };
   addEventListener('resize', () => { layout(); mon.size(); }); let lay = null;
@@ -223,6 +264,10 @@ async function boot(data) {
   };
   const tick = (dt, t) => {
     if (lay !== G.run) { lay = G.run; layout(); }
+    if (joy.id !== null && G.run) {
+      pt.x = Math.max(-0.96, Math.min(0.96, pt.x + joy.vx * dt));
+      pt.y = Math.max(-0.96, Math.min(0.96, pt.y - joy.vy * dt));
+    }
     G.slow = Math.max(0, (G.slow || 0) - dt); const k = G.slow > 0 ? .6 : 1;
     U.uTime.value = t; G.step(dt * k);
     if (G.run) { mon.draw(ph, dt * k); ui.nums(G, G.t); }

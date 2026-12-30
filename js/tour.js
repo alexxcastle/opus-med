@@ -64,7 +64,7 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
       kicker: 'INDEX & CHAPTERS',
       title: 'Flip pages & choose a surgery',
       body: 'Use the chapter tabs, Prev/Next, or the bottom-right corner curl to browse. Click any live procedure to open its briefing.',
-      selector: '#notebook .nb-front',
+      selector: '#notebook .nb-front .nb-itabs, #notebook .nb-front',
       prefer: 'left',
       pad: 8,
       onEnter: () => notebook?.goTo(2),
@@ -182,11 +182,12 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
       side === 'top' ? space.top >= ph :
       space.bottom >= ph;
 
-    const order = [st.prefer || 'left', 'left', 'right', 'top', 'bottom'];
+    const order = W <= 760
+      ? ['bottom', 'top', st.prefer || 'left', 'left', 'right']
+      : [st.prefer || 'left', 'left', 'right', 'top', 'bottom'];
     let side = order.find(fits);
     if (!side) {
-      // Pick the side with greatest relative headroom
-      side = ['top', 'bottom', 'left', 'right'].sort((a, b) => space[b] - space[a])[0];
+      side = (W <= 760 ? ['bottom', 'top'] : ['top', 'bottom', 'left', 'right']).sort((a, b) => space[b] - space[a])[0];
     }
 
     let left = 0, top = 0;
@@ -290,6 +291,10 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
     });
 
     st.onEnter?.();
+    const initialTarget = getVisibleTarget(st.selector);
+    if (initialTarget && document.body.classList.contains('menu')) {
+      initialTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
     positionElements();
     startTracking(st.settleMs ?? 500);
   }

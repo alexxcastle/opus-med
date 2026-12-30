@@ -287,8 +287,20 @@
 
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 560px) {
+    body { padding: 14px 12px 76px; }
+    .top { padding: 9px 11px; gap: 8px; }
+    .mark { width: 32px; height: 32px; }
+    .brand-text span { font-size: 9.5px; letter-spacing: 0.1em; }
+    .brand-text strong { font-size: 18px; }
+    .top-cta { padding: 8px 11px; font-size: 13px; white-space: nowrap; }
+    .snd-btn { width: 34px; height: 34px; }
+    .link-btn { padding: 12px 13px; gap: 10px; }
+    .link-ico { width: 34px; height: 34px; }
+    .link-meta strong { font-size: 14.5px; }
+    .link-meta span { font-size: 12px; }
     .grid-2, .seg { grid-template-columns: 1fr; }
-    .card { padding: 18px; }
+    .card { padding: 16px; }
+    .hero-body { padding: 16px; }
   }
 
   button.submit {
