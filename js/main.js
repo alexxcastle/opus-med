@@ -8,6 +8,7 @@ import { Game } from './game.js';
 import { UI, icons } from './ui.js';
 import { U } from './tissue.js';
 import { CASES, getCase } from './procedures/index.js';
+import { mountGeometricBg } from './geom-bg.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
 TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
@@ -23,6 +24,8 @@ const Q = ['alta', 'media', 'bassa'], QN = { alta: 'high', media: 'medium', bass
 
 async function boot(data) {
   document.body.classList.add('menu');
+  const bg3d = $('bg3d');
+  if (bg3d) mountGeometricBg(bg3d, { period: 24, opacity: 0.9, activeCheck: () => document.body.classList.contains('menu') || document.body.classList.contains('boot') });
   document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches);
   const qs = new URLSearchParams(location.search);
   let q = store.get(KEY + '-q'), auto = !Q.includes(q);
