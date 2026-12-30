@@ -60,9 +60,14 @@
 </section>
 
 <main id="start">
-  <button id="start_snd" class="start-snd" type="button" aria-pressed="true" aria-label="Toggle interface sound" title="Toggle sound">
-    <svg id="start_snd_ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-  </button>
+  <div class="start-utils">
+    <button id="start_tour" class="start-ico" type="button" aria-label="How to use Opus Med" title="How to use Opus Med">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </button>
+    <button id="start_snd" class="start-ico" type="button" aria-pressed="true" aria-label="Toggle interface sound" title="Toggle sound">
+      <svg id="start_snd_ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    </button>
+  </div>
   <div class="start-grid">
     <div class="start-left">
       <div class="brand-kicker">INTERACTIVE 3D SURGICAL ATLAS</div>
@@ -85,6 +90,7 @@
 <dialog id="d_end"><h2 id="e_t"></h2><p id="e_s"></p><dl id="e_d"></dl><h3>How the sutures held</h3><div id="e_u"></div><p id="e_w"></p><div class="row"><button id="e_c" type="button">Copy the result</button><button id="e_b" type="button" class="alt">All procedures</button></div><a class="bmc bmc-end" href="/hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>Opus Med Hub</b> — suggest a surgery or report a clinical correction</span></a></dialog>
 <dialog id="d_src"><h2>Sources and credits</h2><p id="s_case" class="s-case"></p><p>The sequence, doses and timings follow these peer-reviewed clinical references. Where surgical centers work in a different safe order, Opus Med accepts every safe order.</p><ul id="s_l"></ul><h3>Models and libraries</h3>
 <p>Anatomy derived from <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC Attribution-Share Alike 2.1 Japan</a>. The modified models (assets folder, file anatomy-3d.json) are shared under the same license.</p><p>Hand skeleton: WebXR Input Profiles, Amazon, MIT license. Graphics: three.js and N8AO.</p><button id="s_x" type="button">Close</button></dialog>
+<dialog id="d_tour" class="d-tour" aria-label="How to use Opus Med"></dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

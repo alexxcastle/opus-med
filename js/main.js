@@ -11,6 +11,7 @@ import { CASES, UPCOMING_CASES, getCase } from './procedures/index.js';
 import { mountGeometricBg } from './geom-bg.js';
 import { mountNotebook } from './notebook.js';
 import { sfx } from './sfx.js';
+import { mountTour } from './tour.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
 TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
@@ -46,6 +47,10 @@ async function boot(data) {
       history.replaceState(null, '', url);
     } catch { /* noop */ }
   };
+
+  // Mount first-visit stepped popup tutorial (also replayable via ? button top-right)
+  const tour = mountTour({ dialog: $('d_tour'), replayBtn: $('start_tour') });
+  tour.openIfFirstVisit();
 
   // Mount notebook immediately at 0ms so user can browse/open cover while 3D theatre loads
   const notebook = mountNotebook({
