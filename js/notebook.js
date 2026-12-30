@@ -273,6 +273,7 @@ export function mountNotebook({
   function renderCurrent() {
     const isCover = !detailCase && !!PAGES[cur].isCover;
     container.classList.toggle('closed', isCover);
+    document.body.classList.toggle('nb-open', !isCover);
     applyLeafMode(frontEl, isCover);
     frontEl.innerHTML = pageHTML(cur, detailCase);
     wirePageClicks(frontEl);
