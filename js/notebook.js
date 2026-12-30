@@ -147,7 +147,7 @@ export function mountNotebook({
         <div class="nb-cover-hit" data-goto="1" role="button" tabindex="0" aria-label="Open Opus Med Surgical Notebook">
           <div class="nb-cover-top">VOL. I · 2026</div>
           <div class="nb-cover-center">
-            <span class="nb-cover-mark" aria-hidden="true"></span>
+            <img class="nb-cover-logo" src="assets/logo/logo-cover.svg" width="230" height="230" alt="" decoding="sync" draggable="false">
             <div class="nb-cover-title">OPUS MED</div>
             <div class="nb-cover-sub">Surgical Casebook &amp; Operative Index</div>
           </div>
