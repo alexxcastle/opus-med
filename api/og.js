@@ -100,7 +100,7 @@ function hubCard() {
                       marginBottom: '34px',
                       maxWidth: '560px',
                     },
-                    children: 'Release alerts, open-source repository, and peer review from clinicians & medical students.',
+                    children: 'Release alerts, source-available repository, and peer review from clinicians & medical students.',
                   },
                 },
                 {
