@@ -1,10 +1,7 @@
-// Independent 3D 180°-hinge-flipping geometric lines on invisible lattices.
-// Multiple independent ensembles & solo walkers operate on hidden Hexagonal,
-// Square/Rectangular, and Triangular grids across the pure-white background.
-// Never flying or floating: every rod stays pinned at a grid vertex and flips
-// 180° out of the plane in true 3D perspective onto the opposite/adjacent edge,
-// stepping asynchronously until rods close together into a new geometric form
-// in a new location.
+// Independent 3D geometric solids whose edges walk across invisible 3D lattices
+// via exact 180° 3D hinge-flips around shared vertices — never flying freely.
+// Forms true 3D Hexagonal Prisms, 3D Cubes, 3D Rectangular Prisms (2x1x1 / 1x2x1 / 1x1x2),
+// and 3D Triangular Prisms at random new positions across the pure-white background.
 
 export function mountGeometricBg(canvas, opts = {}) {
   const ctx = canvas.getContext('2d');
@@ -26,6 +23,7 @@ export function mountGeometricBg(canvas, opts = {}) {
     canvas.style.height = H + 'px';
   }
   resizeCanvas();
+  window.addEventListener('resize', resizeCanvas, { passive: true });
 
   const onMove = (e) => {
     mx = (e.clientX / Math.max(1, W) - 0.5) * 2;
@@ -34,15 +32,76 @@ export function mountGeometricBg(canvas, opts = {}) {
   window.addEventListener('pointermove', onMove, { passive: true });
 
   // =========================================================================
-  // Invisible Lattice Graph Builder (Hexagonal, Square/Rect, Triangular)
+  // 3D Math & Projection Helpers
   // =========================================================================
-  function makeGraph(nodes, rawEdges, polygons) {
+  function rot3(x, y, z, ax, ay, az) {
+    const cx = Math.cos(ax), sx = Math.sin(ax);
+    let y1 = y * cx - z * sx, z1 = y * sx + z * cx;
+    y = y1; z = z1;
+    const cy = Math.cos(ay), sy = Math.sin(ay);
+    let x1 = x * cy + z * sy; z1 = -x * sy + z * cy;
+    x = x1; z = z1;
+    const cz = Math.cos(az), sz = Math.sin(az);
+    x1 = x * cz - y * sz; y1 = x * sz + y * cz;
+    return [x1, y1, z];
+  }
+
+  function easeInOut(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  }
+
+  // Exact 180° 3D hinge-flip of point A around hinge vertex B onto point C (Rodrigues)
+  function flipTip3D(A, B, C, uProgress) {
+    const t = easeInOut(uProgress);
+    const theta = t * Math.PI; // 0 .. 180°
+    const ux = A.x - B.x, uy = A.y - B.y, uz = A.z - B.z;
+    const vx = C.x - B.x, vy = C.y - B.y, vz = C.z - B.z;
+    const lu = Math.hypot(ux, uy, uz) || 1;
+    const lv = Math.hypot(vx, vy, vz) || 1;
+    const unx = ux / lu, uny = uy / lu, unz = uz / lu;
+    const vnx = vx / lv, vny = vy / lv, vnz = vz / lv;
+
+    let kx = unx + vnx, ky = uny + vny, kz = unz + vnz;
+    let kLen = Math.hypot(kx, ky, kz);
+    if (kLen > 1e-4) {
+      kx /= kLen; ky /= kLen; kz /= kLen;
+    } else {
+      // Straight 180° forward flip (v = -u): pick a clean deterministic perpendicular hinge axis
+      const refX = Math.abs(unx) < 0.8 ? 1 : 0;
+      const refY = Math.abs(unx) < 0.8 ? 0 : 1;
+      const refZ = 0.25;
+      kx = uny * refZ - unz * refY;
+      ky = unz * refX - unx * refZ;
+      kz = unx * refY - uny * refX;
+      kLen = Math.hypot(kx, ky, kz) || 1;
+      kx /= kLen; ky /= kLen; kz /= kLen;
+    }
+
+    const cosT = Math.cos(theta), sinT = Math.sin(theta);
+    const kDotU = kx * ux + ky * uy + kz * uz;
+    const cx = ky * uz - kz * uy;
+    const cy = kz * ux - kx * uz;
+    const cz = kx * uy - ky * ux;
+
+    return {
+      x: B.x + ux * cosT + cx * sinT + kx * kDotU * (1 - cosT),
+      y: B.y + uy * cosT + cy * sinT + ky * kDotU * (1 - cosT),
+      z: B.z + uz * cosT + cz * sinT + kz * kDotU * (1 - cosT),
+      lift: Math.sin(theta),
+    };
+  }
+
+  // =========================================================================
+  // Invisible 3D Lattice Graph Builder (Cubic, Hexagonal Prism, Triangular Prism)
+  // =========================================================================
+  function makeGraph3D(nodes, rawEdges, solids, camTilt) {
     const edgeMap = new Map();
     const edges = [];
     const nodeEdges = nodes.map(() => []);
 
     const addEdge = (a, b) => {
-      if (a === b) return -1;
+      if (a === b || a < 0 || b < 0) return -1;
       const u = Math.min(a, b), v = Math.max(a, b);
       const key = `${u}:${v}`;
       if (edgeMap.has(key)) return edgeMap.get(key);
@@ -56,7 +115,6 @@ export function mountGeometricBg(canvas, opts = {}) {
 
     for (const [a, b] of rawEdges) addEdge(a, b);
 
-    // Precompute edge adjacency (two edges are adjacent iff they share a hinge vertex)
     const edgeAdj = edges.map(([u, v], id) => {
       const nb = [];
       for (const e of nodeEdges[u]) if (e !== id) nb.push(e);
@@ -64,159 +122,193 @@ export function mountGeometricBg(canvas, opts = {}) {
       return nb;
     });
 
-    // Convert polygon vertex cycles into verified edge-index lists + centroid
-    const polys = [];
-    for (const cycle of polygons) {
-      const eList = [];
-      let cx = 0, cy = 0, ok = true;
-      for (let i = 0; i < cycle.length; i++) {
-        const a = cycle[i], b = cycle[(i + 1) % cycle.length];
+    const verifiedSolids = [];
+    for (const edgePairs of solids) {
+      const eIds = [];
+      let cx = 0, cy = 0, cz = 0, ok = true;
+      for (const [a, b] of edgePairs) {
         const eid = edgeMap.get(`${Math.min(a, b)}:${Math.max(a, b)}`);
         if (eid === undefined) { ok = false; break; }
-        eList.push(eid);
-        cx += nodes[a].x;
-        cy += nodes[a].y;
+        eIds.push(eid);
+        cx += (nodes[a].x + nodes[b].x) * 0.5;
+        cy += (nodes[a].y + nodes[b].y) * 0.5;
+        cz += (nodes[a].z + nodes[b].z) * 0.5;
       }
-      if (ok && eList.length >= 3) {
-        polys.push({ edges: eList, cx: cx / cycle.length, cy: cy / cycle.length });
+      if (ok && eIds.length >= 6) {
+        verifiedSolids.push({
+          edges: eIds,
+          cx: cx / eIds.length,
+          cy: cy / eIds.length,
+          cz: cz / eIds.length,
+        });
       }
     }
 
-    return { nodes, edges, nodeEdges, edgeAdj, polys };
+    return { nodes, edges, nodeEdges, edgeAdj, solids: verifiedSolids, camTilt };
   }
 
-  function buildSquareGrid(L, offX = 0, offY = 0) {
-    const pad = L * 0.6;
-    const cols = Math.max(4, Math.floor((W - pad * 2) / L));
-    const rows = Math.max(4, Math.floor((H - pad * 2) / L));
-    const x0 = (W - cols * L) * 0.5 + offX;
-    const y0 = (H - rows * L) * 0.5 + offY;
+  // --- 1. Invisible 3D Cubic Lattice -> 3D Cubes (12 edges) & 3D Rectangular Prisms (16 edges)
+  function buildCubicLattice3D(nx, ny, nz, step, camTilt) {
     const nodes = [];
-    const idx = (c, r) => r * (cols + 1) + c;
-    for (let r = 0; r <= rows; r++) {
-      for (let c = 0; c <= cols; c++) {
-        nodes.push({ x: x0 + c * L, y: y0 + r * L });
+    const idOf = (x, y, z) => (z * (ny + 1) + y) * (nx + 1) + x;
+    for (let z = 0; z <= nz; z++) {
+      for (let y = 0; y <= ny; y++) {
+        for (let x = 0; x <= nx; x++) {
+          nodes.push({
+            x: (x - nx * 0.5) * step,
+            y: (y - ny * 0.5) * step,
+            z: (z - nz * 0.5) * step,
+          });
+        }
       }
     }
     const rawEdges = [];
-    for (let r = 0; r <= rows; r++) {
-      for (let c = 0; c <= cols; c++) {
-        if (c < cols) rawEdges.push([idx(c, r), idx(c + 1, r)]);
-        if (r < rows) rawEdges.push([idx(c, r), idx(c, r + 1)]);
+    for (let z = 0; z <= nz; z++) {
+      for (let y = 0; y <= ny; y++) {
+        for (let x = 0; x <= nx; x++) {
+          const p = idOf(x, y, z);
+          if (x < nx) rawEdges.push([p, idOf(x + 1, y, z)]);
+          if (y < ny) rawEdges.push([p, idOf(x, y + 1, z)]);
+          if (z < nz) rawEdges.push([p, idOf(x, y, z + 1)]);
+        }
       }
     }
-    const squares = [];
-    const rects = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        squares.push([idx(c, r), idx(c + 1, r), idx(c + 1, r + 1), idx(c, r + 1)]);
-        if (c + 1 < cols) {
-          rects.push([
-            idx(c, r), idx(c + 1, r), idx(c + 2, r),
-            idx(c + 2, r + 1), idx(c + 1, r + 1), idx(c, r + 1),
+    const cubes = [];
+    const cuboids = [];
+    for (let z = 0; z < nz; z++) {
+      for (let y = 0; y < ny; y++) {
+        for (let x = 0; x < nx; x++) {
+          const a = idOf(x, y, z), b = idOf(x + 1, y, z), c = idOf(x + 1, y + 1, z), d = idOf(x, y + 1, z);
+          const e = idOf(x, y, z + 1), f = idOf(x + 1, y, z + 1), g = idOf(x + 1, y + 1, z + 1), h = idOf(x, y + 1, z + 1);
+          cubes.push([
+            [a, b], [b, c], [c, d], [d, a],
+            [e, f], [f, g], [g, h], [h, e],
+            [a, e], [b, f], [c, g], [d, h],
           ]);
-        }
-        if (r + 1 < rows) {
-          rects.push([
-            idx(c, r), idx(c + 1, r), idx(c + 1, r + 1),
-            idx(c + 1, r + 2), idx(c, r + 2), idx(c, r + 1),
-          ]);
+          // 2x1x1 outer rectangular prism shell (exact 16 unit edges)
+          if (x + 1 < nx) {
+            const b2 = idOf(x + 2, y, z), c2 = idOf(x + 2, y + 1, z);
+            const f2 = idOf(x + 2, y, z + 1), g2 = idOf(x + 2, y + 1, z + 1);
+            cuboids.push([
+              [a, b], [b, b2], [b2, c2], [c2, c], [c, d], [d, a],
+              [e, f], [f, f2], [f2, g2], [g2, g], [g, h], [h, e],
+              [a, e], [b2, f2], [c2, g2], [d, h],
+            ]);
+          }
+          // 1x2x1 outer rectangular prism shell (exact 16 unit edges)
+          if (y + 1 < ny) {
+            const c2 = idOf(x + 1, y + 2, z), d2 = idOf(x, y + 2, z);
+            const g2 = idOf(x + 1, y + 2, z + 1), h2 = idOf(x, y + 2, z + 1);
+            cuboids.push([
+              [a, b], [b, c], [c, c2], [c2, d2], [d2, d], [d, a],
+              [e, f], [f, g], [g, g2], [g2, h2], [h2, h], [h, e],
+              [a, e], [b, f], [c2, g2], [d2, h2],
+            ]);
+          }
         }
       }
     }
     return {
-      sqGraph: makeGraph(nodes, rawEdges, squares),
-      rectGraph: makeGraph(nodes, rawEdges, rects.length ? rects : squares),
+      cubeGraph: makeGraph3D(nodes, rawEdges, cubes, camTilt),
+      rectGraph: makeGraph3D(nodes, rawEdges, cuboids, camTilt),
     };
   }
 
-  function buildHexGrid(L) {
+  // --- 2. Invisible 3D Hexagonal Prism Lattice -> 3D Hexagonal Prisms (18 edges)
+  function buildHexLattice3D(qSpan, rSpan, layers, R, camTilt) {
     const sq3 = Math.sqrt(3);
     const vMap = new Map();
     const nodes = [];
-    const getNode = (x, y) => {
-      const key = `${Math.round(x * 2)}:${Math.round(y * 2)}`;
+    const getNode = (x, y, z) => {
+      const key = `${Math.round(x * 100)}:${Math.round(y * 100)}:${Math.round(z * 100)}`;
       if (vMap.has(key)) return vMap.get(key);
       const id = nodes.length;
-      nodes.push({ x, y });
+      nodes.push({ x, y, z });
       vMap.set(key, id);
       return id;
     };
 
     const rawEdges = [];
-    const polygons = [];
-    const qMax = Math.ceil(W / (L * 1.5)) + 1;
-    const rMax = Math.ceil(H / (L * sq3)) + 2;
-    const margin = L * 0.45;
-
-    for (let q = -qMax; q <= qMax; q++) {
-      for (let r = -rMax; r <= rMax; r++) {
-        const cx = W * 0.5 + L * 1.5 * q;
-        const cy = H * 0.5 + L * sq3 * (r + q * 0.5);
-        if (cx < margin || cx > W - margin || cy < margin || cy > H - margin) continue;
-        const cycle = [];
-        for (let k = 0; k < 6; k++) {
-          const a = (k * Math.PI) / 3;
-          cycle.push(getNode(cx + Math.cos(a) * L, cy + Math.sin(a) * L));
+    const prisms = [];
+    for (let l = 0; l < layers; l++) {
+      const z0 = (l - (layers - 1) * 0.5) * R;
+      const z1 = z0 + R;
+      for (let q = -qSpan; q <= qSpan; q++) {
+        for (let r = -rSpan; r <= rSpan; r++) {
+          const cx = R * 1.5 * q;
+          const cy = R * sq3 * (r + q * 0.5);
+          if (Math.abs(cy) > R * sq3 * (rSpan + 0.35)) continue;
+          const bot = [], top = [];
+          for (let k = 0; k < 6; k++) {
+            const a = (k * Math.PI) / 3;
+            const px = cx + Math.cos(a) * R;
+            const py = cy + Math.sin(a) * R;
+            bot.push(getNode(px, py, z0));
+            top.push(getNode(px, py, z1));
+          }
+          const eList = [];
+          for (let k = 0; k < 6; k++) {
+            const nk = (k + 1) % 6;
+            eList.push([bot[k], bot[nk]], [top[k], top[nk]], [bot[k], top[k]]);
+          }
+          for (const e of eList) rawEdges.push(e);
+          prisms.push(eList);
         }
-        for (let k = 0; k < 6; k++) rawEdges.push([cycle[k], cycle[(k + 1) % 6]]);
-        polygons.push(cycle);
       }
     }
-    return makeGraph(nodes, rawEdges, polygons);
+    return makeGraph3D(nodes, rawEdges, prisms, camTilt);
   }
 
-  function buildTriGrid(L) {
+  // --- 3. Invisible 3D Triangular Prism Lattice -> 3D Triangular Prisms (9 edges)
+  function buildTriLattice3D(uSpan, vSpan, layers, L, camTilt) {
     const h = L * Math.sqrt(3) * 0.5;
     const vMap = new Map();
     const nodes = [];
-    const getNode = (u, v) => {
-      const key = `${u}:${v}`;
+    const getNode = (u, v, l) => {
+      const key = `${u}:${v}:${l}`;
       if (vMap.has(key)) return vMap.get(key);
-      const x = W * 0.5 + (u + v * 0.5) * L;
-      const y = H * 0.5 + v * h;
       const id = nodes.length;
-      nodes.push({ x, y });
+      nodes.push({
+        x: (u + v * 0.5) * L,
+        y: v * h,
+        z: (l - layers * 0.5) * L,
+      });
       vMap.set(key, id);
       return id;
     };
 
-    const uSpan = Math.ceil(W / L) + 3;
-    const vSpan = Math.ceil(H / h) + 2;
-    const inBounds = (u, v) => {
-      const x = W * 0.5 + (u + v * 0.5) * L;
-      const y = H * 0.5 + v * h;
-      return x > L * 0.4 && x < W - L * 0.4 && y > L * 0.4 && y < H - L * 0.4;
+    const inBox = (u, v) => {
+      const x = (u + v * 0.5) * L, y = v * h;
+      return Math.abs(x) <= uSpan * L * 0.72 && Math.abs(y) <= vSpan * h * 0.82;
     };
 
     const rawEdges = [];
-    const polygons = [];
-    for (let v = -vSpan; v <= vSpan; v++) {
-      for (let u = -uSpan; u <= uSpan; u++) {
-        if (!inBounds(u, v)) continue;
-        // Up/down equilateral triangles and 4-edge diamonds
-        if (inBounds(u + 1, v) && inBounds(u, v + 1)) {
-          const a = getNode(u, v), b = getNode(u + 1, v), c = getNode(u, v + 1);
-          rawEdges.push([a, b], [b, c], [c, a]);
-          polygons.push([a, b, c]);
-          if (inBounds(u + 1, v - 1)) {
-            const d = getNode(u + 1, v - 1);
-            rawEdges.push([a, d], [d, b]);
-            // 4-edge rhombus/diamond made of 2 triangles
-            polygons.push([a, d, b, c]);
+    const prisms = [];
+    for (let l = 0; l < layers; l++) {
+      for (let v = -vSpan; v <= vSpan; v++) {
+        for (let u = -uSpan; u <= uSpan; u++) {
+          if (!inBox(u, v)) continue;
+          const tris = [];
+          if (inBox(u + 1, v) && inBox(u, v + 1)) tris.push([[u, v], [u + 1, v], [u, v + 1]]);
+          if (inBox(u + 1, v) && inBox(u + 1, v - 1)) tris.push([[u, v], [u + 1, v], [u + 1, v - 1]]);
+          for (const tri of tris) {
+            const bot = tri.map(([a, b]) => getNode(a, b, l));
+            const top = tri.map(([a, b]) => getNode(a, b, l + 1));
+            const eList = [
+              [bot[0], bot[1]], [bot[1], bot[2]], [bot[2], bot[0]],
+              [top[0], top[1]], [top[1], top[2]], [top[2], top[0]],
+              [bot[0], top[0]], [bot[1], top[1]], [bot[2], top[2]],
+            ];
+            for (const e of eList) rawEdges.push(e);
+            prisms.push(eList);
           }
-        }
-        if (inBounds(u + 1, v) && inBounds(u + 1, v - 1)) {
-          const a = getNode(u, v), b = getNode(u + 1, v), c = getNode(u + 1, v - 1);
-          rawEdges.push([a, b], [b, c], [c, a]);
-          polygons.push([a, b, c]);
         }
       }
     }
-    return makeGraph(nodes, rawEdges, polygons);
+    return makeGraph3D(nodes, rawEdges, prisms, camTilt);
   }
 
-  // Shortest edge-flip sequence between two grid edges via BFS (always adjacent via shared vertex!)
+  // Shortest edge-flip sequence between two 3D lattice edges via BFS (strictly adjacent via shared 3D vertex)
   function bfsEdgePath(graph, startEdge, endEdge) {
     if (startEdge === endEdge) return [startEdge];
     const n = graph.edges.length;
@@ -247,169 +339,62 @@ export function mountGeometricBg(canvas, opts = {}) {
   }
 
   // =========================================================================
-  // Exact 180° 3D Hinge-Flip Geometry (Rodrigues around shared vertex bisector)
-  // =========================================================================
-  function easeInOut(t) {
-    const c = Math.max(0, Math.min(1, t));
-    return c * c * (3 - 2 * c);
-  }
-
-  function project3D(x, y, z) {
-    const camZ = 680;
-    const dz = camZ - z;
-    if (dz < 80) return [x, y, 1];
-    const s = camZ / dz;
-    const px = W * 0.5 + (x - W * 0.5 - smx * 16) * s;
-    const py = H * 0.5 + (y - H * 0.5 - smy * 11) * s;
-    return [px, py, s];
-  }
-
-  function drawHingeFlipRod(ax, ay, bx, by, cx, cy, uProgress) {
-    // Rod starts flat on (B -> A) at u=0, hinges at B, rotates 180° out of the plane (+Z),
-    // and lands flat on (B -> C) at u=1.
-    const t = easeInOut(uProgress);
-    const theta = t * Math.PI; // 0 .. 180°
-    const ux = ax - bx, uy = ay - by;
-    const vx = cx - bx, vy = cy - by;
-    const lu = Math.hypot(ux, uy) || 1;
-    const lv = Math.hypot(vx, vy) || 1;
-    const unx = ux / lu, uny = uy / lu;
-    const vnx = vx / lv, vny = vy / lv;
-
-    // Bisector axis k in XY plane through hinge B
-    let kx = unx + vnx, ky = uny + vny;
-    const kLen = Math.hypot(kx, ky);
-    if (kLen > 1e-4) {
-      kx /= kLen; ky /= kLen;
-    } else {
-      // Straight 180° forward flip: hinge perpendicular to rod in XY plane
-      kx = uny; ky = -unx;
-    }
-    // Guarantee k × u points toward +Z (lifts OUT toward the viewer, never behind paper)
-    if (kx * uy - ky * ux < 0) { kx = -kx; ky = -ky; }
-
-    const cosT = Math.cos(theta), sinT = Math.sin(theta);
-    const kDotU = kx * ux + ky * uy;
-    const rx = ux * cosT + kx * kDotU * (1 - cosT);
-    const ry = uy * cosT + ky * kDotU * (1 - cosT);
-    const rz = (kx * uy - ky * ux) * sinT; // >= 0, peaks at theta = 90°!
-
-    const tipX = bx + rx;
-    const tipY = by + ry;
-    const tipZ = rz;
-
-    const lift = Math.sin(theta); // 0 when flat, 1 at 90° apex
-
-    // Ultra-subtle ground shadow on z=0 while lifting so the 180° 3D flip reads unmistakably
-    if (lift > 0.03) {
-      const sB = project3D(bx, by, 0);
-      const sT = project3D(tipX + lift * 4, tipY + lift * 6, 0);
-      ctx.strokeStyle = `rgba(17, 20, 24, ${(0.055 * lift * opacityScale).toFixed(4)})`;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(sB[0], sB[1]);
-      ctx.lineTo(sT[0], sT[1]);
-      ctx.stroke();
-    }
-
-    const pB = project3D(bx, by, 0);
-    const pT = project3D(tipX, tipY, tipZ);
-
-    // Slightly darker & crisper when lifting toward viewer
-    const alpha = (0.245 + lift * 0.085) * opacityScale;
-    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
-    ctx.lineWidth = 1.32 + lift * 0.34;
-    ctx.beginPath();
-    ctx.moveTo(pB[0], pB[1]);
-    ctx.lineTo(pT[0], pT[1]);
-    ctx.stroke();
-
-    // Subtle hinge pin dot while flipping
-    if (lift > 0.04) {
-      ctx.fillStyle = `rgba(17, 20, 24, ${(0.28 * lift * opacityScale).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(pB[0], pB[1], 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function drawFlatEdge(graph, edgeId, settledGlow = 0) {
-    const [u, v] = graph.edges[edgeId];
-    const pA = project3D(graph.nodes[u].x, graph.nodes[u].y, 0);
-    const pB = project3D(graph.nodes[v].x, graph.nodes[v].y, 0);
-    const alpha = (0.235 + settledGlow * 0.045) * opacityScale;
-    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(pA[0], pA[1]);
-    ctx.lineTo(pB[0], pB[1]);
-    ctx.stroke();
-
-    if (settledGlow > 0.05) {
-      ctx.fillStyle = `rgba(17, 20, 24, ${(0.26 * settledGlow * opacityScale).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(pA[0], pA[1], 1.45, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // =========================================================================
-  // Independent Ensembles (Hexagon, Rectangle, Square, Triangle) + Solo Walkers
+  // Independent 3D Ensembles (Hex Prism, Cube, Rectangular Cuboid, Tri Prism)
   // =========================================================================
   let ensembles = [];
   let solos = [];
+  let simTime = 0;
 
-  function pickPoly(graph, prevPoly, minDist = 180, maxDist = 480, exactEdges = 0) {
-    const pool = exactEdges ? graph.polys.filter(p => p.edges.length === exactEdges) : graph.polys;
-    const list = pool.length ? pool : graph.polys;
+  function pickSolid(graph, prev, minDist, maxDist) {
+    const list = graph.solids;
     if (!list.length) return null;
     let best = list[Math.floor(Math.random() * list.length)];
     let bestScore = -1e9;
     for (let i = 0; i < 24; i++) {
       const cand = list[Math.floor(Math.random() * list.length)];
-      if (!prevPoly) return cand;
-      const d = Math.hypot(cand.cx - prevPoly.cx, cand.cy - prevPoly.cy);
-      const inRange = d >= minDist && d <= maxDist ? 2.5 : -Math.abs(d - (minDist + maxDist) * 0.5) / 220;
+      if (!prev) return cand;
+      const d = Math.hypot(cand.cx - prev.cx, cand.cy - prev.cy, cand.cz - prev.cz);
+      const inRange = d >= minDist && d <= maxDist ? 3.0 : -Math.abs(d - (minDist + maxDist) * 0.5);
       const score = inRange + Math.random() * 0.9;
       if (score > bestScore) { bestScore = score; best = cand; }
     }
     return best;
   }
 
-  function createEnsemble(graph, exactEdges, initHold) {
-    const p0 = pickPoly(graph, null, 0, 9999, exactEdges);
-    if (!p0) return null;
-    const rods = p0.edges.map(e => ({
+  function createEnsemble(graph, initHold, worldOff) {
+    const s0 = pickSolid(graph, null, 0, 99);
+    if (!s0) return null;
+    const rods = s0.edges.map(e => ({
       edge: e,
       path: null,
       stepIdx: 0,
       flipT: 0,
       flipDur: 0.42 + Math.random() * 0.24,
       delay: 0,
-      pauseBetween: 0.04 + Math.random() * 0.09,
+      pauseBetween: 0.04 + Math.random() * 0.1,
       pauseT: 0,
     }));
     return {
       graph,
-      exactEdges,
-      poly: p0,
+      worldOff,
+      solid: s0,
       rods,
-      state: 'hold', // 'hold' | 'walking'
+      state: 'hold',
       holdTimer: initHold,
       glow: 1,
+      // Gentle independent 3D viewing wobble so each solid has unmistakable live 3D volume
+      wobbleFreq: 0.14 + Math.random() * 0.08,
+      wobblePhase: Math.random() * Math.PI * 2,
     };
   }
 
   function startEnsembleWalk(ens) {
-    const minD = Math.min(W, H) * 0.22;
-    const maxD = Math.min(W, H) * 0.56;
-    const nextPoly = pickPoly(ens.graph, ens.poly, minD, maxD, ens.exactEdges);
-    if (!nextPoly) return;
-    ens.poly = nextPoly;
+    const nextSolid = pickSolid(ens.graph, ens.solid, 2.2, 6.2);
+    if (!nextSolid) return;
+    ens.solid = nextSolid;
     ens.state = 'walking';
 
-    // Pair current rod edges to target polygon edges greedily (closest) so paths flow cleanly
-    const targetEdges = nextPoly.edges.slice();
+    const targetEdges = nextSolid.edges.slice();
     for (let i = targetEdges.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [targetEdges[i], targetEdges[j]] = [targetEdges[j], targetEdges[i]];
@@ -417,64 +402,97 @@ export function mountGeometricBg(canvas, opts = {}) {
 
     ens.rods.forEach((rod, i) => {
       const dest = targetEdges[i % targetEdges.length];
-      const path = bfsEdgePath(ens.graph, rod.edge, dest);
-      rod.path = path;
+      rod.path = bfsEdgePath(ens.graph, rod.edge, dest);
       rod.stepIdx = 0;
       rod.flipT = 0;
       rod.pauseT = 0;
-      // Independent per-rod departure delay & flip speed (never moving in lockstep!)
-      rod.delay = Math.random() * 1.45;
-      rod.flipDur = 0.38 + Math.random() * 0.26;
-      rod.pauseBetween = 0.03 + Math.random() * 0.12;
+      // Completely independent departure timing & flip cadence per edge
+      rod.delay = Math.random() * 1.5;
+      rod.flipDur = 0.36 + Math.random() * 0.26;
+      rod.pauseBetween = 0.03 + Math.random() * 0.11;
     });
   }
 
-  function createSoloWalker(graph) {
+  function createSoloWalker(graph, worldOff) {
     if (!graph.edges.length) return null;
-    const e = Math.floor(Math.random() * graph.edges.length);
     return {
       graph,
-      edge: e,
+      worldOff,
+      edge: Math.floor(Math.random() * graph.edges.length),
       nextEdge: -1,
       flipT: 0,
-      flipDur: 0.44 + Math.random() * 0.32,
-      waitT: Math.random() * 1.6,
+      flipDur: 0.42 + Math.random() * 0.30,
+      waitT: Math.random() * 1.5,
+      wobbleFreq: 0.16,
+      wobblePhase: Math.random() * Math.PI * 2,
     };
   }
 
   function initWorld() {
-    const unit = Math.max(46, Math.min(68, Math.min(W, H) * 0.068));
-    const hexG = buildHexGrid(unit * 0.92);
-    const { sqGraph, rectGraph } = buildSquareGrid(unit * 1.02, 0, 0);
-    const { sqGraph: sqGraph2 } = buildSquareGrid(unit * 0.86, unit * 0.42, unit * 0.31);
-    const triG = buildTriGrid(unit * 1.08);
+    // Invisible 3D lattices spanning the full viewport at clear 3D architectural perspective angles
+    const hexG = buildHexLattice3D(4, 2, 2, 1.08, [0.58, 0.48, 0.10]);
+    const { cubeGraph, rectGraph } = buildCubicLattice3D(8, 5, 2, 1.35, [0.54, -0.58, 0.08]);
+    const { cubeGraph: cubeGraph2 } = buildCubicLattice3D(8, 5, 2, 1.28, [0.48, 0.64, -0.12]);
+    const triG = buildTriLattice3D(6, 4, 2, 1.48, [0.60, 0.38, -0.09]);
 
-    // 4 completely independent geometric ensembles (each with its own invisible grid & clock!)
     ensembles = [
-      createEnsemble(hexG, 6, 0.7 + Math.random() * 0.9),          // Hexagon walking on invisible hex grid
-      createEnsemble(rectGraph, 6, 2.1 + Math.random() * 1.1),     // Rectangle walking on invisible square grid
-      createEnsemble(triG, 3, 1.3 + Math.random() * 1.0),          // Triangle walking on invisible triangular grid
-      createEnsemble(sqGraph2, 4, 3.0 + Math.random() * 1.2),      // Square walking on offset square grid
-      createEnsemble(triG, 4, 0.3 + Math.random() * 0.8),          // Diamond/Rhombus walking on triangular grid
+      createEnsemble(hexG, 0.6 + Math.random() * 0.9, [0, 0, -1.2]),         // 3D Hexagonal Prism (18 edges)
+      createEnsemble(rectGraph, 1.9 + Math.random() * 1.1, [0, 0, -1.4]),    // 3D Rectangular Cuboid (16 edges)
+      createEnsemble(cubeGraph2, 1.2 + Math.random() * 1.0, [0, 0, -1.5]),   // 3D Cube (12 edges)
+      createEnsemble(triG, 2.6 + Math.random() * 1.2, [0, 0, -1.4]),         // 3D Triangular Prism (9 edges)
     ].filter(Boolean);
 
-    // 6 independent solo rods endlessly 180°-flipping across the invisible grids
-    const grids = [hexG, sqGraph, triG];
-    solos = Array.from({ length: 6 }, (_, i) => createSoloWalker(grids[i % grids.length])).filter(Boolean);
+    const soloGraphs = [hexG, cubeGraph, triG];
+    solos = Array.from({ length: 6 }, (_, i) =>
+      createSoloWalker(soloGraphs[i % soloGraphs.length], [0, 0, -1.3])
+    ).filter(Boolean);
   }
 
   initWorld();
 
-  let resizeTimer = 0;
-  const onResize = () => {
-    resizeCanvas();
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(initWorld, 180);
-  };
-  window.addEventListener('resize', onResize, { passive: true });
+  // Project a 3D lattice point into 2D screen space with true perspective + subtle 3D depth
+  function projectLatticePoint(pt, camTilt, worldOff, wobble, fov) {
+    const ax = camTilt[0] + Math.sin(wobble) * 0.09;
+    const ay = camTilt[1] + Math.cos(wobble * 0.85) * 0.12;
+    const az = camTilt[2];
+    const [rx, ry, rz] = rot3(pt.x, pt.y, pt.z, ax, ay, az);
+    const wx = rx + worldOff[0];
+    const wy = ry + worldOff[1];
+    const wz = rz + worldOff[2];
+    const camZ = 10.5;
+    const dz = camZ - wz;
+    if (dz < 1.2) return null;
+    const s = fov / dz;
+    return [W * 0.5 + (wx - smx * 0.25) * s, H * 0.5 + (wy - smy * 0.18) * s, dz];
+  }
 
-  // Draw one step of a 180° flip between two adjacent edges sharing a hinge vertex
-  function renderFlipBetween(graph, eFrom, eTo, progress) {
+  function drawSegment3D(pA3, pB3, graph, worldOff, wobble, fov, lift = 0, settledGlow = 0) {
+    const pA = projectLatticePoint(pA3, graph.camTilt, worldOff, wobble, fov);
+    const pB = projectLatticePoint(pB3, graph.camTilt, worldOff, wobble, fov);
+    if (!pA || !pB) return;
+
+    const avgDz = (pA[2] + pB[2]) * 0.5;
+    // Strong front-vs-back 3D depth shading so cubes, prisms & cuboids read immediately as true 3D!
+    const depthShade = Math.max(0.28, Math.min(1.0, 1.55 - avgDz / 11.8));
+    const alpha = (0.255 * depthShade + lift * 0.07 + settledGlow * 0.03) * opacityScale;
+
+    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = (1.15 + depthShade * 0.42 + lift * 0.24);
+    ctx.beginPath();
+    ctx.moveTo(pA[0], pA[1]);
+    ctx.lineTo(pB[0], pB[1]);
+    ctx.stroke();
+
+    if (settledGlow > 0.1 || lift > 0.1) {
+      const dotA = Math.max(settledGlow * 0.26, lift * 0.28) * depthShade * opacityScale;
+      ctx.fillStyle = `rgba(17, 20, 24, ${dotA.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(pA[0], pA[1], 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function renderFlipBetween3D(graph, eFrom, eTo, progress, worldOff, wobble, fov) {
     const [a0, b0] = graph.edges[eFrom];
     const [a1, b1] = graph.edges[eTo];
     let hinge = -1, oldTip = -1, newTip = -1;
@@ -483,13 +501,15 @@ export function mountGeometricBg(canvas, opts = {}) {
     else if (b0 === a1) { hinge = b0; oldTip = a0; newTip = b1; }
     else if (b0 === b1) { hinge = b0; oldTip = a0; newTip = a1; }
     if (hinge < 0) {
-      drawFlatEdge(graph, eTo, 0);
+      const [u, v] = graph.edges[eTo];
+      drawSegment3D(graph.nodes[u], graph.nodes[v], graph, worldOff, wobble, fov, 0, 0);
       return;
     }
     const nA = graph.nodes[oldTip];
     const nB = graph.nodes[hinge];
     const nC = graph.nodes[newTip];
-    drawHingeFlipRod(nA.x, nA.y, nB.x, nB.y, nC.x, nC.y, progress);
+    const tip = flipTip3D(nA, nB, nC, progress);
+    drawSegment3D(nB, tip, graph, worldOff, wobble, fov, tip.lift, 0);
   }
 
   let raf = 0;
@@ -498,7 +518,6 @@ export function mountGeometricBg(canvas, opts = {}) {
   function draw(now) {
     if (!reducedMotion) raf = requestAnimationFrame(draw);
 
-    // Pause completely when hidden (e.g., during active 3D surgery)
     if (opts.activeCheck && !opts.activeCheck()) {
       lastNow = now;
       return;
@@ -506,6 +525,7 @@ export function mountGeometricBg(canvas, opts = {}) {
 
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
     lastNow = now;
+    if (!reducedMotion) simTime += dt;
 
     const damp = 1 - Math.exp(-3.5 * dt);
     smx += (mx - smx) * damp;
@@ -515,34 +535,43 @@ export function mountGeometricBg(canvas, opts = {}) {
     ctx.clearRect(0, 0, W, H);
     ctx.lineCap = 'round';
 
-    // 1. Update & render each independent ensemble
+    const fov = Math.min(W, H) * 1.12;
+
+    // 1. Update & render each independent 3D solid ensemble
     for (const ens of ensembles) {
+      const wobble = simTime * ens.wobbleFreq + ens.wobblePhase;
       if (ens.state === 'hold') {
         ens.glow = Math.min(1, ens.glow + dt * 2.2);
         if (!reducedMotion) {
           ens.holdTimer -= dt;
           if (ens.holdTimer <= 0) startEnsembleWalk(ens);
         }
-        for (const rod of ens.rods) drawFlatEdge(ens.graph, rod.edge, ens.glow);
+        for (const rod of ens.rods) {
+          const [u, v] = ens.graph.edges[rod.edge];
+          drawSegment3D(ens.graph.nodes[u], ens.graph.nodes[v], ens.graph, ens.worldOff, wobble, fov, 0, ens.glow);
+        }
       } else {
         ens.glow = Math.max(0, ens.glow - dt * 3.0);
         let allDone = true;
         for (const rod of ens.rods) {
           const path = rod.path;
           if (!path || rod.stepIdx >= path.length - 1) {
-            drawFlatEdge(ens.graph, rod.edge, 0.35);
+            const [u, v] = ens.graph.edges[rod.edge];
+            drawSegment3D(ens.graph.nodes[u], ens.graph.nodes[v], ens.graph, ens.worldOff, wobble, fov, 0, 0.4);
             continue;
           }
           allDone = false;
           if (!reducedMotion) {
             if (rod.delay > 0) {
               rod.delay -= dt;
-              drawFlatEdge(ens.graph, rod.edge, 0);
+              const [u, v] = ens.graph.edges[rod.edge];
+              drawSegment3D(ens.graph.nodes[u], ens.graph.nodes[v], ens.graph, ens.worldOff, wobble, fov, 0, 0);
               continue;
             }
             if (rod.pauseT > 0) {
               rod.pauseT -= dt;
-              drawFlatEdge(ens.graph, rod.edge, 0);
+              const [u, v] = ens.graph.edges[rod.edge];
+              drawSegment3D(ens.graph.nodes[u], ens.graph.nodes[v], ens.graph, ens.worldOff, wobble, fov, 0, 0);
               continue;
             }
             rod.flipT += dt / rod.flipDur;
@@ -551,23 +580,26 @@ export function mountGeometricBg(canvas, opts = {}) {
               rod.edge = path[rod.stepIdx];
               rod.flipT = 0;
               rod.pauseT = rod.pauseBetween;
-              drawFlatEdge(ens.graph, rod.edge, 0.25);
+              const [u, v] = ens.graph.edges[rod.edge];
+              drawSegment3D(ens.graph.nodes[u], ens.graph.nodes[v], ens.graph, ens.worldOff, wobble, fov, 0, 0.25);
               continue;
             }
           }
-          renderFlipBetween(ens.graph, path[rod.stepIdx], path[rod.stepIdx + 1], rod.flipT);
+          renderFlipBetween3D(ens.graph, path[rod.stepIdx], path[rod.stepIdx + 1], rod.flipT, ens.worldOff, wobble, fov);
         }
         if (allDone) {
           ens.state = 'hold';
-          ens.holdTimer = 1.6 + Math.random() * 2.4; // independent random hold before next migration
+          ens.holdTimer = 1.8 + Math.random() * 2.4;
         }
       }
     }
 
-    // 2. Update & render independent solo 180°-flipping rods
+    // 2. Update & render independent solo 3D rods endlessly 180°-flipping along the invisible 3D lattices
     for (const s of solos) {
+      const wobble = simTime * s.wobbleFreq + s.wobblePhase;
       if (s.nextEdge < 0) {
-        drawFlatEdge(s.graph, s.edge, 0);
+        const [u, v] = s.graph.edges[s.edge];
+        drawSegment3D(s.graph.nodes[u], s.graph.nodes[v], s.graph, s.worldOff, wobble, fov, 0, 0);
         if (!reducedMotion) {
           s.waitT -= dt;
           if (s.waitT <= 0) {
@@ -575,7 +607,7 @@ export function mountGeometricBg(canvas, opts = {}) {
             if (adj.length) {
               s.nextEdge = adj[Math.floor(Math.random() * adj.length)];
               s.flipT = 0;
-              s.flipDur = 0.42 + Math.random() * 0.34;
+              s.flipDur = 0.40 + Math.random() * 0.34;
             } else {
               s.waitT = 1.0;
             }
@@ -587,12 +619,13 @@ export function mountGeometricBg(canvas, opts = {}) {
           if (s.flipT >= 1) {
             s.edge = s.nextEdge;
             s.nextEdge = -1;
-            s.waitT = 0.12 + Math.random() * 0.65;
-            drawFlatEdge(s.graph, s.edge, 0);
+            s.waitT = 0.14 + Math.random() * 0.65;
+            const [u, v] = s.graph.edges[s.edge];
+            drawSegment3D(s.graph.nodes[u], s.graph.nodes[v], s.graph, s.worldOff, wobble, fov, 0, 0);
             continue;
           }
         }
-        renderFlipBetween(s.graph, s.edge, s.nextEdge, s.flipT);
+        renderFlipBetween3D(s.graph, s.edge, s.nextEdge, s.flipT, s.worldOff, wobble, fov);
       }
     }
   }
@@ -601,8 +634,7 @@ export function mountGeometricBg(canvas, opts = {}) {
 
   return () => {
     cancelAnimationFrame(raf);
-    clearTimeout(resizeTimer);
-    window.removeEventListener('resize', onResize);
+    window.removeEventListener('resize', resizeCanvas);
     window.removeEventListener('pointermove', onMove);
   };
 }
