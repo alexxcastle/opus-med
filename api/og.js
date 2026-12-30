@@ -288,8 +288,7 @@ export default function handler(req) {
     return hubCard();
   }
 
-  const origin = url.origin;
-  const heartUrl = `${origin}/thumb.jpg`;
+  const heartUrl = 'https://opusmed.vercel.app/thumb.jpg';
 
   return new ImageResponse(
     {
