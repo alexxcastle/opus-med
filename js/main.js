@@ -197,9 +197,9 @@ async function boot(data) {
   gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
   gl.addEventListener('contextmenu', e => e.preventDefault());
   gl.addEventListener('wheel', e => { e.preventDefault(); G.cam.zoom = Math.max(.55, Math.min(1.35, G.cam.zoom * Math.exp(e.deltaY * .0011))); }, { passive: false });
-  // Mobile/touch analog Use-joystick: press to activate tool & slide thumb to steer instrument smoothly
+  // Mobile/touch analog Use-joystick: press to activate tool & slide thumb with surgical precision
   const ab = $('act'), knob = $('act_knob');
-  const joy = { id: null, x0: 0, y0: 0, vx: 0, vy: 0, maxR: 28 };
+  const joy = { id: null, x0: 0, y0: 0, vx: 0, vy: 0, maxR: 34 };
   const resetJoy = () => {
     joy.id = null; joy.vx = 0; joy.vy = 0; pt.down = false;
     ab.classList.remove('on');
@@ -227,15 +227,15 @@ async function boot(data) {
     const clamped = Math.min(dist, maxR);
     const nx = dist > 0.001 ? (dx / dist) * (clamped / maxR) : 0;
     const ny = dist > 0.001 ? (dy / dist) * (clamped / maxR) : 0;
-    if (knob) knob.style.transform = `translate(${(nx * maxR).toFixed(1)}px, ${(ny * maxR).toFixed(1)}px)`;
+    if (knob) knob.style.transform = `translate(${(nx * 24).toFixed(1)}px, ${(ny * 24).toFixed(1)}px)`;
     const mag = Math.hypot(nx, ny);
-    const dead = 0.09;
+    const dead = 0.15;
     if (mag <= dead) { joy.vx = 0; joy.vy = 0; return; }
-    // Smooth nonlinear precision curve: gentle micro-control near center, brisk travel at rim
-    const scaled = Math.pow((mag - dead) / (1 - dead), 1.45);
-    const speed = 0.92; // NDC units per second at full deflection
-    joy.vx = (nx / mag) * scaled * speed;
-    joy.vy = (ny / mag) * scaled * speed;
+    // Quadratic micro-surgical curve + aspect-corrected pixel speed (isotropic on portrait & landscape)
+    const scaled = Math.pow((mag - dead) / (1 - dead), 2.0);
+    const pxSpeed = 145; // max px/sec at full deflection (~36 px/sec at half deflection)
+    joy.vx = (nx / mag) * scaled * (pxSpeed * 2 / Math.max(320, innerWidth));
+    joy.vy = (ny / mag) * scaled * (pxSpeed * 2 / Math.max(320, innerHeight));
   });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     ab.addEventListener(n, e => { if (joy.id === e.pointerId) resetJoy(); });
