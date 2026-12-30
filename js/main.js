@@ -29,7 +29,7 @@ const Q = ['alta', 'media', 'bassa'], QN = { alta: 'high', media: 'medium', bass
 async function boot(data) {
   document.body.classList.add('menu');
   const bg3d = $('bg3d');
-  if (bg3d) mountGeometricBg(bg3d, { period: 24, opacity: 0.9, activeCheck: () => document.body.classList.contains('menu') || document.body.classList.contains('boot') });
+  if (bg3d) mountGeometricBg(bg3d, { period: 24, opacity: 0.9, activeCheck: () => document.body.classList.contains('menu') && !document.body.classList.contains('boot') });
   document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches);
   const qs = new URLSearchParams(location.search);
   const explicitCase = qs.get('case') || qs.get('op');
@@ -77,21 +77,15 @@ async function boot(data) {
     openCaseId: explicitCase || null,
   });
 
-  // Anchored spotlight coachmark walkthrough (Start Screen + first 3D OR entry)
+  // Anchored spotlight coachmark walkthrough (opened right after splash lifts)
   const tour = mountTour({ notebook, replayStartBtn: $('start_tour'), replayOrBtn: $('b_guide') });
-  tour.openStartIfFirstVisit();
-  mountCookieBanner({ hideWhenOperating: true });
 
   let q = store.get(KEY + '-q'), auto = !Q.includes(q);
   if (auto) q = matchMedia('(pointer:coarse)').matches ? 'media' : 'alta';
   const forced = qs.get('q'); if (Q.includes(forced)) { q = forced; auto = false; }
 
   const stage = new Stage($('gl'), q);
-  const got = await loadAll('assets/', f => {
-    $('load_b').style.width = Math.min(100, f * 100) + '%';
-    $('load_t').textContent = `Preparing the operating theatre: ${Math.min(99, Math.round(f * 100))}%`;
-  });
-  $('load_t').textContent = 'Turning on the surgical lamp';
+  const got = await loadAll('assets/');
   await new Promise(r => setTimeout(r, 30));
 
   const p = new Patient(got); stage.scene.add(p.g); metalEnv(stage.scene.environment);
@@ -280,11 +274,35 @@ async function boot(data) {
   };
   G.tick = tick; G.title = title;
   window.claude?.hot?.snapshot?.(() => ({ save: G.run ? G.cp : null }));
-  $('load').hidden = true; document.body.classList.remove('boot');
   notebook.setReady(true);
+  document.body.classList.remove('boot');
+  const sp = $('splash');
+  if (sp) {
+    requestAnimationFrame(() => {
+      sp.classList.add('out');
+      setTimeout(() => sp.remove(), 500);
+    });
+  }
   if (data?.save) { try { begin(null, 0, JSON.parse(data.save)); } catch { title(); } }
+  else {
+    setTimeout(() => {
+      if (document.body.classList.contains('menu')) {
+        tour.openStartIfFirstVisit();
+        mountCookieBanner({ hideWhenOperating: true });
+      }
+    }, 360);
+  }
   window.ready = 1; requestAnimationFrame(frame);
 }
 
-const go = d => boot(d || {}).catch(e => { console.error(e); $('load_t').textContent = 'The operating theatre didn’t load. You need a browser with WebGL 2: try reloading the page.'; });
+const go = d => boot(d || {}).catch(e => {
+  console.error(e);
+  const sp = $('splash');
+  if (sp) {
+    const msg = document.createElement('p');
+    msg.style.cssText = 'max-width:340px;text-align:center;font-size:14px;color:#525d68;padding:0 20px';
+    msg.textContent = 'The operating theatre didn’t load. You need a browser with WebGL 2: try reloading the page.';
+    sp.appendChild(msg);
+  }
+});
 if (window.claude?.hot?.ready) window.claude.hot.ready(go); else go(window.claude?.hot?.data ?? {});
