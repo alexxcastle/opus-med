@@ -71,13 +71,13 @@ export function mountNotebook({
       </button>`;
   }
 
-  function interiorNav(idx, isDetail = false) {
+  function interiorNav(idx, detail = null) {
     const p = PAGES[idx];
     const tabs = PAGES.map((pg, i) =>
-      `<button type="button" class="nb-tab" data-goto="${i}" aria-selected="${!isDetail && i === idx ? 'true' : 'false'}">${pg.tab}</button>`
+      `<button type="button" class="nb-tab" data-goto="${i}" aria-selected="${!detail && i === idx ? 'true' : 'false'}">${pg.tab}</button>`
     ).join('');
-    const headLeft = isDetail ? `${detailCase.code} · OPERATIVE BRIEFING` : p.running;
-    const headRight = isDetail ? `${detailCase.stepsCount} STEPS` : `p. ${p.folio}`;
+    const headLeft = detail ? `${detail.code} · OPERATIVE BRIEFING` : p.running;
+    const headRight = detail ? `${detail.stepsCount} STEPS` : `p. ${p.folio}`;
     return `
       <div class="nb-itabs" role="tablist" aria-label="Notebook pages">${tabs}</div>
       <div class="nb-phead"><span>${headLeft}</span><span>${headRight}</span></div>`;
@@ -99,7 +99,7 @@ export function mountNotebook({
     const saved = hasSave?.(proc.id);
     const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
     const disAttr = ready ? '' : ' disabled';
-    return `${interiorNav(returnPage, true)}
+    return `${interiorNav(returnPage, proc)}
       <div class="nb-pbody nb-launch">
         <div class="nb-l-meta">${proc.specialty} · ${proc.estTime}</div>
         <h3>${proc.title}</h3>
