@@ -1,9 +1,21 @@
 // Real ring-bound 3D flip-page black surgical notebook.
 // Page 0: Ultra-minimal matte-black linen cover (zero clutter).
-// Pages 1..5: Crisp ruled paper interior pages (Preface, Table of Contents, Chapters I-III).
+// Pages 1..5: Ruled paper interior pages (Preface, Index, Chapters I-III).
+// Clicking any live procedure flips forward onto its Operative Launch Sheet inside the notebook!
 
-export function mountNotebook({ container, cases, upcoming, getActiveId, onSelectCase }) {
-  if (!container) return { sync() {} };
+export function mountNotebook({
+  container,
+  cases,
+  upcoming,
+  getActiveId,
+  onSelectCase,
+  onLaunch,
+  onResume,
+  hasSave,
+  onOpenSources,
+  openCaseId = null,
+}) {
+  if (!container) return { sync() {}, setReady() {} };
 
   const all = [
     ...cases.map((c, i) => ({ ...c, num: String(i + 1).padStart(2, '0'), playable: true })),
@@ -21,7 +33,14 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
     { id: 'traumaneuro', tab: 'III',   running: 'CH. III · TRAUMA & NEURO', folio: '05', specs: ['Trauma Surgery', 'Neurosurgery'] },
   ];
 
+  // State: either browsing a numbered page (cur 0..5, detailCase = null)
+  // OR viewing a specific procedure's Operative Launch Sheet (detailCase = proc object)
   let cur = 0; // Starts closed on the ultra-minimal matte-black cover
+  let returnPage = 3;
+  let detailCase = openCaseId ? (cases.find(c => c.id === openCaseId) || null) : null;
+  if (detailCase) cur = 3;
+
+  let ready = false;
   let turning = false;
   let plannedNotice = '';
 
@@ -43,7 +62,7 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
   function renderItemRow(c, activeId) {
     const isActive = c.playable && c.id === activeId;
     const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.estTime}` : `${c.aka} · Planned`;
-    const tag = c.playable ? (isActive ? 'Active' : 'Select') : 'Soon';
+    const tag = c.playable ? 'Open →' : 'Soon';
     return `
       <button type="button" class="nb-item${c.playable ? '' : ' soon'}" data-case="${c.id}" data-playable="${c.playable ? '1' : '0'}" aria-pressed="${isActive ? 'true' : 'false'}">
         <span class="nb-num">${c.num}</span>
@@ -52,14 +71,16 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
       </button>`;
   }
 
-  function interiorNav(idx) {
+  function interiorNav(idx, isDetail = false) {
     const p = PAGES[idx];
     const tabs = PAGES.map((pg, i) =>
-      `<button type="button" class="nb-tab" data-goto="${i}" aria-selected="${i === idx ? 'true' : 'false'}">${pg.tab}</button>`
+      `<button type="button" class="nb-tab" data-goto="${i}" aria-selected="${!isDetail && i === idx ? 'true' : 'false'}">${pg.tab}</button>`
     ).join('');
+    const headLeft = isDetail ? `${detailCase.code} · OPERATIVE BRIEFING` : p.running;
+    const headRight = isDetail ? `${detailCase.stepsCount} STEPS` : `p. ${p.folio}`;
     return `
       <div class="nb-itabs" role="tablist" aria-label="Notebook pages">${tabs}</div>
-      <div class="nb-phead"><span>${p.running}</span><span>p. ${p.folio}</span></div>`;
+      <div class="nb-phead"><span>${headLeft}</span><span>${headRight}</span></div>`;
   }
 
   function interiorFooter(idx) {
@@ -74,7 +95,47 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
       </div>`;
   }
 
-  function pageHTML(idx) {
+  function renderDetailHTML(proc) {
+    const saved = hasSave?.(proc.id);
+    const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
+    const disAttr = ready ? '' : ' disabled';
+    return `${interiorNav(returnPage, true)}
+      <div class="nb-pbody nb-launch">
+        <div class="nb-l-meta">${proc.specialty} · ${proc.estTime}</div>
+        <h3>${proc.title}</h3>
+        <p class="nb-l-lead">${proc.lead}</p>
+
+        <div class="nb-launch-modes">
+          <button type="button" class="nb-m-res" data-launch="guida"${disAttr}>
+            <b>Resident</b>
+            <span>Every step explained, with its medical source</span>
+          </button>
+          <button type="button" class="nb-m-chief" data-launch="primario"${disAttr}>
+            <b>Chief surgeon</b>
+            <span>No hints, only consequences</span>
+          </button>
+        </div>
+
+        <label class="nb-l-field">
+          <span>Start from phase</span>
+          <select id="nb_from"${disAttr}>${phaseOptions}</select>
+        </label>
+
+        <div class="nb-l-actions">
+          ${saved ? `<button type="button" class="nb-resume" data-resume="1"${disAttr}>Resume saved operation</button>` : ''}
+          <button type="button" class="nb-src-btn" data-sources="1">Sources &amp; clinical references</button>
+        </div>
+        ${ready ? '' : '<div class="nb-loading-note">Preparing 3D operating theatre…</div>'}
+      </div>
+      <div class="nb-pfoot">
+        <button type="button" class="nb-nav" data-back="1">← Back to ${PAGES[returnPage].tab}</button>
+        <span class="nb-folio">${proc.code}</span>
+      </div>`;
+  }
+
+  function pageHTML(idx, detail = null) {
+    if (detail) return renderDetailHTML(detail);
+
     const p = PAGES[idx];
     const activeId = getActiveId();
 
@@ -118,12 +179,12 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
             <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric &amp; Vascular</span><i></i><b>p. 04</b></button>
             <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 05</b></button>
           </div>
-          <div class="nb-sec-label">Quick Select · Live Procedures</div>
+          <div class="nb-sec-label">Live Procedures · Click to Prepare OR</div>
           <div class="nb-toc-cases">
             ${cases.map((c, i) => `
-              <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1" aria-pressed="${c.id === activeId ? 'true' : 'false'}">
+              <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1">
                 <span><b>0${i + 1}</b> ${c.shortTitle || c.title}</span>
-                <em>${c.id === activeId ? 'Active' : `${c.stepsCount} steps`}</em>
+                <em>${c.stepsCount} steps →</em>
               </button>`).join('')}
           </div>
           <div class="nb-foot-note">
@@ -157,9 +218,9 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
       ${interiorFooter(idx)}`;
   }
 
-  function applyLeafMode(el, idx) {
-    el.classList.toggle('is-cover', !!PAGES[idx].isCover);
-    el.classList.toggle('is-paper', !PAGES[idx].isCover);
+  function applyLeafMode(el, isCover) {
+    el.classList.toggle('is-cover', isCover);
+    el.classList.toggle('is-paper', !isCover);
   }
 
   function wirePageClicks(root) {
@@ -173,13 +234,15 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
     root.querySelectorAll('[data-dir]').forEach(btn => {
       btn.onclick = () => goTo(cur + (+btn.dataset.dir));
     });
+    root.querySelectorAll('[data-back]').forEach(btn => {
+      btn.onclick = () => closeDetail();
+    });
     root.querySelectorAll('[data-case]').forEach(btn => {
       btn.onclick = () => {
         const id = btn.dataset.case;
         if (btn.dataset.playable === '1') {
           plannedNotice = '';
-          onSelectCase(id);
-          renderCurrent();
+          openDetail(id);
         } else {
           const item = all.find(x => x.id === id);
           plannedNotice = `<strong>${item?.title || 'This case'}</strong> is planned — share notes on Hub.`;
@@ -187,40 +250,61 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
         }
       };
     });
+    root.querySelectorAll('[data-launch]').forEach(btn => {
+      btn.onclick = () => {
+        if (!ready || !detailCase) return;
+        const mode = btn.dataset.launch;
+        const sel = root.querySelector('#nb_from');
+        const phase = sel ? +sel.value : 0;
+        onLaunch?.(detailCase.id, mode, phase);
+      };
+    });
+    root.querySelectorAll('[data-resume]').forEach(btn => {
+      btn.onclick = () => {
+        if (!ready || !detailCase) return;
+        onResume?.(detailCase.id);
+      };
+    });
+    root.querySelectorAll('[data-sources]').forEach(btn => {
+      btn.onclick = () => onOpenSources?.();
+    });
   }
 
   function renderCurrent() {
-    container.classList.toggle('closed', !!PAGES[cur].isCover);
-    applyLeafMode(frontEl, cur);
-    frontEl.innerHTML = pageHTML(cur);
+    const isCover = !detailCase && !!PAGES[cur].isCover;
+    container.classList.toggle('closed', isCover);
+    applyLeafMode(frontEl, isCover);
+    frontEl.innerHTML = pageHTML(cur, detailCase);
     wirePageClicks(frontEl);
-    curlBtn.hidden = cur === PAGES.length - 1;
-    curlBtn.classList.toggle('on-cover', !!PAGES[cur].isCover);
+    curlBtn.hidden = !!detailCase || cur === PAGES.length - 1;
+    curlBtn.classList.toggle('on-cover', isCover);
   }
 
-  function goTo(target) {
-    if (turning || target === cur || target < 0 || target >= PAGES.length) return;
-    const dir = target > cur ? 1 : -1;
+  function animateFlip(dir, nextCur, nextDetail) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
-      cur = target;
+      cur = nextCur;
+      detailCase = nextDetail;
       renderCurrent();
       return;
     }
 
     turning = true;
     const flipMs = 340;
+    const nextIsCover = !nextDetail && !!PAGES[nextCur].isCover;
+    const curIsCover = !detailCase && !!PAGES[cur].isCover;
 
     if (dir > 0) {
-      applyLeafMode(underEl, target);
-      underEl.innerHTML = pageHTML(target);
+      applyLeafMode(underEl, nextIsCover);
+      underEl.innerHTML = pageHTML(nextCur, nextDetail);
       underEl.classList.add('show');
       frontEl.classList.remove('flip-back-in', 'flip-fwd-out');
       void frontEl.offsetWidth;
       frontEl.classList.add('flip-fwd-out');
 
       setTimeout(() => {
-        cur = target;
+        cur = nextCur;
+        detailCase = nextDetail;
         frontEl.classList.remove('flip-fwd-out');
         renderCurrent();
         underEl.classList.remove('show');
@@ -228,10 +312,11 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
         turning = false;
       }, flipMs);
     } else {
-      applyLeafMode(underEl, cur);
-      underEl.innerHTML = pageHTML(cur);
+      applyLeafMode(underEl, curIsCover);
+      underEl.innerHTML = pageHTML(cur, detailCase);
       underEl.classList.add('show');
-      cur = target;
+      cur = nextCur;
+      detailCase = nextDetail;
       renderCurrent();
       frontEl.classList.remove('flip-fwd-out', 'flip-back-in');
       void frontEl.offsetWidth;
@@ -246,6 +331,27 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
     }
   }
 
+  function openDetail(caseId) {
+    if (turning) return;
+    const proc = cases.find(c => c.id === caseId);
+    if (!proc) return;
+    returnPage = cur >= 1 ? cur : 3;
+    onSelectCase?.(proc.id);
+    animateFlip(1, returnPage, proc);
+  }
+
+  function closeDetail() {
+    if (turning || !detailCase) return;
+    animateFlip(-1, returnPage, null);
+  }
+
+  function goTo(target) {
+    if (turning || target < 0 || target >= PAGES.length) return;
+    if (!detailCase && target === cur) return;
+    const dir = detailCase ? -1 : (target > cur ? 1 : -1);
+    animateFlip(dir, target, null);
+  }
+
   curlBtn.onclick = () => goTo(cur + 1);
 
   // Touch swipe support
@@ -255,7 +361,8 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
   stage.addEventListener('pointerup', (e) => {
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      goTo(cur + (dx < 0 ? 1 : -1));
+      if (detailCase) { if (dx > 0) closeDetail(); }
+      else goTo(cur + (dx < 0 ? 1 : -1));
     }
   }, { passive: true });
 
@@ -263,6 +370,8 @@ export function mountNotebook({ container, cases, upcoming, getActiveId, onSelec
 
   return {
     sync() { if (!turning) renderCurrent(); },
+    setReady(v) { ready = !!v; if (!turning && detailCase) renderCurrent(); },
     goTo,
+    openDetail,
   };
 }

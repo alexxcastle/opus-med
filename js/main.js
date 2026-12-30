@@ -29,6 +29,46 @@ async function boot(data) {
   if (bg3d) mountGeometricBg(bg3d, { period: 24, opacity: 0.9, activeCheck: () => document.body.classList.contains('menu') || document.body.classList.contains('boot') });
   document.body.classList.toggle('touch', matchMedia('(pointer:coarse)').matches);
   const qs = new URLSearchParams(location.search);
+  const explicitCase = qs.get('case') || qs.get('op');
+  let selectedId = getCase(explicitCase || store.get(KEY + '-case')).id;
+  let G = null, begin = null;
+  const saveKey = (id = selectedId) => `${KEY}-save-${id}`;
+
+  const selectCase = (id) => {
+    const proc = getCase(id);
+    selectedId = proc.id;
+    G?.setProc(proc);
+    store.set(KEY + '-case', proc.id);
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('case', proc.id);
+      history.replaceState(null, '', url);
+    } catch { /* noop */ }
+  };
+
+  // Mount notebook immediately at 0ms so user can browse/open cover while 3D theatre loads
+  const notebook = mountNotebook({
+    container: $('notebook'),
+    cases: CASES,
+    upcoming: UPCOMING_CASES,
+    getActiveId: () => selectedId,
+    onSelectCase: selectCase,
+    onLaunch: (id, mode, phase) => {
+      if (!G || !begin) return;
+      if (id !== G.proc.id) selectCase(id);
+      begin(mode, phase);
+    },
+    onResume: (id) => {
+      if (!G || !begin) return;
+      if (id !== G.proc.id) selectCase(id);
+      try { begin(null, 0, JSON.parse(store.get(saveKey(id)))); }
+      catch { store.set(saveKey(id), null); notebook.sync(); }
+    },
+    hasSave: (id) => !!store.get(saveKey(id)),
+    onOpenSources: () => $('d_src').showModal(),
+    openCaseId: explicitCase || null,
+  });
+
   let q = store.get(KEY + '-q'), auto = !Q.includes(q);
   if (auto) q = matchMedia('(pointer:coarse)').matches ? 'media' : 'alta';
   const forced = qs.get('q'); if (Q.includes(forced)) { q = forced; auto = false; }
@@ -47,43 +87,23 @@ async function boot(data) {
   const fl = +qs.get('fl'); if (fl >= 128 && fl <= 1024) for (const k in FQ) FQ[k] = fl;
   w.fluid.size(FQ[q]); stage.scene.add(w.bench);
 
-  const initCase = getCase(qs.get('case') || qs.get('op') || store.get(KEY + '-case'));
+  const initCase = getCase(selectedId);
   const ui = new UI(icons(stage, hand)), ph = new Physio(), snd = new Sound(), mon = new Monitor($('ecg'));
-  const G = window.G = new Game({ stage, w, hand, ui, ph, snd, proc: initCase });
+  G = window.G = new Game({ stage, w, hand, ui, ph, snd, proc: initCase });
   ui.game = G;
   if (qs.has('hold')) G.manual = 1;
 
-  const saveKey = () => `${KEY}-save-${G.proc.id}`;
-  G.persist = s => { store.set(saveKey(), s); $('go_r').hidden = !s; };
+  G.persist = s => { store.set(saveKey(G.proc.id), s); notebook.sync(); };
 
-  // Mount tactile ring-bound 3D flip-page black surgical monograph notebook
-  let notebook;
-  const selectCase = (id) => {
-    const proc = getCase(id);
-    G.setProc(proc);
-    store.set(KEY + '-case', proc.id);
-    const sm = $('sel_meta');
-    if (sm) sm.innerHTML = `<b>${proc.code}</b> ${proc.title} <span>· ${proc.specialty} · ${proc.stepsCount} steps · ${proc.estTime}</span>`;
-    $('lead').textContent = proc.lead;
-    $('go_r').hidden = !store.get(saveKey());
-    notebook?.sync();
-    // Sync query param without reloading
-    try {
-      const url = new URL(location.href);
-      url.searchParams.set('case', proc.id);
-      history.replaceState(null, '', url);
-    } catch { /* noop */ }
+  begin = (mode, phase, saved) => {
+    if (saved?.caseId && saved.caseId !== G.proc.id) selectCase(saved.caseId);
+    snd.start(); $('start').scrollTop = 0;
+    G.start(mode, phase, saved);
+    mon.size(); G.camSnap = true;
+    if (G.st.flow) snd.pumpOn(1);
   };
 
-  notebook = mountNotebook({
-    container: $('notebook'),
-    cases: CASES,
-    upcoming: UPCOMING_CASES,
-    getActiveId: () => G.proc.id,
-    onSelectCase: selectCase,
-  });
-
-  // Title background scene: open chest, beating heart
+  // Title background scene
   const title = () => {
     clearTimeout(ui.ft);
     G.run = G.dead = false; G.x.flow = 0; G.x.vent = 1; G.x.wean = false; G.endCam = 'title';
@@ -94,27 +114,12 @@ async function boot(data) {
     };
     ph.reset(G.st, G.D); w.sickOff.set(0, 0, 0); w.sync(G.st); w.snap(); G.camSnap = true;
     document.body.classList.add('menu'); snd.pumpOn?.(0); snd.flat(false);
-    $('go_r').hidden = !store.get(saveKey());
+    notebook.sync();
   };
 
-  selectCase(initCase.id);
+  G.setProc(initCase);
   title();
 
-  const begin = (mode, phase, saved) => {
-    if (saved?.caseId && saved.caseId !== G.proc.id) selectCase(saved.caseId);
-    snd.start(); $('start').scrollTop = 0;
-    G.start(mode, phase, saved);
-    mon.size(); G.camSnap = true;
-    if (G.st.flow) snd.pumpOn(1);
-  };
-
-  $('go_g').onclick = () => begin('guida', +$('from').value);
-  $('go_p').onclick = () => begin('primario', +$('from').value);
-  $('go_r').onclick = () => {
-    try { begin(null, 0, JSON.parse(store.get(saveKey()))); }
-    catch { store.set(saveKey(), null); $('go_r').hidden = true; }
-  };
-  $('go_s').onclick = () => $('d_src').showModal();
   $('s_x').onclick = () => $('d_src').close();
   $('b_menu').onclick = () => $('b_menu').setAttribute('aria-expanded', $('menu').classList.toggle('open'));
   $('b_exit').onclick = () => { ui.close(); title(); };
@@ -188,7 +193,8 @@ async function boot(data) {
   };
   G.tick = tick; G.title = title;
   window.claude?.hot?.snapshot?.(() => ({ save: G.run ? G.cp : null }));
-  $('load').hidden = true; $('go').hidden = false; document.body.classList.remove('boot');
+  $('load').hidden = true; document.body.classList.remove('boot');
+  notebook.setReady(true);
   if (data?.save) { try { begin(null, 0, JSON.parse(data.save)); } catch { title(); } }
   window.ready = 1; requestAnimationFrame(frame);
 }

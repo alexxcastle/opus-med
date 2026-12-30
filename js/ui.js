@@ -31,13 +31,14 @@ export class UI {
       const b = el('button', t); b.type = 'button'; b.dataset.v = k;
       b.onclick = () => { this.game.look(k); b.blur(); }; $('views').append(b);
     }
-    // Rebuild phase progress bar & Start-from dropdown
+    // Rebuild phase progress bar & optional Start-from dropdown
     $('pha_s').replaceChildren();
     $('pha_s').style.gridTemplateColumns = `repeat(${proc.PHASES.length}, 1fr)`;
-    $('from').replaceChildren();
+    const fromEl = $('from');
+    if (fromEl) fromEl.replaceChildren();
     proc.PHASES.forEach((p, i) => {
       const l = el('li'); l.title = p; $('pha_s').append(l);
-      const o = el('option', p); o.value = i; $('from').append(o);
+      if (fromEl) { const o = el('option', p); o.value = i; fromEl.append(o); }
     });
     // Rebuild medical sources bibliography
     $('s_l').replaceChildren();
