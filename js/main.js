@@ -10,6 +10,7 @@ import { U } from './tissue.js';
 import { CASES, UPCOMING_CASES, getCase } from './procedures/index.js';
 import { mountGeometricBg } from './geom-bg.js';
 import { mountNotebook } from './notebook.js';
+import { sfx } from './sfx.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
 TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
@@ -120,26 +121,53 @@ async function boot(data) {
   G.setProc(initCase);
   title();
 
-  $('s_x').onclick = () => $('d_src').close();
-  $('b_menu').onclick = () => $('b_menu').setAttribute('aria-expanded', $('menu').classList.toggle('open'));
-  $('b_exit').onclick = () => { ui.close(); title(); };
-  $('help').onclick = () => G.help();
-  $('bench').onclick = () => G.toggleBench();
-  $('f_b').onclick = () => { $('d_fail').close(); G.retry(); };
+  // Sync persisted audio mute state across Start screen, Notebook, HUD, and /hub
+  const syncSndUI = () => {
+    const on = !snd.off;
+    $('b_snd').setAttribute('aria-pressed', String(on));
+    const ss = $('start_snd'), si = $('start_snd_ico');
+    if (ss) ss.setAttribute('aria-pressed', String(on));
+    if (si) si.innerHTML = on
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+  };
+  const toggleSnd = () => {
+    const nextMuted = !snd.off;
+    snd.mute(nextMuted);
+    sfx.setMuted(nextMuted);
+    syncSndUI();
+    if (!nextMuted) sfx.click();
+  };
+  if (sfx.isMuted()) snd.mute(true);
+  syncSndUI();
+  if ($('start_snd')) $('start_snd').onclick = toggleSnd;
+
+  // Subtle tactile clicks on start-screen action links
+  document.querySelectorAll('#start .bmc-row a').forEach(a => {
+    a.addEventListener('pointerdown', () => sfx.click());
+  });
+
+  $('s_x').onclick = () => { sfx.click(); $('d_src').close(); };
+  $('b_menu').onclick = () => { sfx.click(); $('b_menu').setAttribute('aria-expanded', $('menu').classList.toggle('open')); };
+  $('b_exit').onclick = () => { sfx.bookClose(); ui.close(); title(); };
+  $('help').onclick = () => { sfx.click(); G.help(); };
+  $('bench').onclick = () => { sfx.click(); G.toggleBench(); };
+  $('f_b').onclick = () => { sfx.click(); $('d_fail').close(); G.retry(); };
   $('d_fail').oncancel = e => { e.preventDefault(); $('f_b').click(); };
-  $('f_x').onclick = () => { $('d_fail').close(); title(); };
-  $('e_b').onclick = () => { $('d_end').close(); title(); };
+  $('f_x').onclick = () => { sfx.click(); $('d_fail').close(); title(); };
+  $('e_b').onclick = () => { sfx.click(); $('d_end').close(); title(); };
   $('d_end').oncancel = () => title();
   $('e_c').onclick = async () => {
     let ok = true;
     try { await navigator.clipboard.writeText(ui.shareTxt); } catch { ok = false; }
+    ok ? sfx.success() : sfx.error();
     $('e_c').textContent = ok ? 'Copied' : 'Copy failed';
     setTimeout(() => $('e_c').textContent = 'Copy the result', 1800);
   };
-  $('b_snd').onclick = () => { snd.mute(!snd.off); $('b_snd').setAttribute('aria-pressed', !snd.off); };
+  $('b_snd').onclick = toggleSnd;
   const setQ = v => { stage.setQuality(v); w.fluid.size(FQ[v]); w.seed = 1; layout(); $('b_q').textContent = 'Graphics: ' + QN[v]; };
   $('b_q').textContent = 'Graphics: ' + QN[q];
-  $('b_q').onclick = () => { auto = false; const v = Q[(Q.indexOf(stage.q) + 1) % 3]; store.set(KEY + '-q', v); setQ(v); };
+  $('b_q').onclick = () => { sfx.tab(); auto = false; const v = Q[(Q.indexOf(stage.q) + 1) % 3]; store.set(KEY + '-q', v); setQ(v); };
 
   // --- pointer & keyboard controls
   const gl = $('gl'), pt = G.ptr, lift = 84;

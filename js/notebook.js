@@ -3,6 +3,8 @@
 // Pages 1..5: Ruled paper interior pages (Preface, Index, Chapters I-III).
 // Clicking any live procedure flips forward onto its Operative Launch Sheet inside the notebook!
 
+import { sfx } from './sfx.js';
+
 export function mountNotebook({
   container,
   cases,
@@ -242,10 +244,12 @@ export function mountNotebook({
         const id = btn.dataset.case;
         if (btn.dataset.playable === '1') {
           plannedNotice = '';
+          sfx.select();
           openDetail(id);
         } else {
           const item = all.find(x => x.id === id);
           plannedNotice = `<strong>${item?.title || 'This case'}</strong> is planned — share notes on Hub.`;
+          sfx.click();
           renderCurrent();
         }
       };
@@ -253,6 +257,7 @@ export function mountNotebook({
     root.querySelectorAll('[data-launch]').forEach(btn => {
       btn.onclick = () => {
         if (!ready || !detailCase) return;
+        sfx.launch();
         const mode = btn.dataset.launch;
         const sel = root.querySelector('#nb_from');
         const phase = sel ? +sel.value : 0;
@@ -262,12 +267,17 @@ export function mountNotebook({
     root.querySelectorAll('[data-resume]').forEach(btn => {
       btn.onclick = () => {
         if (!ready || !detailCase) return;
+        sfx.launch();
         onResume?.(detailCase.id);
       };
     });
     root.querySelectorAll('[data-sources]').forEach(btn => {
-      btn.onclick = () => onOpenSources?.();
+      btn.onclick = () => { sfx.click(); onOpenSources?.(); };
     });
+    const phaseSel = root.querySelector('#nb_from');
+    if (phaseSel) phaseSel.onchange = () => sfx.tab();
+    const coverHit = root.querySelector('.nb-cover-hit');
+    if (coverHit) coverHit.onpointerenter = () => sfx.hover();
   }
 
   function renderCurrent() {
@@ -282,6 +292,13 @@ export function mountNotebook({
   }
 
   function animateFlip(dir, nextCur, nextDetail) {
+    const nextIsCover = !nextDetail && !!PAGES[nextCur].isCover;
+    const curIsCover = !detailCase && !!PAGES[cur].isCover;
+
+    if (curIsCover && !nextIsCover) sfx.bookOpen();
+    else if (!curIsCover && nextIsCover) sfx.bookClose();
+    else sfx.pageFlip(dir);
+
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       cur = nextCur;
@@ -292,8 +309,6 @@ export function mountNotebook({
 
     turning = true;
     const flipMs = 340;
-    const nextIsCover = !nextDetail && !!PAGES[nextCur].isCover;
-    const curIsCover = !detailCase && !!PAGES[cur].isCover;
 
     if (dir > 0) {
       applyLeafMode(underEl, nextIsCover);
@@ -354,6 +369,7 @@ export function mountNotebook({
   }
 
   curlBtn.onclick = () => goTo(cur + 1);
+  curlBtn.onpointerenter = () => sfx.hover();
 
   // Touch swipe support
   let sx = 0, sy = 0;

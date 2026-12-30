@@ -110,6 +110,15 @@
     display: block; font-size: 21px; font-weight: 800;
     letter-spacing: -0.025em; line-height: 1.05; color: var(--ink);
   }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .snd-btn {
+    width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--border);
+    background: #ffffff; color: var(--ink); display: grid; place-items: center;
+    cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .snd-btn:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
+  .snd-btn svg { width: 17px; height: 17px; }
+  .snd-btn[aria-pressed="false"] { color: var(--muted); }
   .top-cta {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 9px 15px; border-radius: 9px;
@@ -322,7 +331,12 @@
         <strong>Opus Med</strong>
       </span>
     </a>
-    <a class="top-cta" href="/">Launch 3D OR →</a>
+    <div class="top-actions">
+      <button id="hub-snd" class="snd-btn" type="button" aria-pressed="true" aria-label="Toggle interface sound" title="Toggle sound">
+        <svg id="hub-snd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <a class="top-cta" href="/">Launch 3D OR →</a>
+    </div>
   </header>
 
   <!-- 1. VIDEO + ABOUT + DISCLAIMER -->
@@ -490,7 +504,34 @@
 
 <script type="module">
   import { mountGeometricBg } from './js/geom-bg.js';
+  import { sfx } from './js/sfx.js';
   mountGeometricBg(document.getElementById('bg3d'), { period: 24, opacity: 1.0 });
+
+  // Sound toggle button synced with simulator via localStorage
+  const sndBtn = document.getElementById('hub-snd');
+  const sndIco = document.getElementById('hub-snd-ico');
+  const renderSnd = () => {
+    const on = !sfx.isMuted();
+    sndBtn.setAttribute('aria-pressed', String(on));
+    sndIco.innerHTML = on
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+  };
+  renderSnd();
+  sndBtn.onclick = () => {
+    sfx.setMuted(!sfx.isMuted());
+    renderSnd();
+    if (!sfx.isMuted()) sfx.click();
+  };
+
+  // Tactile UI sounds across /hub navigation, links, toggles, and selects
+  document.querySelectorAll('.link-btn, .top-cta, .brand, footer a').forEach(el => {
+    el.addEventListener('pointerdown', () => sfx.click());
+  });
+  document.querySelectorAll('.seg input[type="radio"]').forEach(el => {
+    el.addEventListener('change', () => sfx.tab());
+  });
+  document.getElementById('fb-role')?.addEventListener('change', () => sfx.tab());
 
   // Live GitHub star count
   (async function loadStars() {
@@ -517,8 +558,10 @@
     const fd = new FormData(fSub);
     const email = String(fd.get('email') || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      sfx.error();
       return setStatus(msg, false, 'Please enter a valid email address.');
     }
+    sfx.click();
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
@@ -529,9 +572,11 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not save your email.');
+      sfx.success();
       setStatus(msg, true, 'Subscribed! You will receive an email when the next surgical procedure launches.');
       fSub.reset();
     } catch (err) {
+      sfx.error();
       setStatus(msg, false, err.message || 'Something went wrong. Please try again.');
     } finally {
       btn.disabled = false;
@@ -555,8 +600,9 @@
       contact: String(fd.get('contact') || '').trim(),
       website: String(fd.get('website') || ''),
     };
-    if (!payload.role) return setStatus(msg, false, 'Please select whether you are a clinician, student, or learner.');
-    if (!payload.topic || !payload.message) return setStatus(msg, false, 'Please fill in both the procedure/topic and details.');
+    if (!payload.role) { sfx.error(); return setStatus(msg, false, 'Please select whether you are a clinician, student, or learner.'); }
+    if (!payload.topic || !payload.message) { sfx.error(); return setStatus(msg, false, 'Please fill in both the procedure/topic and details.'); }
+    sfx.click();
     btn.disabled = true;
     btn.textContent = 'Sending…';
     try {
@@ -567,9 +613,11 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not send your submission.');
+      sfx.success();
       setStatus(msg, true, 'Thank you! Your clinical note has been recorded and will directly guide upcoming Opus Med updates.');
       fFb.reset();
     } catch (err) {
+      sfx.error();
       setStatus(msg, false, err.message || 'Something went wrong. Please try again.');
     } finally {
       btn.disabled = false;

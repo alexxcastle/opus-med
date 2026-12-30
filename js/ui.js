@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { CASES } from './procedures/index.js';
 import { TOOLS } from './tools.js';
 import { hm, low } from './game.js';
+import { sfx } from './sfx.js';
 const $ = i => document.getElementById(i), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 
 export class UI {
   constructor(icons) {
     this.icons = icons; this.ov = $('ov'); this.g = this.ov.getContext('2d'); this.msgs = []; this.anc = null;
     this.proc = CASES[0];
-    $('card').onclick = () => $('card').classList.toggle('open');
+    $('card').onclick = () => { sfx.tab(); $('card').classList.toggle('open'); };
     this.size(); addEventListener('resize', () => this.size());
     $('flow').oninput = e => { this.game.setFlow(+e.target.value); this.flowTxt(); };
     addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !e.target.dataset?.w) this.close(); }, true);
@@ -23,13 +24,13 @@ export class UI {
     $('who').replaceChildren();
     for (const [w] of proc.ORDERS) {
       const b = el('button', w); b.type = 'button'; b.dataset.w = w; b.setAttribute('aria-expanded', 'false');
-      b.onclick = () => this.open(w, b); $('who').append(b);
+      b.onclick = () => { sfx.click(); this.open(w, b); }; $('who').append(b);
     }
     // Rebuild camera view buttons
     $('views').replaceChildren();
     for (const [k, t] of proc.VIEWS) {
       const b = el('button', t); b.type = 'button'; b.dataset.v = k;
-      b.onclick = () => { this.game.look(k); b.blur(); }; $('views').append(b);
+      b.onclick = () => { sfx.tab(); this.game.look(k); b.blur(); }; $('views').append(b);
     }
     // Rebuild phase progress bar & optional Start-from dropdown
     $('pha_s').replaceChildren();
@@ -98,7 +99,7 @@ export class UI {
         const b = el('button'); b.type = 'button'; b.dataset.k = k;
         const c = document.createElement('canvas'); c.width = c.height = 136; c.getContext('2d').drawImage(this.icons[k], 0, 0, 136, 136);
         b.append(c, el('span', TOOLS[k].n)); b.title = `${TOOLS[k].n} (${i + 1})`;
-        b.onclick = () => { G.setTool(k); b.blur(); }; return b;
+        b.onclick = () => { sfx.select(); G.setTool(k); b.blur(); }; return b;
       }));
     }
     const want = guide && n?.tool && !n.tool.includes(G.tool) ? n.tool[0] : null;
@@ -124,7 +125,7 @@ export class UI {
       const L = proc.ACTIONS.filter(a => a.order === k), dn = L.every(a => a.id in G.st.done);
       if (dn) { q.dataset.d = 1; q.append(el('span', 'done')); }
       if (this.ordK?.order === k) q.classList.add('cue');
-      q.onclick = () => { this.close(); G.order(k); }; return q;
+      q.onclick = () => { sfx.select(); this.close(); G.order(k); }; return q;
     }));
     this.at(b);
   }
@@ -133,7 +134,7 @@ export class UI {
     this.anc = b;
     const prompt = a.id === 'inotropi' || a.id === 'cplegia' ? 'With what?' : 'How much?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
-      const q = el('button', t); q.type = 'button'; q.onclick = () => { this.close(); this.game.order(a.order, i); }; return q;
+      const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
     this.at(b);
   }

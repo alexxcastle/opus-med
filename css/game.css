@@ -46,6 +46,10 @@ h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}h1,h2{text-wrap:balance}[hidden]{displ
 /* inizio — pure architectural white + fluid 3D geometric lines + black medical casebook */
 body.menu::before,body.boot::before{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:#ffffff}
 #start{position:fixed;inset:0;z-index:4;display:none;align-items:center;justify-content:center;padding:clamp(20px,4vh,44px) clamp(20px,5vw,64px);overflow-y:auto}.menu #start,.boot #start{display:grid}
+.start-snd{position:fixed;top:18px;right:18px;z-index:10;width:40px;height:40px;min-height:0;padding:0;border-radius:9px;border:1px solid var(--riga);background:rgba(255,255,255,0.9);color:var(--ink);display:grid;place-items:center;backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(13,17,23,0.06)}
+.start-snd:hover{background:#ffffff;border-color:var(--riga-strong)}
+.start-snd svg{width:18px;height:18px}
+.start-snd[aria-pressed=false]{color:var(--soft)}
 .start-grid{width:min(1180px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,510px);gap:clamp(24px,4vw,52px);align-items:center}
 .start-left{display:grid;gap:14px;align-content:center;transform-origin:left center;transition:opacity .45s cubic-bezier(.19,1,.22,1),transform .48s cubic-bezier(.19,1,.22,1),filter .45s ease}
 .nb-open .start-left{opacity:.24;transform:translateX(-34px) scale(.92);filter:blur(1px)}
