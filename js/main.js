@@ -9,6 +9,7 @@ import { UI, icons } from './ui.js';
 import { U } from './tissue.js';
 import { CASES, UPCOMING_CASES, getCase } from './procedures/index.js';
 import { mountGeometricBg } from './geom-bg.js';
+import { mountNotebook } from './notebook.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
 TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
@@ -55,72 +56,8 @@ async function boot(data) {
   const saveKey = () => `${KEY}-save-${G.proc.id}`;
   G.persist = s => { store.set(saveKey(), s); $('go_r').hidden = !s; };
 
-  // Build Interactive Black Surgical Casebook grouped by medical specialty
-  const caseList = $('cases');
-  const nbCats = $('nb_cats');
-  const nbCount = $('nb_count');
-  const nbNote = $('nb_note');
-  const allEntries = [
-    ...CASES.map((c, idx) => ({ ...c, num: String(idx + 1).padStart(2, '0'), playable: true })),
-    ...UPCOMING_CASES.map((c, idx) => ({ ...c, num: String(CASES.length + idx + 1).padStart(2, '0'), playable: false })),
-  ];
-  const specialties = ['All', ...new Set(allEntries.map(e => e.specialty))];
-  let activeCat = 'All';
-
-  if (nbCount) nbCount.textContent = `${CASES.length} LIVE · ${UPCOMING_CASES.length} SOON`;
-
-  const renderCats = () => {
-    if (!nbCats) return;
-    nbCats.replaceChildren(...specialties.map(sp => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'nb-cat';
-      b.role = 'tab';
-      b.textContent = sp;
-      b.setAttribute('aria-selected', sp === activeCat ? 'true' : 'false');
-      b.onclick = () => { activeCat = sp; renderCats(); renderCases(); };
-      return b;
-    }));
-  };
-
-  const renderCases = () => {
-    const filtered = activeCat === 'All' ? allEntries : allEntries.filter(e => e.specialty === activeCat);
-    const groups = new Map();
-    for (const item of filtered) {
-      if (!groups.has(item.specialty)) groups.set(item.specialty, []);
-      groups.get(item.specialty).push(item);
-    }
-    const nodes = [];
-    for (const [spec, items] of groups) {
-      const sec = document.createElement('div');
-      sec.className = 'nb-group';
-      const h = document.createElement('div');
-      h.className = 'nb-group-h';
-      h.textContent = spec;
-      sec.appendChild(h);
-      for (const c of items) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'nb-item' + (c.playable ? '' : ' soon');
-        b.dataset.id = c.id;
-        b.setAttribute('aria-pressed', c.playable && c.id === G.proc.id ? 'true' : 'false');
-        const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.estTime}` : `${c.aka}`;
-        const tag = c.playable ? (c.id === G.proc.id ? 'Active' : 'Open') : 'Soon';
-        b.innerHTML = `<span class="nb-num">${c.num}</span><span><strong>${c.title}</strong><em>${sub}</em></span><span class="nb-tag">${tag}</span>`;
-        b.onclick = () => {
-          if (c.playable) {
-            selectCase(c.id);
-          } else if (nbNote) {
-            nbNote.innerHTML = `<span><strong>${c.title}</strong> is planned — request or contribute protocols:</span><a href="/hub">Feedback Hub →</a>`;
-          }
-        };
-        sec.appendChild(b);
-      }
-      nodes.push(sec);
-    }
-    caseList.replaceChildren(...nodes);
-  };
-
+  // Mount tactile ring-bound 3D flip-page black surgical monograph notebook
+  let notebook;
   const selectCase = (id) => {
     const proc = getCase(id);
     G.setProc(proc);
@@ -129,7 +66,7 @@ async function boot(data) {
     if (sm) sm.innerHTML = `<b>${proc.code}</b> ${proc.title} <span>· ${proc.specialty} · ${proc.stepsCount} steps · ${proc.estTime}</span>`;
     $('lead').textContent = proc.lead;
     $('go_r').hidden = !store.get(saveKey());
-    renderCases();
+    notebook?.sync();
     // Sync query param without reloading
     try {
       const url = new URL(location.href);
@@ -138,7 +75,13 @@ async function boot(data) {
     } catch { /* noop */ }
   };
 
-  renderCats();
+  notebook = mountNotebook({
+    container: $('notebook'),
+    cases: CASES,
+    upcoming: UPCOMING_CASES,
+    getActiveId: () => G.proc.id,
+    onSelectCase: selectCase,
+  });
 
   // Title background scene: open chest, beating heart
   const title = () => {
@@ -154,7 +97,6 @@ async function boot(data) {
     $('go_r').hidden = !store.get(saveKey());
   };
 
-  renderCases();
   selectCase(initCase.id);
   title();
 
