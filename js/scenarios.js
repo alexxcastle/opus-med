@@ -17,6 +17,7 @@ export const COMPLICATIONS = [
   {
     id: 'dissection',
     title: 'Iatrogenic aortic dissection',
+    titleCabg: 'Iatrogenic aortic dissection (calcified plaque)',
     short: 'Aortic dissection',
     badge: '~0.2% real · 16% sim',
     incidence: 0.16,
@@ -25,21 +26,23 @@ export const COMPLICATIONS = [
   },
   {
     id: 'leak',
-    title: 'Post-unclamp anastomotic leak',
+    title: 'Post-unclamp aortic anastomotic leak',
+    titleCabg: 'Proximal SVG–aortic anastomotic leak',
     short: 'Anastomotic leak',
     badge: '~15% post-unclamp',
     incidence: 0.28,
     cases: ['heart-transplant', 'cabg'],
-    desc: 'Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and felt-pledgeted rescue stitches.',
+    desc: 'Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.',
   },
   {
     id: 'tee_crisis',
-    title: 'Dynamic TEE finding (air / RV failure)',
+    title: 'Dynamic TEE finding (LV air / RV failure)',
+    titleCabg: 'Dynamic TEE finding (LIMA spasm / RCA air)',
     short: 'Dynamic TEE crisis',
     badge: '~15% pre-wean',
     incidence: 0.26,
     cases: ['heart-transplant', 'cabg'],
-    desc: 'Unplanned TEE discovery before weaning — retained LV apex air pocket or acute RV dilatation with severe TR — requiring targeted rescue and repeat echo.',
+    desc: 'Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.',
   },
 ];
 
@@ -185,26 +188,42 @@ export function buildCrisisPack(procId) {
     },
     leak_tear: {
       sev: 2,
-      t: 'Aortic wall tore under pressure',
-      m: 'Stitching a pressurized ascending aorta tears the friable rim. Ask Perfusion to transiently drop MAP (~45 mmHg) before placing felt-pledgeted rescue stitches.',
+      t: isCabg ? 'Proximal hood tore under pressure' : 'Aortic wall tore under pressure',
+      m: isCabg
+        ? 'Stitching a pressurized proximal vein graft hood tears the aortic rim. Ask Perfusion to transiently drop MAP (~45 mmHg) before placing a 6-0 Prolene rescue stitch.'
+        : 'Stitching a pressurized ascending aorta tears the friable rim. Ask Perfusion to transiently drop MAP (~45 mmHg) before placing felt-pledgeted rescue stitches.',
       bl: 280,
     },
     leak_ignore: {
       sev: 2,
       t: 'Active anastomotic hemorrhage',
-      m: 'Blood is jetting from the aortic suture line. Control the leak with transient hypotension and felt-pledgeted stitches before moving on.',
+      m: isCabg
+        ? 'Blood is jetting from the proximal SVG–aortic anastomosis. Control the leak with transient hypotension and a 6-0 Prolene rescue stitch before moving on.'
+        : 'Blood is jetting from the aortic suture line. Control the leak with transient hypotension and felt-pledgeted stitches before moving on.',
       bl: 240,
     },
-    tee_air_wean: {
-      sev: 3,
-      t: 'Massive air embolism on weaning',
-      m: 'You attempted to wean with a retained LV apex air pocket visible on TEE. Always re-vent the aortic root and confirm clearance on repeat TEE first.',
-    },
-    tee_rv_wean: {
-      sev: 2,
-      t: 'Acute right ventricular collapse',
-      m: 'TEE showed severe RV dilatation and tricuspid regurgitation. Start milrinone/epinephrine support and confirm improvement on repeat TEE before weaning.',
-    },
+    tee_air_wean: isCabg
+      ? {
+          sev: 3,
+          t: 'Right ventricular ischemia & arrest',
+          m: 'You attempted to wean with active right coronary (RCA) air embolism on TEE. Raise MAP via Perfusion to flush the RCA, vent the aortic root, and verify resolution on repeat TEE first.',
+        }
+      : {
+          sev: 3,
+          t: 'Massive air embolism on weaning',
+          m: 'You attempted to wean with a retained LV apex air pocket visible on TEE. Always re-vent the aortic root and confirm clearance on repeat TEE first.',
+        },
+    tee_rv_wean: isCabg
+      ? {
+          sev: 2,
+          t: 'Perioperative myocardial infarction',
+          m: 'TEE showed new anterior wall hypokinesia with ST elevation from LIMA graft spasm. Give IV nitroglycerin/papaverine via Anesthesia and confirm wall motion recovery on repeat TEE before weaning.',
+        }
+      : {
+          sev: 2,
+          t: 'Acute right ventricular collapse',
+          m: 'TEE showed severe RV dilatation and tricuspid regurgitation. Start milrinone/epinephrine support and confirm improvement on repeat TEE before weaning.',
+        },
   };
 
   const ACTIONS = [
@@ -276,21 +295,35 @@ export function buildCrisisPack(procId) {
       id: 'cr_leak_fix',
       ph: phReperf,
       type: 'place',
-      tool: ['p40', 'p50'],
+      tool: isCabg ? ['p60', 'p50'] : ['p40', 'p50'],
       pts: leakTarget,
       tol: 1.25,
       req: [['cr_hypo', 'leak_tear']],
       iff: 'crisis:leak',
       crisis: true,
-      t: 'Pledgeted rescue stitch on aortic leak',
-      how: '4-0 or 5-0 Prolene with felt pledgets. Place a deep horizontal mattress stitch across the pulsatile aortic anastomotic jet.',
-      why: 'Felt pledgets distribute suture tension across friable aortic adventitia and achieve dry hemostasis without narrowing the lumen.',
+      t: isCabg ? '6-0 Prolene rescue stitch on proximal SVG' : 'Pledgeted rescue stitch on aortic leak',
+      how: isCabg
+        ? '6-0 Prolene. Place a delicate adventitial rescue stitch at the leaking proximal SVG–aortic hood without narrowing the graft ostium.'
+        : '4-0 or 5-0 Prolene with felt pledgets. Place a deep horizontal mattress stitch across the pulsatile aortic anastomotic jet.',
+      why: isCabg
+        ? 'Fine 6-0 Prolene under transient low MAP seals the proximal vein hood while preserving graft ostial diameter and TTF flow.'
+        : 'Felt pledgets distribute suture tension across friable aortic adventitia and achieve dry hemostasis without narrowing the lumen.',
       src: srcDissect,
       cam: leakCam,
       min: 4,
     },
 
-    // --- 4A. Dynamic TEE Finding: Retained LV Apex Air Pocket ---
+    // --- 4A. Dynamic TEE Finding A: HTx = Retained LV apex air | CABG = Right coronary (RCA) air embolism ---
+    ...(isCabg ? [
+      R('cr_rca_map', phReperf, 'Perfusion', 'raise_map', {
+        iff: 'crisis:tee_air',
+        t: 'Raise MAP (~85 mmHg) to flush RCA air',
+        how: 'Ask Perfusion to transiently elevate perfusion pressure (MAP ~85 mmHg) to drive microbubbles through the right coronary bed.',
+        why: 'Because the RCA ostium sits anteriorly when supine, aortic root air preferentially enters the RCA; higher coronary perfusion pressure flushes bubbles distally.',
+        src: srcTee,
+        min: 1,
+      }),
+    ] : []),
     {
       id: 'cr_deair',
       ph: phReperf,
@@ -300,40 +333,60 @@ export function buildCrisisPack(procId) {
       tol: 1.25,
       iff: 'crisis:tee_air',
       crisis: true,
-      t: 'Re-vent aortic root & clear LV air',
-      how: 'Aortic root vent. Suction aggressively while filling the heart and shaking out bubbles trapped at the LV apex.',
-      why: 'TEE detected residual mobile air pockets; ejecting before de-airing causes coronary air lock or stroke.',
+      t: isCabg ? 'Vent aortic root & clear RCA air' : 'Re-vent aortic root & clear LV air',
+      how: isCabg
+        ? 'Aortic root vent. Aggressively vent the anterior ascending aorta to evacuate remaining bubbles feeding the RCA ostium.'
+        : 'Aortic root vent. Suction aggressively while filling the heart and shaking out bubbles trapped at the LV apex.',
+      why: isCabg
+        ? 'Removing residual anterior root air stops recurrent embolization down the right coronary artery.'
+        : 'TEE detected residual mobile air pockets; ejecting before de-airing causes coronary air lock or stroke.',
       src: srcTee,
       cam: 'vessels',
       min: 3,
     },
     R('cr_tee_air_ok', phReperf, 'Anesthesia', 'tee_recheck', {
-      req: ['cr_deair'],
+      req: isCabg ? ['cr_rca_map', 'cr_deair'] : ['cr_deair'],
       iff: 'crisis:tee_air',
-      t: 'Repeat TEE air clearance check',
-      how: 'Have Anesthesia re-inspect the LV apex, LA roof, and aortic root on TEE.',
-      why: 'Confirm absence of mobile air microbubbles before transferring load off bypass.',
+      t: isCabg ? 'Repeat TEE inferior/RV wall check' : 'Repeat TEE air clearance check',
+      how: isCabg
+        ? 'Have Anesthesia re-check inferior/RV contractility and ST segments on TEE & ECG.'
+        : 'Have Anesthesia re-inspect the LV apex, LA roof, and aortic root on TEE.',
+      why: isCabg
+        ? 'Confirm resolution of RCA ischemia and wall motion recovery before weaning off bypass.'
+        : 'Confirm absence of mobile air microbubbles before transferring load off bypass.',
       src: srcTee,
       min: 1,
     }),
 
-    // --- 4B. Dynamic TEE Finding: Acute RV Dilatation & Severe TR ---
+    // --- 4B. Dynamic TEE Finding B: HTx = Acute RV failure | CABG = LIMA arterial graft spasm ---
     R('cr_rv_drug', phReperf, 'Anesthesia', 'rv_rescue', {
       iff: 'crisis:tee_rv',
-      opt: [['Esmolol 20 mg', 0], ['Milrinone + Epinephrine', 1], ['0.9% Saline 1 L', 0]],
-      t: 'Treat acute RV failure (TEE-guided)',
-      how: 'TEE shows severe RV dilatation and functional TR. Choose the targeted inodilator/inotrope regimen.',
-      why: 'Milrinone lowers pulmonary vascular resistance while augmenting RV contractility; beta-blockers or blind fluid boluses worsen RV overdistension.',
-      bad: 'That worsens acute right ventricular failure. You need pulmonary vasodilation plus inotropy: Milrinone + Epinephrine.',
+      opt: isCabg
+        ? [['Phenylephrine 200 mcg', 0], ['IV Nitroglycerin + Papaverine', 1], ['Esmolol 20 mg', 0]]
+        : [['Esmolol 20 mg', 0], ['Milrinone + Epinephrine', 1], ['0.9% Saline 1 L', 0]],
+      t: isCabg ? 'Relieve LIMA graft spasm (TEE-guided)' : 'Treat acute RV failure (TEE-guided)',
+      how: isCabg
+        ? 'TEE shows anterior wall hypokinesia with ST elevation from acute LIMA spasm. Choose the targeted arterial vasodilator.'
+        : 'TEE shows severe RV dilatation and functional TR. Choose the targeted inodilator/inotrope regimen.',
+      why: isCabg
+        ? 'Internal mammary arteries are prone to spasm; nitroglycerin and papaverine dilate the conduit and restore LAD flow, whereas alpha-agonists worsen spasm.'
+        : 'Milrinone lowers pulmonary vascular resistance while augmenting RV contractility; beta-blockers or blind fluid boluses worsen RV overdistension.',
+      bad: isCabg
+        ? 'That worsens LIMA conduit ischemia. You need targeted arterial vasodilation: IV Nitroglycerin + Papaverine.'
+        : 'That worsens acute right ventricular failure. You need pulmonary vasodilation plus inotropy: Milrinone + Epinephrine.',
       src: srcTee,
       min: 2,
     }),
     R('cr_tee_rv_ok', phReperf, 'Anesthesia', 'tee_recheck', {
       req: ['cr_rv_drug'],
       iff: 'crisis:tee_rv',
-      t: 'Repeat TEE ventricular check',
-      how: 'Have Anesthesia re-assess RV systolic excursion (TAPSE) and tricuspid regurgitation on TEE.',
-      why: 'Confirm hemodynamic recovery on TEE before weaning from cardiopulmonary bypass.',
+      t: isCabg ? 'Repeat TEE anterior wall & TTF check' : 'Repeat TEE ventricular check',
+      how: isCabg
+        ? 'Have Anesthesia re-assess anterior wall motion on TEE and ST-segment normalization.'
+        : 'Have Anesthesia re-assess RV systolic excursion (TAPSE) and tricuspid regurgitation on TEE.',
+      why: isCabg
+        ? 'Confirm LIMA–LAD perfusion and anterior wall recovery before transferring load off bypass.'
+        : 'Confirm hemodynamic recovery on TEE before weaning from cardiopulmonary bypass.',
       src: srcTee,
       min: 1,
     }),
@@ -345,9 +398,10 @@ export function buildCrisisPack(procId) {
       ['halt_ao', 'Halt aortic line → femoral/axillary', 'dissection'],
       ['vol_bolus', 'Volume bolus (500 mL) + ease vacuum', 'suckdown'],
       ['drop_map', 'Lower MAP (~45 mmHg) for repair', 'leak'],
+      ...(isCabg ? [['raise_map', 'Raise MAP (~85 mmHg) to flush RCA', 'tee_air']] : []),
     ],
     Anesthesia: [
-      ['rv_rescue', 'RV failure rescue (inodilator)', 'tee_rv'],
+      ['rv_rescue', isCabg ? 'Relieve LIMA spasm (vasodilator)' : 'RV failure rescue (inodilator)', 'tee_rv'],
       ['tee_recheck', 'Repeat TEE check', ['tee_air', 'tee_rv']],
     ],
   };
@@ -355,10 +409,17 @@ export function buildCrisisPack(procId) {
   const SAY = {
     cr_ao_halt: 'Ascending line off! True-lumen femoral/axillary return established — line pressure normal, flap stabilized.',
     cr_vol: '500 mL crystalloid into the reservoir and vacuum eased — check the venous cannula position.',
-    cr_hypo: 'Flow down transiently, MAP at 45 mmHg. Place your pledgeted rescue stitch now.',
-    cr_rv_drug: 'Milrinone and low-dose epinephrine running. PA pressures easing and RV wall motion improving.',
-    cr_tee_air_ok: 'Repeat TEE: LV apex and aortic root completely clear of air bubbles. Cleared to wean.',
-    cr_tee_rv_ok: 'Repeat TEE: RV contractility recovered, tricuspid regurgitation down to mild. Safe to wean.',
+    cr_hypo: 'Flow down transiently, MAP at 45 mmHg. Place your rescue stitch now.',
+    cr_rca_map: 'Perfusion pressure raised to 85 mmHg — flushing air bubbles through the right coronary bed.',
+    cr_rv_drug: isCabg
+      ? 'IV nitroglycerin and papaverine running. LIMA pedicle dilating and ST elevation easing.'
+      : 'Milrinone and low-dose epinephrine running. PA pressures easing and RV wall motion improving.',
+    cr_tee_air_ok: isCabg
+      ? 'Repeat TEE: Inferior wall and RV contractility recovered, ST segments back to baseline. Cleared to wean.'
+      : 'Repeat TEE: LV apex and aortic root completely clear of air bubbles. Cleared to wean.',
+    cr_tee_rv_ok: isCabg
+      ? 'Repeat TEE: Anterior wall motion vigorous, ST segments normalized, LIMA–LAD flow brisk. Safe to wean.'
+      : 'Repeat TEE: RV contractility recovered, tricuspid regurgitation down to mild. Safe to wean.',
   };
 
   return { FAIL, ACTIONS, ORDERS, SAY };

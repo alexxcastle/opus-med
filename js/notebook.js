@@ -107,6 +107,8 @@ export function mountNotebook({
     const sc = scenario;
     const comps = COMPLICATIONS.filter(c => c.cases.includes(proc.id));
     let body = '';
+    const isCabg = proc.id === 'cabg';
+    const labelOf = c => (isCabg && c.titleCabg) ? c.titleCabg : c.title;
     if (sc.preset === 'basic') {
       body = `<div class="nb-scen-note">Standard canonical sequence. No randomized intraoperative crises.</div>`;
     } else if (sc.preset === 'advanced') {
@@ -118,7 +120,7 @@ export function mountNotebook({
       const rows = comps.map(c => `
         <label class="nb-chk">
           <input type="checkbox" data-sc-flag="${c.id}"${sc.flags[c.id] ? ' checked' : ''}>
-          <span><strong>${c.title}</strong><em>${c.badge}</em></span>
+          <span><strong>${labelOf(c)}</strong><em>${c.badge}</em></span>
         </label>`).join('');
       const pfoRow = proc.hasPFO ? `
         <div class="nb-sc-sub">

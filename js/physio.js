@@ -62,13 +62,15 @@ export class Physio {
     if (cr.dissection === 'active') mapT = x.aoHalted ? 58 : 36;
     else if (cr.suckdown === 'active') mapT = Math.min(mapT, 47);
     else if (cr.leak === 'active') mapT = x.hypo ? 45 : Math.min(mapT, 54);
+    else if (cr.tee_air === 'active' && isCabg) mapT = x.rcaFlush ? 86 : Math.min(mapT, 55);
     else if (cr.tee_rv === 'active') mapT = Math.min(mapT, 50);
     this.dip = to(this.dip, 0, .25, dt); this.map = to(this.map, mapT - this.dip, 1.4, dt);
     let cvT = cpb && !x.wean ? (D('lacci') && !D('lacci_off') ? 2 : 5) : rh === 'sinus' ? 8 + x.over * 40 : (isCabg ? 11 : 19);
     if (cr.suckdown === 'active') cvT = -4;
-    else if (cr.tee_rv === 'active') cvT = 18;
+    else if (cr.tee_rv === 'active' || (cr.tee_air === 'active' && isCabg)) cvT = 17;
     this.cvp = to(this.cvp, cvT, 1.8, dt);
     this.chatter = cr.suckdown === 'active' ? 1 : 0;
+    this.stElev = isCabg && (cr.tee_air === 'active' || cr.tee_rv === 'active') ? 1 : 0;
     const ap = !x.vent && !cpb; this.apnea = ap ? this.apnea + dt : 0;
     this.spo2 = to(this.spo2, ap && this.apnea > 9 ? 70 : cpb || x.vent ? (D('ino') || cpb ? 99 : 97) : 95, ap ? .05 : .5, dt);
     this.temp = to(this.temp, D('caldo') ? 37 : D('freddo') ? this.coolTemp : 36.4, .16, dt);
@@ -80,8 +82,8 @@ export class Physio {
     if (r === 'none' || (r === 'spegne' && this.fade < .02)) return .015 * Math.sin(this.t * 3);
     if (r === 'vf') { const t = this.t; return .34 * Math.sin(t * 31 + 2 * Math.sin(t * 3.1)) * (.6 + .4 * Math.sin(t * 2.3)) + .2 * Math.sin(t * 47 + Math.sin(t * 5)); }
     const k = r === 'spegne' ? this.fade : 1, w = r === 'sinus' ? 1 : (this.procId === 'cabg' ? 1.25 : 1.9);
-    // In CABG pre-revascularization, show subtle ischemic ST-segment depression that normalizes after bypass!
-    const stShift = this.procId === 'cabg' && r === 'sick' ? -.11 * G(p, .26, .04) : 0;
+    // In CABG: subtle ST depression pre-revascularization, or acute ST-segment elevation during RCA air embolism / LIMA spasm!
+    const stShift = this.stElev ? .22 * G(p, .25, .055) : (this.procId === 'cabg' && r === 'sick' ? -.11 * G(p, .26, .04) : 0);
     return k * (.13 * G(p, .05, .022) - .12 * G(p, .135, .008 * w) + (r === 'sinus' ? 1 : .72) * G(p, .155, .0095 * w) - .24 * G(p, .178, .010 * w) + stShift + (r === 'sinus' ? .27 : -.18) * G(p, .40, .045));
   }
   art(p) { const pul = this.amp * (1 - .92 * this.flow / 5), q = (p + .82) % 1; const s = q < .16 ? Math.sin(q / .16 * Math.PI / 2) : Math.exp(-(q - .16) * 2.6) + .16 * G(q, .36, .035); const jit = this.chatter ? Math.sin(this.t * 37) * 5.5 : 0; return this.map + (s - .52) * 62 * pul + (this.flow > .1 ? Math.sin(this.t * 14) * 1.3 : 0) + jit; }
