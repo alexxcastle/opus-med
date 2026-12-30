@@ -345,25 +345,96 @@ export function mountGeometricBg(canvas, opts = {}) {
   let solos = [];
   let simTime = 0;
 
-  function pickSolid(graph, prev, minDist, maxDist) {
-    const list = graph.solids;
-    if (!list.length) return null;
-    let best = list[Math.floor(Math.random() * list.length)];
-    let bestScore = -1e9;
-    for (let i = 0; i < 24; i++) {
-      const cand = list[Math.floor(Math.random() * list.length)];
-      if (!prev) return cand;
-      const d = Math.hypot(cand.cx - prev.cx, cand.cy - prev.cy, cand.cz - prev.cz);
-      const inRange = d >= minDist && d <= maxDist ? 3.0 : -Math.abs(d - (minDist + maxDist) * 0.5);
-      const score = inRange + Math.random() * 0.9;
-      if (score > bestScore) { bestScore = score; best = cand; }
-    }
-    return best;
+  function pointToSegDist2D(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
   }
 
-  function createEnsemble(graph, initHold, worldOff) {
-    const s0 = pickSolid(graph, null, 0, 99);
+  function solidScreenCenter(graph, solid, worldOff, wobble, fov) {
+    return projectLatticePoint({ x: solid.cx, y: solid.cy, z: solid.cz }, graph.camTilt, worldOff, wobble, fov);
+  }
+
+  function pickSolid(graph, prev, worldOff, wobble, fov, occupiedScreens = [], minWorldDist = 2.0, maxWorldDist = 6.2) {
+    const list = graph.solids;
+    if (!list.length) return null;
+    const minSep = Math.max(190, Math.min(W, H) * 0.36);
+    const pathClear = minSep * 0.68;
+    const padX = Math.max(70, W * 0.08);
+    const padY = Math.max(70, H * 0.10);
+    const prevScr = prev ? solidScreenCenter(graph, prev, worldOff, wobble, fov) : null;
+
+    let best = null, bestScore = -1e9;
+    const samples = Math.min(list.length, 48);
+    for (let i = 0; i < samples; i++) {
+      const cand = list.length <= 48 ? list[i] : list[Math.floor(Math.random() * list.length)];
+      const scr = solidScreenCenter(graph, cand, worldOff, wobble, fov);
+      if (!scr) continue;
+
+      let score = Math.random() * 0.8;
+
+      // Keep solidly inside the visible viewport
+      if (scr[0] < padX || scr[0] > W - padX || scr[1] < padY || scr[1] > H - padY) {
+        score -= 40;
+      }
+
+      // Hard non-overlap exclusion from all other ensembles' current/target screen footprints
+      for (const occ of occupiedScreens) {
+        if (!occ) continue;
+        const d = Math.hypot(scr[0] - occ[0], scr[1] - occ[1]);
+        if (d < minSep) {
+          score -= 120 + (minSep - d) * 1.5;
+        } else {
+          score += Math.min(d, minSep * 1.8) * 0.008;
+        }
+        // Also avoid walking straight across another solid's center!
+        if (prevScr) {
+          const pd = pointToSegDist2D(occ[0], occ[1], prevScr[0], prevScr[1], scr[0], scr[1]);
+          if (pd < pathClear) score -= 55 + (pathClear - pd) * 0.6;
+        }
+      }
+
+      if (prev) {
+        const wd = Math.hypot(cand.cx - prev.cx, cand.cy - prev.cy, cand.cz - prev.cz);
+        if (wd < minWorldDist) score -= 25 + (minWorldDist - wd) * 10;
+        else if (wd <= maxWorldDist) score += 3.5;
+        else score -= (wd - maxWorldDist) * 0.8;
+      }
+
+      if (score > bestScore) { bestScore = score; best = cand; }
+    }
+    return best || list[0];
+  }
+
+  function otherEnsembleScreens(excludeEns, fov) {
+    const out = [];
+    for (const o of ensembles) {
+      if (!o || o === excludeEns) continue;
+      const wob = simTime * o.wobbleFreq + o.wobblePhase;
+      const cur = solidScreenCenter(o.graph, o.solid, o.worldOff, wob, fov);
+      if (cur) out.push(cur);
+      if (o.state === 'walking' && o.prevSolid) {
+        const prev = solidScreenCenter(o.graph, o.prevSolid, o.worldOff, wob, fov);
+        if (prev) out.push(prev);
+      }
+    }
+    return out;
+  }
+
+  function edgeMid3D(graph, eid) {
+    const [u, v] = graph.edges[eid];
+    const a = graph.nodes[u], b = graph.nodes[v];
+    return { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5, z: (a.z + b.z) * 0.5 };
+  }
+
+  function createEnsemble(graph, initHold, worldOff, fov, occupiedScreens) {
+    const wobblePhase = Math.random() * Math.PI * 2;
+    const s0 = pickSolid(graph, null, worldOff, wobblePhase, fov, occupiedScreens, 0, 99);
     if (!s0) return null;
+    const scr0 = solidScreenCenter(graph, s0, worldOff, wobblePhase, fov);
+    if (scr0) occupiedScreens.push(scr0);
     const rods = s0.edges.map(e => ({
       edge: e,
       path: null,
@@ -378,38 +449,49 @@ export function mountGeometricBg(canvas, opts = {}) {
       graph,
       worldOff,
       solid: s0,
+      prevSolid: null,
       rods,
       state: 'hold',
       holdTimer: initHold,
       glow: 1,
-      // Gentle independent 3D viewing wobble so each solid has unmistakable live 3D volume
       wobbleFreq: 0.14 + Math.random() * 0.08,
-      wobblePhase: Math.random() * Math.PI * 2,
+      wobblePhase,
     };
   }
 
-  function startEnsembleWalk(ens) {
-    const nextSolid = pickSolid(ens.graph, ens.solid, 2.2, 6.2);
+  function startEnsembleWalk(ens, fov) {
+    const wobble = simTime * ens.wobbleFreq + ens.wobblePhase;
+    const occupied = otherEnsembleScreens(ens, fov);
+    const nextSolid = pickSolid(ens.graph, ens.solid, ens.worldOff, wobble, fov, occupied, 2.0, 5.8);
     if (!nextSolid) return;
+    ens.prevSolid = ens.solid;
     ens.solid = nextSolid;
     ens.state = 'walking';
 
-    const targetEdges = nextSolid.edges.slice();
-    for (let i = targetEdges.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [targetEdges[i], targetEdges[j]] = [targetEdges[j], targetEdges[i]];
+    // Nearest-neighbor 1-to-1 edge matching so rods never tangle or cross internally!
+    const remaining = nextSolid.edges.slice();
+    const assigned = [];
+    for (const rod of ens.rods) {
+      const rm = edgeMid3D(ens.graph, rod.edge);
+      let bestIdx = 0, bestD = 1e9;
+      for (let i = 0; i < remaining.length; i++) {
+        const tm = edgeMid3D(ens.graph, remaining[i]);
+        const d = Math.hypot(rm.x - tm.x, rm.y - tm.y, rm.z - tm.z);
+        if (d < bestD) { bestD = d; bestIdx = i; }
+      }
+      assigned.push(remaining.splice(bestIdx, 1)[0]);
     }
 
     ens.rods.forEach((rod, i) => {
-      const dest = targetEdges[i % targetEdges.length];
+      const dest = assigned[i];
       rod.path = bfsEdgePath(ens.graph, rod.edge, dest);
       rod.stepIdx = 0;
       rod.flipT = 0;
       rod.pauseT = 0;
-      // Completely independent departure timing & flip cadence per edge
-      rod.delay = Math.random() * 1.5;
-      rod.flipDur = 0.36 + Math.random() * 0.26;
-      rod.pauseBetween = 0.03 + Math.random() * 0.11;
+      // Independent per-rod departure timing & flip cadence
+      rod.delay = Math.random() * 1.45;
+      rod.flipDur = 0.36 + Math.random() * 0.24;
+      rod.pauseBetween = 0.03 + Math.random() * 0.10;
     });
   }
 
@@ -429,21 +511,23 @@ export function mountGeometricBg(canvas, opts = {}) {
   }
 
   function initWorld() {
+    const fov = Math.min(W, H) * 1.12;
     // Invisible 3D lattices spanning the full viewport at clear 3D architectural perspective angles
     const hexG = buildHexLattice3D(4, 2, 2, 1.08, [0.58, 0.48, 0.10]);
     const { cubeGraph, rectGraph } = buildCubicLattice3D(8, 5, 2, 1.35, [0.54, -0.58, 0.08]);
     const { cubeGraph: cubeGraph2 } = buildCubicLattice3D(8, 5, 2, 1.28, [0.48, 0.64, -0.12]);
     const triG = buildTriLattice3D(6, 4, 2, 1.48, [0.60, 0.38, -0.09]);
 
+    const occupied = [];
     ensembles = [
-      createEnsemble(hexG, 0.6 + Math.random() * 0.9, [0, 0, -1.2]),         // 3D Hexagonal Prism (18 edges)
-      createEnsemble(rectGraph, 1.9 + Math.random() * 1.1, [0, 0, -1.4]),    // 3D Rectangular Cuboid (16 edges)
-      createEnsemble(cubeGraph2, 1.2 + Math.random() * 1.0, [0, 0, -1.5]),   // 3D Cube (12 edges)
-      createEnsemble(triG, 2.6 + Math.random() * 1.2, [0, 0, -1.4]),         // 3D Triangular Prism (9 edges)
+      createEnsemble(hexG, 0.6 + Math.random() * 0.9, [0, 0, -1.2], fov, occupied),         // 3D Hexagonal Prism (18 edges)
+      createEnsemble(rectGraph, 1.9 + Math.random() * 1.1, [0, 0, -1.4], fov, occupied),    // 3D Rectangular Cuboid (16 edges)
+      createEnsemble(cubeGraph2, 1.2 + Math.random() * 1.0, [0, 0, -1.5], fov, occupied),   // 3D Cube (12 edges)
+      createEnsemble(triG, 2.6 + Math.random() * 1.2, [0, 0, -1.4], fov, occupied),         // 3D Triangular Prism (9 edges)
     ].filter(Boolean);
 
     const soloGraphs = [hexG, cubeGraph, triG];
-    solos = Array.from({ length: 6 }, (_, i) =>
+    solos = Array.from({ length: 4 }, (_, i) =>
       createSoloWalker(soloGraphs[i % soloGraphs.length], [0, 0, -1.3])
     ).filter(Boolean);
   }
@@ -544,7 +628,7 @@ export function mountGeometricBg(canvas, opts = {}) {
         ens.glow = Math.min(1, ens.glow + dt * 2.2);
         if (!reducedMotion) {
           ens.holdTimer -= dt;
-          if (ens.holdTimer <= 0) startEnsembleWalk(ens);
+          if (ens.holdTimer <= 0) startEnsembleWalk(ens, fov);
         }
         for (const rod of ens.rods) {
           const [u, v] = ens.graph.edges[rod.edge];
@@ -589,12 +673,14 @@ export function mountGeometricBg(canvas, opts = {}) {
         }
         if (allDone) {
           ens.state = 'hold';
+          ens.prevSolid = null;
           ens.holdTimer = 1.8 + Math.random() * 2.4;
         }
       }
     }
 
-    // 2. Update & render independent solo 3D rods endlessly 180°-flipping along the invisible 3D lattices
+    // 2. Update & render independent solo 3D rods steering clear of assembled 3D solids
+    const solidScreens = otherEnsembleScreens(null, fov);
     for (const s of solos) {
       const wobble = simTime * s.wobbleFreq + s.wobblePhase;
       if (s.nextEdge < 0) {
@@ -605,7 +691,18 @@ export function mountGeometricBg(canvas, opts = {}) {
           if (s.waitT <= 0) {
             const adj = s.graph.edgeAdj[s.edge];
             if (adj.length) {
-              s.nextEdge = adj[Math.floor(Math.random() * adj.length)];
+              // Prefer flipping onto an edge that stays outside any 3D solid's footprint
+              let pick = adj[Math.floor(Math.random() * adj.length)], bestClear = -1e9;
+              for (const cand of adj) {
+                const mid = edgeMid3D(s.graph, cand);
+                const scr = projectLatticePoint(mid, s.graph.camTilt, s.worldOff, wobble, fov);
+                if (!scr) continue;
+                let minD = 999;
+                for (const sc of solidScreens) minD = Math.min(minD, Math.hypot(scr[0] - sc[0], scr[1] - sc[1]));
+                const scVal = Math.min(minD, 180) + Math.random() * 55;
+                if (scVal > bestClear) { bestClear = scVal; pick = cand; }
+              }
+              s.nextEdge = pick;
               s.flipT = 0;
               s.flipDur = 0.40 + Math.random() * 0.34;
             } else {
