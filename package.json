@@ -1,0 +1,10 @@
+{
+  "name": "opus-med",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/blob": "^2.0.0",
+    "@vercel/functions": "^3.9.0",
+    "@vercel/og": "0.6.2"
+  }
+}

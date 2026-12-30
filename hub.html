@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opus Med — Community Hub, Updates &amp; Clinical Feedback</title>
+<meta name="description" content="Opus Med is an interactive 3D surgical procedure simulator in the browser. Watch the preview, get notified about new surgeries, star on GitHub, and suggest clinical corrections or new procedures.">
+<link rel="canonical" href="https://opusmed.vercel.app/hub">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2303161d'/%3E%3Cpath d='M16 26C7 19.500 5 15.500 5 12a5.500 5.500 0 0 1 11-1.500A5.500 5.500 0 0 1 27 12c0 3.500-2 7.500-11 14z' fill='%23e0302a'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#03161d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Opus Med">
+<meta property="og:url" content="https://opusmed.vercel.app/hub">
+<meta property="og:title" content="Opus Med — Interactive 3D Surgical Atlas &amp; Community Hub">
+<meta property="og:description" content="Perform real surgical procedures in the browser. Sign up for new surgery releases, star on GitHub, or suggest procedures and clinical corrections.">
+<meta property="og:image" content="https://opusmed.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Opus Med — Interactive 3D Surgical Atlas &amp; Community Hub">
+<meta name="twitter:description" content="Perform real surgical procedures in the browser. Sign up for new surgery releases, star on GitHub, or suggest procedures and clinical corrections.">
+<meta name="twitter:image" content="https://opusmed.vercel.app/og-image.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+  :root {
+    --bg: #03161d;
+    --bg-deep: #021015;
+    --surface: #07242e;
+    --surface-2: #0a303d;
+    --border: rgba(140, 199, 209, 0.22);
+    --border-strong: rgba(140, 199, 209, 0.48);
+    --ink: #f1f6f6;
+    --muted: #a6c4ca;
+    --cyan: #8cc7d1;
+    --red: #e0382e;
+    --gold: #f4c949;
+    --ok: #3cd48b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--ink); font-family: 'Archivo', system-ui, -apple-system, sans-serif; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body {
+    min-height: 100dvh;
+    background:
+      radial-gradient(900px 520px at 50% -120px, rgba(16, 86, 106, 0.45), transparent 70%),
+      radial-gradient(600px 400px at 90% 25%, rgba(224, 56, 46, 0.08), transparent 70%),
+      var(--bg);
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; display: grid; gap: 18px; }
+
+  /* Top brand bar */
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: inherit; }
+  .mark {
+    width: 38px; height: 38px; border-radius: 9px;
+    background: linear-gradient(145deg, #0b3947, #041d26);
+    border: 1px solid var(--border-strong);
+    display: grid; place-items: center; flex: none;
+  }
+  .mark svg { width: 20px; height: 20px; }
+  .brand-text span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); }
+  .brand-text strong { display: block; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .top-cta {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 14px; border-radius: 8px;
+    background: var(--ink); color: var(--bg);
+    font-size: 14px; font-weight: 700; text-decoration: none;
+    transition: transform .1s, opacity .15s;
+  }
+  .top-cta:hover { opacity: 0.92; }
+  .top-cta:active { transform: translateY(1px); }
+
+  /* Cards */
+  .card {
+    background: linear-gradient(180deg, rgba(10, 46, 58, 0.88), rgba(6, 30, 39, 0.94));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  }
+  .hero { padding: 0; overflow: hidden; }
+
+  /* Video hero frame */
+  .video-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #021015;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+  .video-stage video,
+  .video-stage iframe {
+    width: 100%; height: 100%; display: block; border: 0; object-fit: cover;
+  }
+  .video-cover {
+    position: relative; width: 100%; height: 100%;
+    background: url('/thumb.jpg') center/cover no-repeat;
+  }
+  .video-cover::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(3, 22, 29, 0.35) 0%, rgba(3, 22, 29, 0.22) 45%, rgba(3, 22, 29, 0.88) 100%);
+  }
+  .video-overlay {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 16px 18px;
+  }
+  .video-badge {
+    align-self: flex-start;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(3, 22, 29, 0.78);
+    border: 1px solid rgba(140, 199, 209, 0.38);
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cyan);
+    backdrop-filter: blur(6px);
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--red);
+    box-shadow: 0 0 0 0 rgba(224, 56, 46, 0.7);
+    animation: pulse 1.8s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(224, 56, 46, 0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(224, 56, 46, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(224, 56, 46, 0); }
+  }
+  .video-bottom {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .video-caption { font-size: 13px; color: #d6e8eb; max-width: 340px; }
+  .video-caption strong { display: block; font-size: 15px; color: #fff; margin-bottom: 2px; }
+  .play-live {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-radius: 9px;
+    background: var(--red); color: #fff;
+    font-size: 14px; font-weight: 700; text-decoration: none;
+    box-shadow: 0 8px 20px rgba(224, 56, 46, 0.35);
+    transition: transform .1s, filter .15s;
+  }
+  .play-live:hover { filter: brightness(1.08); }
+  .play-live:active { transform: translateY(1px); }
+
+  .hero-body { padding: 22px; display: grid; gap: 14px; }
+  .hero-body h1 { font-size: clamp(26px, 5vw, 34px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; }
+  .hero-body .about { font-size: 15.5px; color: #d4e5e8; }
+  .disclaimer {
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 12px 14px; border-radius: 10px;
+    background: rgba(244, 201, 73, 0.08);
+    border: 1px solid rgba(244, 201, 73, 0.34);
+    font-size: 13.5px; color: #f6e7b4; line-height: 1.45;
+  }
+  .disclaimer svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--gold); }
+
+  /* Linktree action buttons */
+  .links { display: grid; gap: 10px; }
+  .link-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 16px; border-radius: 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--ink); text-decoration: none;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  .link-btn:hover { background: var(--surface-2); border-color: var(--border-strong); transform: translateY(-1px); }
+  .link-btn:active { transform: translateY(0); }
+  .link-left { display: flex; align-items: center; gap: 13px; min-width: 0; }
+  .link-ico {
+    width: 38px; height: 38px; border-radius: 9px; flex: none;
+    display: grid; place-items: center;
+    background: rgba(140, 199, 209, 0.12);
+    color: var(--cyan);
+  }
+  .link-ico svg { width: 20px; height: 20px; }
+  .link-btn.github .link-ico { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .link-btn.github { border-color: rgba(255, 255, 255, 0.28); background: linear-gradient(90deg, #092530, #0d3240); }
+  .link-btn.github:hover { border-color: rgba(255, 255, 255, 0.65); }
+  .link-btn.coffee .link-ico { background: rgba(244, 201, 73, 0.14); color: var(--gold); }
+  .link-btn.coffee { border-color: rgba(244, 201, 73, 0.35); }
+  .link-btn.coffee:hover { border-color: var(--gold); }
+  .link-meta strong { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
+  .link-meta span { display: block; font-size: 13px; color: var(--muted); }
+  .pill-tag {
+    flex: none; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 12.5px; font-weight: 700; color: var(--ink);
+    white-space: nowrap;
+  }
+  .pill-tag svg { width: 13px; height: 13px; color: var(--gold); }
+
+  /* Section titles & forms */
+  .sec-head { margin-bottom: 14px; }
+  .sec-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); margin-bottom: 4px; }
+  .sec-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.015em; }
+  .sec-head p { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  form { display: grid; gap: 12px; }
+  .inline-form { display: flex; gap: 10px; flex-wrap: wrap; }
+  .inline-form input[type="email"] { flex: 1 1 240px; }
+  label.field { display: grid; gap: 6px; font-size: 13.5px; font-weight: 600; color: #d5e6e9; }
+  label.field small { font-weight: 400; color: var(--muted); }
+  input[type="email"], input[type="text"], select, textarea {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-deep);
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(140, 199, 209, 0.16);
+  }
+  textarea { min-height: 104px; resize: vertical; line-height: 1.45; }
+  select option { background: #041921; color: #f1f6f6; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 10px 12px; border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg-deep);
+    font-size: 14px; font-weight: 600; color: var(--muted);
+    transition: all .15s;
+  }
+  .seg input:checked + label {
+    border-color: var(--cyan);
+    background: rgba(140, 199, 209, 0.14);
+    color: #fff;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) {
+    .grid-2, .seg { grid-template-columns: 1fr; }
+    .card { padding: 18px; }
+  }
+
+  button.submit {
+    padding: 12px 18px; border-radius: 9px; border: 0; cursor: pointer;
+    background: var(--cyan); color: #02161d;
+    font: inherit; font-size: 15px; font-weight: 800;
+    transition: filter .15s, transform .1s, opacity .15s;
+  }
+  button.submit:hover { filter: brightness(1.07); }
+  button.submit:active { transform: translateY(1px); }
+  button.submit:disabled { opacity: 0.6; cursor: wait; }
+
+  .status {
+    font-size: 13.5px; padding: 10px 12px; border-radius: 8px; display: none;
+  }
+  .status.ok { display: block; background: rgba(60, 212, 139, 0.12); border: 1px solid rgba(60, 212, 139, 0.4); color: #a7f3ce; }
+  .status.err { display: block; background: rgba(224, 56, 46, 0.14); border: 1px solid rgba(224, 56, 46, 0.45); color: #ffc7c3; }
+  .hp { position: absolute; left: -9999px; opacity: 0; pointer-events: none; }
+
+  footer {
+    text-align: center; padding-top: 6px;
+    font-size: 13px; color: var(--muted); display: grid; gap: 6px;
+  }
+  footer a { color: var(--cyan); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M16 26C7 19.5 5 15.5 5 12a5.5 5.5 0 0 1 11-1.5A5.5 5.5 0 0 1 27 12c0 3.5-2 7.5-11 14z" fill="#e0382e"/></svg>
+      </span>
+      <span class="brand-text">
+        <span>Interactive 3D Surgical Atlas</span>
+        <strong>Opus Med</strong>
+      </span>
+    </a>
+    <a class="top-cta" href="/">Launch 3D OR →</a>
+  </header>
+
+  <!-- 1. VIDEO + ABOUT + DISCLAIMER -->
+  <section class="card hero" aria-label="About Opus Med">
+    <div id="video-stage" class="video-stage">
+      <div class="video-cover">
+        <div class="video-overlay">
+          <span class="video-badge"><span class="pulse-dot"></span>3D Surgical Simulation · WebGL 2</span>
+          <div class="video-bottom">
+            <div class="video-caption">
+              <strong>Real operative sequences in your browser</strong>
+              Updated demo reel recording soon — jump directly into the live 3D theatre now.
+            </div>
+            <a class="play-live" href="/">Enter Operating Room →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hero-body">
+      <h1>Opus Med</h1>
+      <p class="about">
+        <strong>Opus Med</strong> is an open-source 3D surgical procedure simulator built around peer-reviewed cardiothoracic protocols, clinical prerequisites, live physiological monitoring, and real anatomical models — playable directly in any desktop or mobile browser.
+      </p>
+      <div class="disclaimer" role="note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span><strong>Educational simulation only:</strong> Opus Med is built for studying procedural order and clinical reasoning. It does <strong>not</strong> replace accredited medical school, residency, clinical supervision, or certified surgical training.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. LINKTREE LINKS + STAR ON GITHUB -->
+  <nav class="links" aria-label="Opus Med links">
+    <a class="link-btn github" href="https://github.com/alexxcastle/opus-med" target="_blank" rel="noopener noreferrer">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.94.36.31.68.92.68 1.86v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Star on GitHub</strong>
+          <span>alexxcastle/opus-med · PolyForm Noncommercial 1.0.0</span>
+        </span>
+      </span>
+      <span class="pill-tag" id="gh-stars">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <span id="gh-stars-n">Star</span>
+      </span>
+    </a>
+
+    <a class="link-btn" href="/?case=heart-transplant">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Case 01 · Orthotopic Heart Transplantation</strong>
+          <span>Four Hours · 58 clinical steps · Bicaval CPB &amp; anastomoses</span>
+        </span>
+      </span>
+      <span class="pill-tag">Open →</span>
+    </a>
+
+    <a class="link-btn" href="/?case=cabg">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Case 02 · Coronary Artery Bypass Graft (CABG)</strong>
+          <span>LIMA–LAD &amp; SVG–RCA · 42 clinical steps · 7-0 / 6-0 Prolene</span>
+        </span>
+      </span>
+      <span class="pill-tag">Open →</span>
+    </a>
+
+    <a class="link-btn coffee" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Support on Buy Me a Coffee</strong>
+          <span>Help fund new 3D surgical models &amp; procedures</span>
+        </span>
+      </span>
+      <span class="pill-tag">Support →</span>
+    </a>
+  </nav>
+
+  <!-- 3. EMAIL UPDATES SIGNUP -->
+  <section class="card" aria-labelledby="sub-h">
+    <div class="sec-head">
+      <div class="sec-kicker">Release Alerts</div>
+      <h2 id="sub-h">Get notified when new procedures launch</h2>
+      <p>Occasional release notes only — when a new 3D operation goes live. No spam, unsubscribe anytime.</p>
+    </div>
+    <form id="f-sub" novalidate>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off">
+      <div class="inline-form">
+        <input id="sub-email" type="email" name="email" placeholder="you@hospital.org or email address" required autocomplete="email" aria-label="Email address">
+        <button class="submit" type="submit" id="sub-btn">Notify me</button>
+      </div>
+      <div id="sub-msg" class="status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- 4. CLINICAL CORRECTIONS & PROCEDURE SUGGESTIONS -->
+  <section class="card" aria-labelledby="fb-h">
+    <div class="sec-head">
+      <div class="sec-kicker">Peer Review &amp; Roadmap</div>
+      <h2 id="fb-h">Suggest a new surgery or report a clinical correction</h2>
+      <p>Clinicians, residents, anesthesiologists, perfusionists, and students directly shape what gets built and fixed next.</p>
+    </div>
+    <form id="f-fb" novalidate>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off">
+      <div class="seg" role="radiogroup" aria-label="Submission type">
+        <div>
+          <input type="radio" id="kind-new" name="kind" value="new_procedure" checked>
+          <label for="kind-new">Suggest a new procedure</label>
+        </div>
+        <div>
+          <input type="radio" id="kind-fix" name="kind" value="clinical_correction">
+          <label for="kind-fix">Report a clinical correction</label>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          Are you a physician / clinician or student? *
+          <select name="role" id="fb-role" required>
+            <option value="" disabled selected>Select your background…</option>
+            <option value="attending_surgeon">Attending Physician / Surgeon</option>
+            <option value="resident_fellow">Resident / Fellow</option>
+            <option value="anesthesia_perfusion_rn">Anesthesiologist / Perfusionist / OR Nurse</option>
+            <option value="med_nursing_student">Medical / Nursing Student</option>
+            <option value="researcher_educator">Researcher / Medical Educator</option>
+            <option value="non_medical">Non-medical / Curious Learner</option>
+          </select>
+        </label>
+        <label class="field">
+          Specialty or year <small>(optional)</small>
+          <input type="text" name="specialty" placeholder="e.g. Pediatric Cardiac Surgery, MS3…" maxlength="120">
+        </label>
+      </div>
+
+      <label class="field">
+        Procedure or topic *
+        <input type="text" name="topic" required placeholder="e.g. Type A Aortic Dissection, Pediatric VSD, or CABG step 18…" maxlength="160">
+      </label>
+
+      <label class="field">
+        Details / clinical notes *
+        <textarea name="message" required placeholder="Describe the procedure you'd like to see next, or the exact step/dose/anatomy correction and reference…" maxlength="3000"></textarea>
+      </label>
+
+      <label class="field">
+        Email or X handle <small>(optional — if you'd like a reply or credit)</small>
+        <input type="text" name="contact" placeholder="@handle or email@domain.com" maxlength="140">
+      </label>
+
+      <button class="submit" type="submit" id="fb-btn">Send to Alex</button>
+      <div id="fb-msg" class="status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <footer>
+    <div><strong>Opus Med</strong> · Copyright &copy; 2026 Alex Castle</div>
+    <div>Free to use and study for non-commercial purposes. For commercial use, contact me.</div>
+    <div>
+      <a href="/">3D Simulator</a> ·
+      <a href="https://github.com/alexxcastle/opus-med" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+      <a href="https://github.com/alexxcastle/opus-med/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">PolyForm Noncommercial 1.0.0</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+  // Video configuration:
+  // Option A: Drop a video file at /assets/demo.mp4 (auto-detected below).
+  // Option B: Paste a YouTube/Vimeo embed URL here (e.g. "https://www.youtube.com/embed/VIDEO_ID").
+  const VIDEO_EMBED_URL = '';
+
+  (async function initVideo() {
+    const stage = document.getElementById('video-stage');
+    if (VIDEO_EMBED_URL) {
+      stage.innerHTML = `<iframe src="${VIDEO_EMBED_URL}" title="Opus Med Demo Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      return;
+    }
+    try {
+      const r = await fetch('/assets/demo.mp4', { method: 'HEAD' });
+      if (r.ok && (r.headers.get('content-type') || '').startsWith('video/')) {
+        stage.innerHTML = `<video src="/assets/demo.mp4" poster="/thumb.jpg" controls playsinline preload="metadata"></video>`;
+      }
+    } catch { /* fallback cover remains visible */ }
+  })();
+
+  // Live GitHub star count (graceful fallback if rate-limited)
+  (async function loadStars() {
+    try {
+      const r = await fetch('https://api.github.com/repos/alexxcastle/opus-med', { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (typeof d.stargazers_count === 'number') {
+        document.getElementById('gh-stars-n').textContent = d.stargazers_count > 0 ? `Star · ${d.stargazers_count}` : 'Star';
+      }
+    } catch { /* noop */ }
+  })();
+
+  function setStatus(el, ok, text) {
+    el.className = 'status ' + (ok ? 'ok' : 'err');
+    el.textContent = text;
+  }
+
+  // Subscribe form
+  const fSub = document.getElementById('f-sub');
+  fSub.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('sub-btn');
+    const msg = document.getElementById('sub-msg');
+    const fd = new FormData(fSub);
+    const email = String(fd.get('email') || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setStatus(msg, false, 'Please enter a valid email address.');
+    }
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+    try {
+      const res = await fetch('/api/hub', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'subscribe', email, website: fd.get('website') || '' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not save your email.');
+      setStatus(msg, true, 'Subscribed! You will receive an email when the next surgical procedure launches.');
+      fSub.reset();
+    } catch (err) {
+      setStatus(msg, false, err.message || 'Something went wrong. Please try again.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Notify me';
+    }
+  });
+
+  // Feedback / Suggestion form
+  const fFb = document.getElementById('f-fb');
+  fFb.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('fb-btn');
+    const msg = document.getElementById('fb-msg');
+    const fd = new FormData(fFb);
+    const payload = {
+      type: 'feedback',
+      kind: String(fd.get('kind') || 'new_procedure'),
+      role: String(fd.get('role') || '').trim(),
+      specialty: String(fd.get('specialty') || '').trim(),
+      topic: String(fd.get('topic') || '').trim(),
+      message: String(fd.get('message') || '').trim(),
+      contact: String(fd.get('contact') || '').trim(),
+      website: String(fd.get('website') || ''),
+    };
+    if (!payload.role) return setStatus(msg, false, 'Please select whether you are a clinician, student, or learner.');
+    if (!payload.topic || !payload.message) return setStatus(msg, false, 'Please fill in both the procedure/topic and details.');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/hub', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not send your submission.');
+      setStatus(msg, true, 'Thank you! Your clinical note has been recorded and will directly guide upcoming Opus Med updates.');
+      fFb.reset();
+    } catch (err) {
+      setStatus(msg, false, err.message || 'Something went wrong. Please try again.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send to Alex';
+    }
+  });
+</script>
+</body>
+</html>

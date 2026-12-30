@@ -1,0 +1,134 @@
+// Materiali dei tessuti: bump procedurale triplanare, velo umido, battito nel vertex shader.
+import * as THREE from 'three';
+
+export const U = {
+  uN: { value: null }, uN2: { value: null }, uTime: { value: 0 },
+  uZScalp: { value: -99 }, uZBovie: { value: -99 }, uZSaw: { value: -99 }, uBlood: { value: 0 }, uPool: { value: -9 }, uRaw: { value: 0 },
+  uBM: { value: null }, uHM: { value: null }, uBR: { value: new THREE.Vector4() }, uBTx: { value: new THREE.Vector2(.001, .001) }, uBOn: { value: 1 }, uKey: { value: new THREE.Vector3(0, 1, 0) },
+};
+// Sangue sopra un materiale. Un film sottile lascia passare il rosso (velo aranciato), uno spesso diventa quasi nero: legge di Beer-Lambert.
+export const BLOOD = `
+uniform sampler2D uBM,uHM; uniform vec4 uBR; uniform vec2 uBTx; uniform float uBOn;
+vec4 bloodAt(vec3 p){ vec2 u=(p.xz-uBR.xy)*uBR.zw; vec2 e=step(vec2(0.),u)*step(u,vec2(1.)); vec4 s=texture2D(uBM,u); float v=smoothstep(-1.5,-.6,p.y-texture2D(uHM,u).r)*e.x*e.y*uBOn;
+  vec2 g=vec2(texture2D(uBM,u+vec2(uBTx.x,0.)).r-texture2D(uBM,u-vec2(uBTx.x,0.)).r,texture2D(uBM,u+vec2(0.,uBTx.y)).r-texture2D(uBM,u-vec2(0.,uBTx.y)).r)*uBR.zw/(2.*uBTx); g/=max(1.,length(g)/.5); return vec4(s.rg,g)*v; }
+vec3 bloodCol(vec3 c,float t){ vec3 T=exp(-vec3(16.,88.,84.)*t); vec3 deep=mix(vec3(.118,.0032,.0040),vec3(.052,.0010,.0013),smoothstep(.010,.11,t)); return c*T+deep*(1.-exp(-36.*t)); }
+`;
+export function heartUniforms() {
+  return {
+    uSys: { value: 0 }, uAtr: { value: 0 }, uVF: { value: 0 }, uFill: { value: 1 }, uPallor: { value: 0 }, uDil: { value: 0 }, uFrost: { value: 0 },
+    uC0: { value: new THREE.Vector3() }, uAx: { value: new THREE.Vector3(0, 1, 0) },
+    uTouch: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uTouchA: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+}
+const NOISE = `
+uniform sampler2D uN,uN2; uniform float uTime,uBlood;
+vec3 tri(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.yz).rgb*w.x+texture2D(t,p.zx).rgb*w.y+texture2D(t,p.xy).rgb*w.z;}
+float sat(float x){return clamp(x,0.,1.);}
+`;
+const BEAT = `
+uniform float uSys,uAtr,uVF,uFill,uDil,uTime; uniform vec3 uC0,uAx; uniform vec4 uTouch[4]; uniform vec4 uTouchA;
+vec3 beat(vec3 p,float w){
+  vec3 q=p-uC0; float h=dot(q,uAx); vec3 r=q-uAx*h; float hp=max(h,0.);
+  float big=1.+uDil*w*.17; r*=big; h*=1.+uDil*w*.10;
+  float s=uSys*w, f=mix(.9,1.,uFill);
+  float a=s*.16*smoothstep(0.,6.,hp); float c=cos(a),n=sin(a); r=r*c+cross(uAx,r)*n;
+  r*=(1.-.15*s)*mix(1.,f,w); h*=(1.-.085*s);
+  p=uC0+uAx*h+r; p.y+=.28*s;
+  float at=uAtr*(1.-w); p+=(vec3(-1.6,-2.6,.4)-p)*at*.055*smoothstep(4.6,2.,distance(p,vec3(-2.6,-1.8,1.)));
+  float v=uVF*w; p+=normalize(r+1e-4)*v*(.075*sin(p.x*3.1+uTime*31.)*sin(p.z*2.7-uTime*27.)+.06*sin(p.y*3.9+uTime*43.+p.x*2.));
+  for(int i=0;i<4;i++){float d=distance(p,uTouch[i].xyz);p.y-=uTouchA[i]*exp(-d*d/(uTouch[i].w*uTouch[i].w));}
+  return p;
+}`;
+// frammenti per tipo; ogni snippet definisce: vec3 col; float ro; float th (film di sangue proprio, cm); e hgt(p) per il rilievo
+const FAT = `
+float fatE(vec3 p,vec3 w,float k){vec3 a=tri(uN,p*.085,w),c=tri(uN,p*.19+.3,w),m=tri(uN2,p*.22,w);return k*1.12+(a.r-.5)*.62+(c.b-.62)*.22+(m.g-.5)*.22;}
+float net(vec3 p,vec3 w,float s){vec3 q=p+(tri(uN2,p*.12,w)-.5)*.5;return smoothstep(.30,.02,tri(uN,q*s+.17,w).b);}`;
+const KIND = {
+  heart: {
+    pars: `uniform float uPallor,uFrost; ${FAT}
+    float hgt(vec3 p,vec3 w){vec3 a=tri(uN,p*.085,w),b=tri(uN2,p*.42,w),c=tri(uN2,p*.13,w),c1=tri(uN,p*.19+.3,w);float fat=smoothstep(.84,1.34,vW.x*1.12+(a.r-.5)*.62+(c1.b-.62)*.22);float lo=smoothstep(-.35,1.,c1.b)*.55+c.b*.6+b.g*.22;
+      return mix(a.g*.010+b.g*.010+c.b*.05,lo*.030+fat*.07+b.g*.006+c.b*.05,fat);}`,
+    col: `vec3 a=tri(uN,vP*.085,bw),b=tri(uN2,vP*.3,bw),a2=tri(uN,vP*.034+.4,bw),c1=tri(uN,vP*.19+.3,bw),c3=tri(uN,vP*.42,bw); float e=fatE(vP,bw,vW.x),fat=smoothstep(.84,1.40,e),veil=smoothstep(.36,1.10,e)*(1.-vW.z);
+    vec3 mus=mix(vec3(.105,.010,.008),vec3(.275,.034,.026),a.g*.42+a2.r*.62); mus=mix(mus,vec3(.155,.022,.034),smoothstep(.45,.8,a.r)*.45); mus=mix(mus,vec3(.24,.05,.04)*(.7+a.r*.5),(1.-vW.y)*.75); mus+=vec3(.075,.030,.026)*smoothstep(.55,.9,b.g)*.6;
+    vec3 pale=mix(vec3(.36,.155,.10),vec3(.56,.31,.21),a.g*.55+a2.r*.45); col=mix(mus,pale,uPallor*.85);
+    float lob=.26+smoothstep(-.3,.8,c1.b)*.30+c3.b*.12+b.g*.18+a.r*.14; vec3 fc=mix(vec3(.43,.165,.055),vec3(.66,.375,.150),lob); fc=mix(fc,vec3(.70,.46,.24),smoothstep(.55,.9,a2.r)*.35); fc=mix(fc,vec3(.52,.13,.06),smoothstep(.55,.15,a.r)*.32*(1.-uPallor*.8));
+    col=mix(col,mix(col,fc,.42)+vec3(.02,.006,.003),veil*.75); col=mix(col,fc,fat*.90);
+    float cap=net(vP,bw,.075)*smoothstep(.50,.72,a.r+b.g*.25)*(1.-vW.z); col=mix(col,vec3(.30,.018,.016),cap*.34*(1.-uPallor*.85));
+    vec3 en=mix(vec3(.38,.075,.05),vec3(.60,.23,.15),a.r); en=mix(en,vec3(.62,.42,.33),uPallor*.6); col=mix(col,en,vW.z*(1.-fat)); col+=vec3(.030,.016,.014)*(1.-uPallor*.5)*smoothstep(.4,.8,b.b);
+    ro=mix(.34,.30,fat)+.10*(b.g-.5); col=mix(col,vec3(.85,.9,.95),uFrost*smoothstep(.55,.8,b.b+bw.y*.1)*.35); th=smoothstep(.52,.95,a2.r*.5+tri(uN2,vP*.07+.3,bw).g*.45+c1.r*.25)*mix(.017*uBOn,.006+.012*vW.z,uPallor);`,
+  },
+  vessel: {
+    pars: `uniform vec3 uCa,uCb; uniform float uFib; ${FAT}
+    float hgt(vec3 p,vec3 w){vec3 a=tri(uN,p*.12,w),b=tri(uN2,p*.6,w);return a.g*.007*uFib+b.g*.008+a.r*.03+tri(uN2,p*.1,w).b*.05;}`,
+    col: `vec3 a=tri(uN,vP*.12,bw),b=tri(uN2,vP*.35,bw),a2=tri(uN,vP*.05+.2,bw); col=mix(uCa,uCb,a.r*.45+a2.r*.40+b.g*.18); float f0=a2.r*.62+a.r*.42+(tri(uN,vP*.22,bw).b-.6)*.22,fat=smoothstep(.52,.95,f0)*step(.9,uFib); col=mix(col,mix(vec3(.52,.24,.08),vec3(.74,.48,.22),tri(uN,vP*.3,bw).b),fat*.62*(1.-vW.z));
+    float cap=net(vP,bw,.16)*smoothstep(.40,.66,a.r+b.g*.2); col=mix(col,vec3(.34,.020,.018),cap*.50*(1.-vW.z)); col=mix(col,mix(vec3(.42,.11,.07),vec3(.66,.32,.21),a.r),vW.z*.85); ro=.33+.12*(b.g-.5); th=smoothstep(.56,.92,a2.r*.55+b.g*.25+a.r*.3)*.016*uRaw;`,
+  },
+  coro: {
+    pars: `uniform vec3 uCa,uCb; uniform float uPallor; float hgt(vec3 p,vec3 w){return tri(uN2,p*.6,w).g*.012;}`,
+    col: `vec3 a=tri(uN,vP*.2,bw); col=mix(uCa,uCb,a.r); col=mix(col,vec3(.62,.42,.28),uPallor*.6); col=mix(col,mix(vec3(.55,.24,.08),vec3(.74,.47,.20),tri(uN,vP*.3,bw).b),smoothstep(.42,.75,tri(uN,vP*.13+.6,bw).r)*.62); ro=.32;`,
+  },
+  peri: {
+    pars: `uniform float uTent; ${FAT} float hgt(vec3 p,vec3 w){vec3 a=tri(uN,p*.07,w);return a.g*.007+a.r*.07+tri(uN2,p*.09,w).b*.14+tri(uN2,p*.3,w).g*.012;}`,
+    col: `vec3 a=tri(uN,vP*.07,bw),a2=tri(uN,vP*.03+.5,bw),b=tri(uN,vP*.16+.1,bw),d=tri(uN2,vP*.2,bw); col=mix(vec3(.27,.040,.034),vec3(.55,.185,.145),a.r*.5+a2.r*.38+d.g*.2); col=mix(col,vec3(.66,.38,.30),smoothstep(.62,.95,a.g*.4+a2.b*.4+d.g*.3)*.35);
+    float f=smoothstep(.50,.85,a2.b*.55+a.r*.5); col=mix(col,mix(vec3(.46,.17,.07),vec3(.64,.36,.18),b.b),f*.24); float cap=net(vP,bw,.09)*smoothstep(.36,.6,a.r+d.g*.2); col=mix(col,vec3(.32,.016,.014),cap*.55); ro=.30+.14*(d.g-.5);
+    float low=smoothstep(-1.,-7.6,vP.y); th=max(0.,low*.55+a2.r*.42+d.g*.16+uBlood*.25-.52)*.085*uRaw; ro=mix(ro,.10,smoothstep(.004,.02,th));`,
+  },
+  wound: {
+    pars: `uniform float uZScalp,uZBovie,uZSaw;
+    float por(vec3 p,vec3 w){return smoothstep(.34,.0,tri(uN,p*.52+.2,w).b);}
+    float hgt(vec3 p,vec3 w){vec3 a=tri(uN,p*.1,w),b=tri(uN2,p*.45,w);float L=vL,sk=0.,fa=0.,mu=0.,bo=0.;
+      if(L<1.5) sk=b.g*.010+por(p,w)*-.012+tri(uN,p*.9,w).b*.0045+tri(uN2,p*.10,w).b*.05+tri(uN,p*.05,w).r*.05+tri(uN2,p*.11,w).g*.016; if(L>1.1&&L<2.8) fa=tri(uN,p*.30,w).b*.085+tri(uN2,p*.2,w).b*.16+tri(uN,p*.62,w).b*.03; if(L>2.4) mu=a.g*.026+b.g*.012+tri(uN2,p*.12,w).b*.06; if(L>3.6) bo=tri(uN2,p*.55,w).g*.045+tri(uN,p*.6,w).b*.03;
+      float r=mix(sk,fa,smoothstep(1.1,1.5,L)); r=mix(r,mu,smoothstep(2.4,2.8,L)); return mix(r,bo,smoothstep(3.6,3.9,L)*(1.-smoothstep(4.6,4.95,L)));}`,
+    col: `float L=vL; if(L<.8&&(vP.x<-11.35||vP.x>7.75||vP.z<-12.5||vP.z>11.15))discard; vec3 a=tri(uN,vP*.1,bw),b=tri(uN2,vP*.4,bw),a2=tri(uN,vP*.03+.3,bw),lb=tri(uN,vP*.30,bw),l2=tri(uN,vP*.62,bw);
+    // cute con disinfettante passato a pennellate, pori, follicoli
+    vec2 bq2=mat2(.82,-.57,.57,.82)*vP.xz; float br=texture2D(uN,bq2*vec2(.045,.012)).r*.72+texture2D(uN2,bq2*vec2(.07,.012)).g*.28; float iod=.46+.42*smoothstep(.20,.80,br*.55+a2.r*.55);
+    vec3 bare=mix(vec3(.44,.215,.135),vec3(.60,.345,.235),a.r*.4+a2.r*.6); bare=mix(bare,vec3(.52,.19,.13),smoothstep(.55,.85,tri(uN2,vP*.05,bw).g+b.b*.15)*.45); vec3 skin=bare*mix(vec3(1.),vec3(.80,.46,.17),iod);
+    float po=por(vP,bw); skin*=1.-.22*po; skin*=.93+.14*b.g; float fol=smoothstep(.10,.0,tri(uN,vP*.155+.6,bw).b); skin=mix(skin,vec3(.10,.045,.025),fol*.30*smoothstep(.35,.7,a.r)); { vec2 mg=vP.xz*.36+3.1,mi=floor(mg),mf=fract(mg)-.5; vec2 mr=texture2D(uN2,(mi+.5)*vec2(.173,.291)).rg; float md=length((mf-(mr-.5)*.7)*vec2(1.,1.2))+.02*b.g; skin=mix(skin,vec3(.10,.035,.02),smoothstep(.035+.03*mr.y,.02,md)*step(.72,mr.x)*.75); }
+    // tratto del pennarello chirurgico sulla linea mediana
+    { float wob=(texture2D(uN,vec2(vP.z*.021,.3)).r-.5)*.34; float dx=abs(vP.x+2.-wob*.55); float ln=smoothstep(.085,.045,dx)*step(-9.9,vP.z)*step(vP.z,8.5); float tk=smoothstep(.075,.035,abs(fract((vP.z+9.9)/4.6)-.5)*4.6)*step(dx,.62)*step(-9.9,vP.z)*step(vP.z,8.5); float ink=max(ln,tk)*(.45+.55*smoothstep(.25,.6,b.g))*(1.-smoothstep(.05,.5,uRaw)); skin=mix(skin,vec3(.045,.022,.13),ink*.78*step(L,.8)); }
+    vec3 fatc=mix(vec3(.50,.17,.030),vec3(.80,.50,.17),lb.b*.55+l2.b*.30+a.r*.15); fatc=mix(fatc,vec3(.52,.07,.03),smoothstep(.52,.85,a2.r+(1.-lb.b)*.30)*.60);
+    vec3 mus=mix(vec3(.17,.012,.010),vec3(.42,.070,.050),a.g*.8+b.g*.2); vec3 per=mix(vec3(.46,.17,.09),vec3(.68,.40,.23),a.r); per=mix(per,vec3(.34,.02,.012),smoothstep(.45,.8,a2.r*.8+a.g*.25));
+    float bov=1.-smoothstep(uZBovie-.25,uZBovie+.05,vP.z); vec3 top=mix(mix(fatc,mus,.35),mix(per,mus,smoothstep(.1,.5,abs(vL-3.45))*.35),bov); float ch=bov*smoothstep(.28,.02,abs(vP.x+2.+.05*sin(vP.z*3.))-.02)*(1.-smoothstep(3.55,3.6,vL)); top=mix(top,vec3(.06,.02,.012),ch*.75);
+    vec3 mar=mix(vec3(.20,.018,.012),vec3(.46,.13,.075),tri(uN2,vP*.55,bw).g*.7+l2.b*.3); vec3 cor=mix(vec3(.62,.38,.21),vec3(.78,.58,.38),b.g); float sh=smoothstep(.36,.5,abs(vL-4.25)); vec3 bone=mix(mar,cor,sh*.85);
+    vec3 derm=mix(vec3(.62,.27,.19),vec3(.80,.52,.40),smoothstep(.3,.7,b.g+a.r*.3)); derm=mix(derm,vec3(.40,.03,.02),smoothstep(.52,.80,texture2D(uN,vec2(vP.z*.19,vP.x*.05)).r)*.8);
+    col=mix(skin,derm,smoothstep(.78,1.,L)); col=mix(col,fatc,smoothstep(1.12,1.36,L)); col=mix(col,mus,smoothstep(2.35,2.6,L)*.9); col=mix(col,top,smoothstep(2.75,3.,L)); col=mix(col,bone,smoothstep(3.72,3.84,L)); col=mix(col,vec3(.34,.09,.06),smoothstep(4.85,5.,L));
+    float raw=smoothstep(.86,1.05,L); float drip=texture2D(uN,vec2(vP.z*.21,vP.y*.035+.3)).r*.55+texture2D(uN2,vec2(vP.z*.10,vP.y*.02)).g*.45; th=raw*max(0.,drip*1.05+a2.r*.38+uBlood*.3-.62+.10*smoothstep(3.7,4.2,L))*.13*(1.-.55*ch); ro=mix(.52-.16*iod*br+.10*po,mix(.36,.46,smoothstep(3.7,3.9,L)),raw); wetK=mix(.42*iod,1.,raw); ro=mix(ro,.09,smoothstep(.004,.02,th));`,
+  },
+};
+export function tissue(kind, un = {}, opt = {}) {
+  const k = KIND[kind], beats = !!un.uSys, wound = kind === 'wound';
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .4, clearcoat: opt.wet ?? .9, clearcoatRoughness: opt.ccr ?? .16, side: opt.side ?? THREE.FrontSide, envMapIntensity: opt.env ?? 1 });
+  m.customProgramCacheKey = () => 'tis-' + kind + beats + (opt.hw ? 1 : 0);
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, un);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      ${opt.hw === false ? 'const vec4 _w=vec4(0.,0.,0.,1.);' : 'attribute vec4 _w;'} ${wound ? 'attribute float aL;varying float vL;' : ''}
+      varying vec4 vW; varying vec3 vP,vNo; ${beats ? BEAT : ''}`)
+      .replace('#include <beginnormal_vertex>', beats ? `
+      vec3 objectNormal=normal; { vec3 t=normalize(abs(normal.y)<.9?cross(normal,vec3(0.,1.,0.)):cross(normal,vec3(1.,0.,0.))),b=cross(normal,t); float e=.12;
+        vec3 p0=beat(position,_w.y),p1=beat(position+t*e,_w.y),p2=beat(position+b*e,_w.y); vec3 n=cross(p1-p0,p2-p0); objectNormal=normalize(n)*sign(dot(n,normal)); }` : '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', `vec3 transformed=${beats ? 'beat(position,_w.y)' : 'position'}; vW=_w; vP=position; vNo=normal; ${wound ? 'vL=aL;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vW; varying vec3 vP,vNo; ${wound ? 'varying float vL;' : ''} uniform float uRaw; uniform vec3 uKey; ${NOISE} ${BLOOD} ${k.pars}`)
+      .replace('#include <map_fragment>', `vec3 col; float ro=.4,th=0.,wetK=1.; vec3 bw=pow(abs(normalize(vNo)),vec3(4.)); bw/=bw.x+bw.y+bw.z; ${k.col}
+        vec2 wq=(texture2D(uN2,vP.xz*.13).gb-.5)*1.1*smoothstep(.55,.92,abs(normalize(vNo).y)); vec4 bq=bloodAt(vP+vec3(wq.x,0.,wq.y)); { float upN=smoothstep(.15,.75,abs(normalize(vNo).y)); bq.zw*=upN; bq.xy=min(bq.xy,vec2(mix(.055,9.,upN))); } float bv=texture2D(uN,vP.xz*.17).r*1.1+texture2D(uN2,vP.xz*.34).g*.7; float bT=bq.x*(.40+.72*bv)+bq.y*bv*bv*.62+th,bC=smoothstep(.004,.026,bq.x+th*.8); col=bloodCol(col,bT); ro=mix(ro,.07,bC); diffuseColor.rgb=col; float aoV=vW.w;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro;')
+      .replace('#include <normal_fragment_maps>', `
+        vec3 nSm=normal; { vec3 dx=dFdx(vP),dy=dFdy(vP); float h0=hgt(vP,bw),hx=hgt(vP+dx,bw)-h0,hy=hgt(vP+dy,bw)-h0; vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp);
+          vec3 R1=cross(sy,normal),R2=cross(normal,sx); float dt=dot(sx,R1); vec3 g=sign(dt)*(hx*R1+hy*R2); normal=normalize(abs(dt)*normal-g*${(opt.bump ?? 1).toFixed(2)}); }
+        normal=normalize(mix(normal,nSm,bC*.72)+(viewMatrix*vec4(-bq.z,0.,-bq.w,0.)).xyz*1.5);`)
+      .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
+        clearcoatNormal=normalize(mix(nonPerturbedNormal,normal,mix(.62,1.,bC)));`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.clearcoat=mix(material.clearcoat*wetK,1.,bC); material.clearcoatRoughness=mix(material.clearcoatRoughness,.045,bC);
+        { vec3 q0=dFdx(normal),q1=dFdy(normal); float vr=min(.30*(dot(q0,q0)+dot(q1,q1)),.05); material.roughness=pow(pow(material.roughness,4.)+vr,.25); material.clearcoatRoughness=pow(pow(material.clearcoatRoughness,4.)+vr*.7,.25); }`)
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=aoV; reflectedLight.indirectSpecular*=aoV; reflectedLight.directDiffuse*=mix(1.,aoV,.45); clearcoatSpecularIndirect*=aoV;
+        // dentro il torace i riflessi vedono altro tessuto, non la sala: rossi e scuri quando il raggio non sale
+        { vec3 upv=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float ru=dot(reflect(-geometryViewDir,normal),upv),in_=${wound ? 'smoothstep(.8,1.05,vL)' : '1.'}; vec3 kr=vec3(1.0,.20,.15)*.75; float km=in_*(1.-smoothstep(.05,.75,ru)); reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(dot(reflectedLight.indirectSpecular,vec3(.33)))*kr,km); clearcoatSpecularIndirect=mix(clearcoatSpecularIndirect,vec3(dot(clearcoatSpecularIndirect,vec3(.33)))*kr,km); reflectedLight.indirectDiffuse+=vec3(.015,.0005,.0006)*bC; }
+        { float fr=pow(1.-sat(dot(normal,normalize(vViewPosition))),2.5); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.32,.2)*fr*.16*aoV;
+          // luce che filtra oltre il terminatore: il rosso viaggia piu' lontano nel tessuto
+          float nl=dot(nSm,normalize((viewMatrix*vec4(uKey,0.)).xyz)); vec3 wr=max((vec3(nl)+vec3(.42,.16,.10))/vec3(1.42,1.16,1.10),0.)-max(nl,0.); reflectedLight.indirectDiffuse+=sqrt(max(diffuseColor.rgb,0.))*diffuseColor.rgb*max(wr,0.)*1.15*aoV; }`)
+      .replace('#include <opaque_fragment>', `if(!(outgoingLight.r>=0.&&outgoingLight.g>=0.&&outgoingLight.b>=0.))outgoingLight=vec3(.03,.002,.002); outgoingLight=min(outgoingLight,vec3(9.));\n#include <opaque_fragment>`);
+  };
+  return m;
+}

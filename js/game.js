@@ -1,0 +1,537 @@
+// Motore multi-procedura: stato, prerequisiti, conseguenze, interazioni. Nessun DOM qui.
+import * as THREE from 'three';
+import { CASES } from './procedures/index.js';
+import { TOOLS, TB } from './tools.js';
+import { CAMS } from './scene.js';
+const V3 = THREE.Vector3, { clamp, lerp, smoothstep } = THREE.MathUtils;
+
+const fresh = (mode, proc) => ({
+  caseId: proc.id,
+  mode,
+  done: {},
+  part: {},
+  tr: {},
+  bites: {},
+  qs: {},
+  crank: 0,
+  pool: 0,
+  blood: 0,
+  err: [],
+  helps: 0,
+  isch: 0,
+  clock: 0,
+  perf: 0,
+  flow: 0,
+  vent: 1,
+  pfo: proc.hasPFO ? (Math.random() < .25 ? 1 : 0) : 0,
+  real: 0,
+});
+
+export class Game {
+  constructor(o) {
+    Object.assign(this, o);
+    this.proc = o.proc || CASES[0];
+    this.byId = Object.fromEntries(this.proc.ACTIONS.map(a => [a.id, a]));
+    this.st = fresh('guida', this.proc);
+    this.tool = 'mano';
+    this.run = false;
+    this.ptr = { x: 0, y: 0, down: false, touch: false };
+    this.tip = new V3(4, 3, 6);
+    this.hp = new V3(9, 7, 11);
+    this.cam = { p: new V3(...CAMS.title[0]), l: new V3(...CAMS.title[1]), zoom: 1, px: 0, pz: 0 };
+    this.camK = 'title';
+    this.g = 0;
+    this.t = 0;
+    this.x = { flow: 0, vent: 1, over: 0, wean: false, onBeat: p => this.beat(p) };
+    this.ray = new THREE.Raycaster();
+    this.breath = 1;
+    this.sayT = {};
+    this.setProc(this.proc);
+  }
+
+  setProc(proc) {
+    this.proc = proc;
+    this.byId = Object.fromEntries(proc.ACTIONS.map(a => [a.id, a]));
+    this.ph?.setProc?.(proc);
+    this.w?.setProc?.(proc);
+    this.ui?.setProc?.(proc);
+  }
+
+  inView(v, c) {
+    return this.proc.VIEWS.some(([k, , b]) => k === v && (c === k || c === b));
+  }
+
+  D = id => id in this.st.done;
+  live(a) { return !this.D(a.id) && (!a.iff || (a.iff === 'hasPFO' && this.st.pfo)); }
+  missing(a) { for (const r of a.req || []) { const [id, f] = Array.isArray(r) ? r : [r]; if (!this.D(id)) return { id, f }; } return null; }
+  avail(a) { return this.live(a) && !this.missing(a) && (!a.bench || this.st.bench) && (a.bench || a.type === 'request' || a.type === 'wean' || !this.st.bench); }
+  next() { return this.proc.ACTIONS.find(a => this.live(a) && !this.missing(a)); }
+
+  // --- avvio, salvataggio
+  start(mode, phase = 0, saved) {
+    const proc = this.proc;
+    const st = this.st = saved || fresh(mode, proc);
+    st.caseId = proc.id;
+    if (!saved && phase) {
+      for (const a of proc.ACTIONS) {
+        if (a.ph < phase && (!a.iff || st.pfo)) {
+          st.done[a.id] = .85;
+          st.clock += a.min || 0;
+          if (a.type === 'suture') st.bites[a.id] = Array(a.n).fill(.85);
+        }
+      }
+      proc.initFromPhase(st, phase);
+      st.from = phase;
+    }
+    this.x.flow = st.flow; this.x.vent = st.vent; this.x.over = 0; this.x.wean = false;
+    this.dead = false; this.run = true; this.drag = this.hold = null; this.lapse = 0;
+    this.ph.reset?.(st, this.D); this.w.sickOff.set(0, 0, 0);
+    this.over_ = false; this.cp = null; this.lens = 0; this.use = {}; this.gl = undefined; this.view = null; this.lastPhase = -1;
+    this.refresh(true); this.w.snap(); this.save();
+    this.setTool(this.nxt?.tool?.[0] && st.mode === 'guida' ? this.nxt.tool[0] : 'mano');
+    this.ui.begin(this);
+  }
+
+  save() { this.cp = JSON.stringify(this.st); this.persist?.(this.cp); }
+  retry() {
+    const e = this.st.err, h = this.st.helps, r = this.st.real, b = this.st.blood;
+    const s = JSON.parse(this.cp); s.err = e; s.helps = h; s.real = r; s.blood = b;
+    this.start(s.mode, 0, s);
+  }
+
+  refresh() {
+    const st = this.st, proc = this.proc, ACTIONS = proc.ACTIONS, PHASES = proc.PHASES;
+    const n = this.nxt = this.next();
+    this.phase = n ? n.ph : PHASES.length - 1;
+    const ben = proc.hasBench && this.D('espianto') && !this.D('cuffia');
+    st.bench = ben && (st.benchU ?? this.D('emostasi'));
+    this.benchOk = ben;
+    if (this.phase !== this.lastPhase) {
+      if (this.lastPhase >= 0 && this.run) this.ui.phase(PHASES[this.phase], this.phase);
+      this.lastPhase = this.phase;
+    }
+    let f = st.mode === 'guida' || this.helpId === n?.id ? n : null;
+    const mine = a => a.tool?.includes(this.tool) && this.avail(a);
+    if (!f || !f.tool || !this.avail(f)) {
+      f = (this.view ? ACTIONS.find(a => mine(a) && this.inView(this.view, a.cam)) : ACTIONS.find(mine)) || (st.mode === 'guida' ? n : null);
+    }
+    if (f && f.bench && !st.bench) f = null;
+    this.focus = f;
+    const baseTray = proc.TRAY[st.bench ? 3 : Math.min(this.phase, proc.TRAY.length - 1)] || proc.TRAY[0];
+    const tr = new Set(baseTray);
+    ACTIONS.forEach(a => a.tool && this.avail(a) && a.ph <= this.phase + 1 && tr.add(a.tool[0]));
+    tr.add('mano');
+    this.tray = Object.keys(TOOLS).filter(k => tr.has(k));
+    if (!this.tray.includes(this.tool)) this.tray.push(this.tool);
+
+    const ck = st.bench ? 'bench' : f?.cam || (f?.type === 'request' || !f
+      ? (this.D('divarica') && !this.D('chiudi') ? (proc.hasBench && this.D('espianto') && !this.D('cuffia') ? 'well' : 'main') : 'chest')
+      : 'main');
+    const vw = this.view && !st.bench ? (f && this.inView(this.view, f.cam) ? f.cam : this.view) : ck;
+    this.camW = proc.VIEWS.find(([k]) => this.inView(k, vw))?.[0];
+    if (vw !== this.camK) { this.camK = vw; this.cam.px = this.cam.pz = 0; }
+    this.w.tool = this.tool;
+    this.w.sync(st, f?.id);
+    if (this.w.crankAt && this.byId.divarica) this.byId.divarica.at = this.w.crankAt;
+    this.ui.update(this);
+  }
+
+  look(v) { this.view = v; this.refresh(); }
+  setTool(k) { if (this.hold || this.drag) return; if (k !== this.tool) this.view = null; this.tool = k; this.hand.set(k); this.snd.click(); this.refresh(); }
+
+  // --- esiti
+  fail(key, a, msg) {
+    const f = this.proc.FAIL[key]; if (!f) return;
+    const now = this.t; if (this.lastFail === key && now - this.failT < 2.5) return;
+    this.lastFail = key; this.failT = now; const st = this.st;
+    this.hold = null; this.cur = null; this.ptr.down = false; this.snd.bad();
+    st.err.push({ k: key, id: a?.id, sev: f.sev, t: f.t });
+    if (f.bl) {
+      st.blood += f.bl; st.pool = Math.min(.8, st.pool + f.bl / 900);
+      this.w.jet(this.tip.clone(), new V3((Math.random() - .5) * 9, 13 + f.bl / 40, 5), 150, .5 + f.bl / 420, 2.2, .12);
+      if (f.bl >= 250) this.lens = Math.max(this.lens || 0, .35);
+    }
+    if (f.sev === 3) {
+      this.dead = true; this.run = false; st.blood += 900;
+      if (this.w.p.o.b > .3) {
+        st.pool = .95; this.w.sync(st, this.focus?.id); const p = this.tip.clone();
+        if (key !== 'aria' && key !== 'act') {
+          this.w.jet(p, new V3(7, 34, 10), 420, 3.6, 1.5, .055, 1.9);
+          this.w.jet(p, new V3(-10, 24, 5), 220, 3.4, 1.5, .12, 1.5);
+          for (let i = 1; i < 9; i++) setTimeout(() => this.w.ooze(p, 2.2, .16, 16), i * 260);
+          this.lens = 1;
+        }
+      }
+      this.dark = 1; this.snd.flat(true); setTimeout(() => this.snd.flat(false), 2600);
+    }
+    this.ui.fail(f, a, msg || f.m);
+    if (f.sev < 3) { const c = JSON.parse(this.cp || '{}'); c.err = st.err; c.blood = st.blood; if (this.cp) this.cp = JSON.stringify(c); }
+  }
+
+  block(a) {
+    const m = this.missing(a); if (!m) return false;
+    if (m.f) {
+      if (a.type !== 'request' && a.type !== 'wean' && a.ph >= 1 && !this.D('pericardio')) { this.note('The field isn’t exposed yet.'); return true; }
+      this.fail(m.f, a);
+    } else this.note(`First: ${low(this.byId[m.id].t)}.`);
+    return true;
+  }
+
+  note(t) { if (this.lastNote === t && this.t - this.noteT < 1.6) return; this.lastNote = t; this.noteT = this.t; this.ui.say('First assistant', t); }
+
+  complete(a, q) {
+    const st = this.st, proc = this.proc;
+    st.done[a.id] = clamp(q, 0, 1); st.clock += a.min || 0; delete st.tr[a.id];
+    this.cur = this.hold = null; this.helpId = this.view = null; this.snd.ok(); const id = a.id;
+
+    if (id === 'organo') st.isch = 138;
+    if (id === 'espianto') {
+      st.isch = Math.max(st.isch, 152);
+      if (this.w.sickOff.lengthSq() > 1) this.w.carry = { o: this.w.sickOff.clone(), t: 0 };
+      this.w.sickOff.set(0, 0, 0);
+      this.ui.say('Nurse', 'The heart is in the room. It’s on ice, on the back table.');
+    }
+    if (id === 'cec') { st.flow = 5; st.vent = 0; this.snd.pumpOn(1); }
+    if (id === 'vent_off') st.vent = 0;
+    if (id === 'vent_on' || id === 'vent_on2') st.vent = 1;
+    if (id === 'clamp' || id === 'unclamp') this.snd.clack();
+    if (id === 'lima_harv') this.ui.say('First assistant', 'LIMA pedicle mobilized cleanly with strong arterial flow.');
+    if (id === 'art_rca' || id === 'art_lad') { this.w.ooze(this.tip, .45, .06, 6); }
+    if (id === 'aortotomy') { this.snd.snip(); this.w.ooze(this.tip, .35, .05, 5); }
+    if (id === 'unclamp') {
+      this.w.v.jolt = .5; this.slow = 2.6;
+      const lbl = proc.clockMode === 'xclamp' ? `Cross-clamp time ${hm(st.isch)}. Both grafts are filling.` : `Total ischemia ${hm(st.isch)}. The heart is filling with blood.`;
+      this.ui.say('Perfusion', `Clamp is off. ${lbl}`);
+      setTimeout(() => this.run && this.ui.say('Anesthesia', 'It’s fibrillating. Get the paddles.'), 2600);
+    }
+    if (id === 'defib') {
+      this.ui.say('Anesthesia', proc.id === 'cabg' ? 'Sinus rhythm restored. Vigorous contraction, ST segments normalizing.' : 'Sinus rhythm. It’s beating.');
+      this.slow = 2;
+    }
+    if (id === 'pfo') this.ui.say('First assistant', st.pfo ? 'The forceps go through: the foramen is patent. It has to be closed.' : 'Septum intact, nothing gets through.');
+    if (id === 'an_la') this.w.v.jolt = 0;
+    if (id === 'svezza') { st.flow = 0; this.snd.pumpOn(0); this.ui.say('Perfusion', 'Pump is off. It’s working on its own now.'); }
+    if (id === 'la1') { st.pool = Math.min(1, st.pool + .22); this.w.jet(this.tip.clone(), new V3(-9, 6, 3), 190, 1.5, 0, .16); this.w.ooze(this.tip, 1.4, .12, 16); }
+    if (/^cut_|^la2/.test(id)) { this.w.ooze(this.tip, 1.3, .10, 14); st.pool = Math.min(1, st.pool + .04); }
+    if (id === 'dec_ao') st.pool *= .4;
+    if (a.type === 'suture') {
+      const m = q;
+      this.ui.say('First assistant', m > .85 ? 'Even suture line. It holds.' : m > .65 ? 'It holds, but we’ll have to keep an eye on it.' : 'This will bleed when the clamp comes off.');
+    }
+    this.x.flow = st.flow; this.x.vent = st.vent; this.x.wean = false;
+    this.refresh(); this.save(); this.ui.done(a, q);
+    if (id === 'pelle') this.finish();
+  }
+
+  // --- ordini a voce
+  order(key, opt) {
+    if (!this.run) return;
+    const proc = this.proc;
+    const c = proc.ACTIONS.filter(a => a.order === key), a = c.find(q => this.avail(q)) || c.find(q => this.live(q));
+    if (!a) { this.note('Already done.'); return; }
+    if (this.block(a)) return;
+    if (a.opt && opt === undefined) { this.ui.doses(a); return; }
+    if (a.opt && !a.opt[opt][1]) { this.fail('dose', a, a.bad); return; }
+    if (a.type === 'wean') {
+      if (this.perfNeed() > 0 && this.st.perf < this.perfNeed()) { this.fail('riperf', a); return; }
+      if (this.ph.temp < 36) { this.fail('caldo', a, `The patient is still at ${this.ph.temp.toFixed(1)} °C.`); return; }
+      this.x.wean = true; this.cap = 1.1; this.ui.wean(true); return;
+    }
+    if (a.id === 'act' && this.ph.act < 480) { this.ui.say('Perfusion', proc.SAY.act_low(Math.round(this.ph.act))); return; }
+    if (a.id === 'riperf') { this.lapse = this.perfNeed(); this.ui.say('Perfusion', 'I’ll keep supporting it. Let’s let the heart rest.'); return; }
+    const s = proc.SAY[a.id];
+    this.ui.say(a.who, typeof s === 'function' ? s(Math.round(a.id === 'act' ? this.ph.act : this.st.perf)) : s);
+    this.complete(a, 1);
+  }
+
+  perfNeed() { return this.proc.perfNeed(this.st); }
+  setFlow(v) { if (this.x.wean) this.x.flow = clamp(v, 0, 5); }
+  help() { const n = this.next(); if (!n || this.helpId === n.id) return; this.helpId = n.id; this.st.helps++; this.refresh(); }
+  toggleBench() { if (!this.benchOk) return; this.st.benchU = !this.st.bench; this.refresh(); }
+
+  // --- geometria del puntatore
+  #aim(dt) {
+    const c = this.stage.cam, pt = this.ptr; c.updateMatrixWorld(); this.ray.setFromCamera(pt, c); const o = this.ray.ray.origin, d = this.ray.ray.direction; let y = 0; const at = Y => o.clone().addScaledVector(d, (Y - o.y) / d.y);
+    for (let i = 0; i < 7; i++) { const p = at(y), h = this.st.bench ? (Math.hypot(p.x, p.z) < 4.6 ? 5.6 : 4.4) : this.w.p.height(p.x, p.z); y = lerp(y, h, .72); }
+    let dep = (y - o.y) / d.y; let best = 1e9, bd = 0;
+    for (const p of this.pts()) { const r = p.clone().sub(o), k = r.dot(d), e = r.addScaledVector(d, -k).length(); if (e < best) { best = e; bd = k; } }
+    if (best < 2.6) dep = lerp(bd, dep, smoothstep(best, 1, 2.6));
+    this.tip.copy(o).addScaledVector(d, dep); this.dir = d.clone();
+    const k = 1 - Math.exp(-dt * (this.hold ? 22 : 15));
+    if (!Number.isFinite(this.tip.x + this.tip.y + this.tip.z)) this.tip.set(0, 3, 0);
+    if (!Number.isFinite(this.hp.x + this.hp.y + this.hp.z)) this.hp.copy(this.tip);
+    this.hp.lerp(this.tip, k);
+    const tr = (this.steady ? .012 : .05) * (1 + this.st.pool * .8), t = this.t;
+    this.hpT = this.hp.clone().add(new V3(Math.sin(t * 9.1) * tr + Math.sin(t * 23) * tr * .4, 0, Math.cos(t * 10.7) * tr + Math.sin(t * 19) * tr * .4));
+  }
+
+  off(p) { const r = this.hpT.clone().sub(p); return r.addScaledVector(this.dir, -r.dot(this.dir)).length(); }
+  pts() {
+    const a = this.focus; if (!a || !this.avail(a)) return [];
+    if (this.ptsT === this.t && this.ptsC) return this.ptsC;
+    let r = [];
+    if (a.pts) { const T = this.w.targets(a.pts); r = T.filter((_, i) => !this.st.part[a.id]?.[i]); }
+    else if (a.path) { const P = this.#pathOf(a), f = this.st.tr[a.id] || 0; r = P.pts.filter((_, i) => { const u = P.cum[i] / P.L; return u > f - .06 && u < f + .3; }); }
+    else if (a.rim) { const B = this.w.bites(a.rim, a.n), n = this.st.bites[a.id]?.length || 0; r = B[n] ? [B[n].w] : []; }
+    else if (a.at) r = [new V3(...a.at)];
+    this.ptsT = this.t; return this.ptsC = r;
+  }
+  #pathOf(a) { const pts = this.w.path(a.path, a.id), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1])); return { pts, cum, L: cum[cum.length - 1] }; }
+  pathView(a) { return this.#pathOf(a); }
+
+  #near(a) {
+    if (a.pts) { const T = this.w.targets(a.pts); let b = [9e9, -1]; T.forEach((p, i) => { if (!this.st.part[a.id]?.[i]) { const d = this.off(p); if (d < b[0]) b = [d, i]; } }); return [b[0], b[1], a.tol * 1.3]; }
+    if (a.path) { const P = this.#pathOf(a), f = (this.st.tr[a.id] || 0) * P.L; let d = 9e9; P.pts.forEach((p, i) => { if (Math.abs(P.cum[i] - f) < .9) d = Math.min(d, this.off(p)); }); return [d, 0, Math.max(1.1, a.tol * 1.8)]; }
+    if (a.rim) { const B = this.w.bites(a.rim, a.n), n = this.st.bites[a.id]?.length || 0, x = this.off(B[n].w); if (x < a.tol) return [x, n, 9]; let d = 9e9, j = 0; B.forEach((b, i) => { const e = this.off(b.w); if (e < d) { d = e; j = i; } }); return [d + .9, j, 2.2]; }
+    return [this.off(new V3(...a.at)), 0, a.type === 'crank' ? 9 : 4.5];
+  }
+
+  press() {
+    if (!this.run || this.x.wean) return;
+    const k = this.tool; if (k === 'aspira') { this.suck = true; return; }
+    const C = this.proc.ACTIONS.filter(a => a.tool && this.live(a) && (!!a.bench === !!this.st.bench)).map(a => ({ a, n: this.#near(a), ok: this.avail(a), tool: a.tool.includes(k) })).filter(c => c.n[0] < c.n[2]);
+    const pick = (f) => C.filter(f).sort((x, y) => x.n[0] - y.n[0])[0];
+    const F = pick(c => c.tool && c.ok && c.a === this.focus) || pick(c => c.tool && c.ok);
+    if (F) return this.#begin(F.a, F.n);
+    const w = pick(c => !c.tool && c.ok), b = pick(c => c.tool);
+    if (b && !(w && w.n[0] < b.n[0] * .6)) { this.block(b.a); return; }
+    if (w) {
+      this.st.err.length < 200 && this.st.mode === 'primario' && this.st.err.push({ k: 'tool', id: w.a.id, sev: 0, t: 'Wrong instrument' });
+      this.snd.bad();
+      this.note(this.st.mode === 'guida' ? `Not with this. You need: ${low(TOOLS[w.a.tool[0]].n)}.` : 'That’s not the right instrument.');
+      return;
+    }
+    const near = this.focus && this.avail(this.focus) && this.focus.tool?.includes(k);
+    this.note(near ? 'Closer to the marked point.' : 'There’s nothing to do here with this instrument.');
+  }
+
+  #begin(a, n) {
+    const st = this.st; this.cur = a;
+    if (a.type === 'place') { const [d, i] = n; if (a.id === 'defib') { this.hold = { a, k: 'shock', g: 0 }; return; } this.#put(a, i, clamp(1.12 - d / a.tol * .55, .3, 1)); this.cur = null; }
+    else if (a.type === 'trace') { this.drag = { a, P: this.#pathOf(a), f: st.tr[a.id] || 0 }; st.qs[a.id] ??= [0, 0]; }
+    else if (a.type === 'crank') { this.hold = { a, k: 'crank' }; this.vel ??= 0; }
+    else if (a.type === 'grab') { this.hold = { a, k: a.id === 'espianto' ? 'lift' : 'time', g: 0, p0: this.hpT.clone() }; }
+    else if (a.type === 'suture') {
+      const B = this.w.bites(a.rim, a.n), i = st.bites[a.id]?.length || 0, d = this.off(B[i].w); st.bites[a.id] ??= [];
+      if (d > a.tol) {
+        const j = n[1]; if (i === 0) { this.fail(a.start === 'LSPV' ? 'orient' : 'dietro', a); return; }
+        this.cur = null;
+        if (j === i - 1) this.note('Too close to the last stitch.');
+        else if (j > i) this.note('Too far apart: it would leak there.');
+        else this.note('Follow the edge, evenly spaced.');
+        return;
+      }
+      this.hold = { a, k: 'stitch', g: 0, d };
+    }
+  }
+
+  #put(a, i, q) {
+    const st = this.st, T = this.w.targets(a.pts), p = T[i];
+    (st.part[a.id] ??= Array(T.length).fill(0))[i] = 1;
+    (st.qs[a.id] ??= [0, 0])[0] += q; st.qs[a.id][1]++; const S = this.snd;
+    if (a.id === 'emostasi') { S.run('bovie', true); setTimeout(() => S.run(null), 420); for (let j = 0; j < 6; j++) this.w.puff(p); this.w.spark.position.copy(p); this.w.spark.intensity = 60; }
+    else if (/can_|vent|root/.test(a.id)) {
+      S.snip();
+      if (a.id === 'can_ao') { this.w.jet(p, new V3(6, 19, 7), 230, .55, 0, .08); this.w.jet(p, new V3(-4, 9, 6), 90, .8, 2.4, .2); this.lens = Math.max(this.lens || 0, .22); }
+      else { this.w.spurt(p, 14, 5); this.w.ooze(p, .8, .10, 9); }
+    } else if (/dec_/.test(a.id)) {
+      S.snip(); this.w.jet(p, new V3(a.id === 'dec_ao' ? 4 : -4, a.id === 'dec_ao' ? 15 : 7, 5), 150, a.id === 'dec_ao' ? .7 : .45, 2.2, .14); this.w.ooze(p, .9, .10, 10); st.blood += 20;
+    } else if (/pacing|culla|pfo_fix|aortotomy/.test(a.id)) { S.snip(); this.w.ooze(p, .25, .05, 3); }
+    else if (a.id === 'drenaggi') { S.snip(); this.w.ooze(p, .7, .08, 8); }
+    else if (a.id === 'fili') S.clack();
+    else if (a.id === 'lacci' || a.id === 'lacci_off') S.hit(500, .16, .4);
+    else S.snip();
+    if (st.part[a.id].every(Boolean)) { const [s, n] = st.qs[a.id]; this.complete(a, s / n); }
+    else { this.refresh(); this.ui.done(a, null); }
+  }
+
+  release() {
+    const h = this.hold; this.suck = false; this.drag = null; this.hold = null; this.cur = null; if (!h) return;
+    const st = this.st, a = h.a;
+    if (h.k === 'stitch') {
+      const g = h.g; if (g < .28) { this.note('Keep holding until the needle is in the white zone.'); return; }
+      const ten = g < .52 ? .55 : g > .86 ? .5 : 1, sp = clamp(1.15 - h.d / a.tol * .6, .4, 1);
+      st.bites[a.id].push(.5 * ten + .5 * sp); this.snd.snip();
+      this.ui.tick(ten === 1 ? 'Good tension' : g < .52 ? 'Loose' : 'Too tight', ten === 1);
+      if (st.bites[a.id].length >= a.n) this.complete(a, st.bites[a.id].reduce((x, y) => x + y, 0) / a.n);
+      else { this.refresh(); this.ui.done(a, null); }
+    }
+    if (h.k === 'lift') this.back = 1;
+  }
+
+  beat(p) {
+    const mon = !(this.x.flow > 0 && this.D('clamp') && !this.D('unclamp'));
+    if (this.run && mon) { this.snd.beep(p.spo2); if (this.D('divarica') && !this.D('chiudi')) this.snd.thump(); }
+  }
+
+  step(dt) {
+    this.dtl = dt; this.t += dt;
+    this.lens = Math.max(0, (this.lens || 0) - dt * (this.dead ? 0 : this.lens > .3 ? .05 : .025));
+    const st = this.st; if (!this.w.st) return;
+    this.ph.step(dt, this.D, this.x);
+    const b = { sys: this.ph.sys, atr: this.ph.atr, vf: this.ph.vf };
+    if (this.run) {
+      st.real += dt;
+      const ischActive = this.proc.clockMode === 'xclamp' ? (this.D('clamp') && !this.D('unclamp')) : (this.D('organo') && !this.D('unclamp'));
+      if (ischActive) st.isch += dt / 6;
+      if (this.D('unclamp') && !this.D('svezza')) st.perf += dt / 6;
+      this.#life(dt);
+    }
+    this.#aim(dt);
+    const pt = this.ptr;
+    if (this.run) { if (pt.down && !this.was) this.press(); if (!pt.down && this.was) this.release(); }
+    this.was = pt.down;
+    if (this.run && pt.down) this.#hold(dt);
+    else { if (this.vel) this.vel = Math.max(0, this.vel - dt * 2.4); this.snd.run(null); if (this.back && this.w.sickOff.length() > .01) this.w.sickOff.multiplyScalar(Math.exp(-dt * 6)); }
+    this.breath = clamp(this.breath + (this.steady ? -dt / 5 : dt / 4), 0, 1); if (this.breath <= 0) this.steady = false;
+    this.w.step(dt, this.t, b); this.#pose(); this.#camera(dt);
+    this.dark = this.dead ? this.dark : Math.max(0, (this.dark || 0) - dt * 2);
+    const u = this.stage.fin.uniforms;
+    u.uLens.value += (this.lens - u.uLens.value) * (1 - Math.exp(-dt * 9));
+    u.uFoc.value += (this.cam.p.distanceTo(this.cam.l) - 1.2 - u.uFoc.value) * (1 - Math.exp(-dt * 4));
+    u.uDark.value += ((this.dead ? .8 : 0) - u.uDark.value) * (1 - Math.exp(-dt * 2));
+    u.uFlash.value *= Math.exp(-dt * 7);
+  }
+
+  #hold(dt) {
+    const st = this.st;
+    if (this.suck) { st.pool = Math.max(0, st.pool - dt * .4); this.w.tg.pool = st.pool; this.w.suckAt(this.hpT, dt); this.snd.run('aspira', true); return; }
+    const d = this.drag, h = this.hold;
+    if (d) {
+      const a = d.a, P = d.P = a.path === 'midline' || a.path === 'closing' || a.path === 'peri' || a.path === 'lima_wall' ? d.P : this.#pathOf(a), f0 = d.f * P.L;
+      let b = [9e9, f0];
+      for (let i = 1; i < P.pts.length; i++) {
+        const c0 = P.cum[i - 1], c1 = P.cum[i]; if (c1 < f0 - .2 || c0 > f0 + 1.5) continue;
+        for (let s = 0; s < 1; s += .25) { const u = lerp(c0, c1, s); if (u < f0 - .05) continue; const e = this.off(P.pts[i - 1].clone().lerp(P.pts[i], s)) + (u - f0) * .02; if (e < b[0]) b = [e, u]; }
+      }
+      const end = this.off(P.pts[P.pts.length - 1]); if (f0 > P.L - 1 && end < b[0]) b = [end, P.L];
+      const T = this.tool, on = b[0] < a.tol * 1.9;
+      this.snd.run(T === 'sega' ? 'sega' : T === 'bovie' ? 'bovie' : null, T === 'sega' || (T === 'bovie' && on));
+      d.out = !on;
+      if (on) {
+        const spd = a.id === 'sterno' ? 7 : a.path === 'rca_cut' || a.path === 'lad_cut' ? 3.5 : a.path === 'cuff' ? 12 : 13;
+        const nf = Math.min(b[1], f0 + dt * spd);
+        if (nf > f0 + 1e-3) {
+          const q = st.qs[a.id]; q[0] += b[0] * (nf - f0); q[1] += nf - f0; d.f = nf / P.L; st.tr[a.id] = d.f;
+          const at = P.pts[Math.max(0, P.cum.findIndex(c => c >= nf))]; this.w.sync(st, a.id);
+          this.cutFx = (this.cutFx || 0) + dt;
+          if (this.cutFx > .07) {
+            this.cutFx = 0;
+            if (T === 'bovie') { this.w.puff(at); this.w.spark.position.copy(at).add(new V3(0, .3, 0)); this.w.spark.intensity = 30 + Math.random() * 40; }
+            else if (T === 'sega') { this.w.spurt(at, 7, 8); this.w.ooze(at, .5, .07, 4); }
+            else if (T === 'bisturi') { this.w.ooze(at, .16, .05, 2); if (Math.random() < .35) this.w.spurt(at, 1, 2); }
+            else if (T === 'forbici') { if (Math.random() < .35) this.snd.snip(); if (a.ph === 2) { this.w.ooze(at, .35, .09, 3); if (Math.random() < .5) this.w.spurt(at, 3, 4.5); } else if (Math.random() < .3) this.w.ooze(at, .2, .04, 1); }
+          }
+        }
+      } else if (this.t - (this.outT || 0) > 2.2) { this.outT = this.t; this.note('You’re off the line. Go back to the cut.'); st.qs[a.id][0] += a.tol * .8; st.qs[a.id][1] += .8; }
+      if (d.f > .985) { const [s, l] = st.qs[a.id]; this.drag = null; this.ptr.down = false; this.snd.run(null); this.complete(a, clamp(1.12 - (s / Math.max(l, .1)) / a.tol * .75, .2, 1)); }
+      return;
+    }
+    if (!h) return; const a = h.a;
+    if (h.k === 'crank') { this.vel = Math.min(1.15, (this.vel || 0) + dt * .62); st.crank = Math.min(1, st.crank + this.vel * dt * .2); const q = st.qs[a.id] ??= [0, 0]; q[1] += dt; if (this.vel < .84) q[0] += dt; h.g = this.vel; if ((this.clk = (this.clk || 0) + this.vel * dt * 9) > 1) { this.clk = 0; this.snd.hit(2600, .03, .3); } this.w.sync(st, a.id); if (this.vel > .97) { this.vel = 0; this.fail('costa', a); this.save(); return; } if (st.crank >= 1) { this.ptr.down = false; this.vel = 0; this.complete(a, q[0] / q[1]); } }
+    if (h.k === 'stitch') { h.g += dt * 1.05; if (h.g > 1.12) { this.st.bites[a.id].push(.25); this.fail('strappo', a); if (this.st.bites[a.id].length >= a.n) this.complete(a, this.st.bites[a.id].reduce((x, y) => x + y, 0) / a.n); else this.refresh(); } }
+    if (h.k === 'time') { h.g += dt / .9; if (h.g >= 1) { this.ptr.down = false; this.complete(a, 1); } }
+    if (h.k === 'shock') { h.g += dt / .9; if (h.g >= 1) { this.ptr.down = false; this.snd.shock(); this.stage.fin.uniforms.uFlash.value = .5; this.w.v.jolt = 1; this.st.part.defib = [1]; this.complete(a, clamp(1.1 - this.off(this.w.targets('heart')[0]) / a.tol * .4, .4, 1)); } }
+    if (h.k === 'lift') { const m = this.hpT.clone().sub(h.p0); h.g = clamp(Math.hypot(m.x, m.z) / 8, 0, 1); this.back = 0; this.w.sickOff.set(m.x, Math.min(11, Math.hypot(m.x, m.z) * 1.15 + 1), m.z); if (h.g >= 1) { this.ptr.down = false; this.complete(a, 1); } }
+  }
+
+  #life(dt) {
+    const st = this.st, x = this.x, proc = this.proc;
+    x.vent = st.vent;
+    if (this.ph.apnea > 26 && this.ph.spo2 < 84 && this.t - (this.apT || -99) > 24) { this.apT = this.t; this.fail('vent_wait'); }
+    if (this.D('unclamp') && !this.D('dec_ao')) {
+      let l = 0; for (const a of proc.ACTIONS) if (a.type === 'suture' && this.D(a.id)) l += Math.max(0, .92 - st.done[a.id]);
+      st.blood += l * dt * 5; st.pool = clamp(st.pool + l * dt * .012 - dt * .002, 0, .75); this.w.tg.pool = st.pool;
+    }
+    if (st.pool > .5 && this.t - (this.poolT || -99) > 14) { this.poolT = this.t; this.note('I can’t see a thing. Suction.'); }
+    if (this.lapse && this.byId.riperf) {
+      st.perf += dt * 11;
+      if (st.perf >= this.lapse) { this.lapse = 0; const a = this.byId.riperf; this.ui.say('Perfusion', proc.SAY.riperf(Math.round(st.perf))); this.complete(a, 1); }
+    }
+    if (x.wean) {
+      this.cap = Math.min(5.2, this.cap + dt * .42);
+      const over = clamp(((5 - x.flow) - this.cap) / 3, 0, 1);
+      x.over += (over - x.over) * (1 - Math.exp(-dt * 1.6));
+      this.ui.weanTick(this);
+      if (x.over > .3) {
+        this.bad = (this.bad || 0) + dt;
+        if (this.bad > 2) { this.bad = 0; x.flow = 3; this.cap = Math.max(2, this.cap - .6); this.fail('destro', this.byId.svezza); this.ui.weanSet(3); st.wq = (st.wq ?? 1) - .25; }
+      } else this.bad = 0;
+      if (x.flow <= .02 && x.over < .06 && this.cap >= 5) { this.ui.wean(false); this.complete(this.byId.svezza, Math.max(.3, st.wq ?? 1)); }
+    }
+  }
+
+  #touch() {
+    const H = this.hand, w = this.w, h = this.hold, T = this.tool, dt = this.dtl, a = this.focus;
+    let k = null, m = null;
+    if (w.crankAt) { if (this.byId.divarica) this.byId.divarica.at = w.crankAt; if (this.byId.chiudi) this.byId.chiudi.at = w.crankAt; }
+    w.unwind = h?.a.id === 'chiudi' ? h.g : 0;
+    if (T === 'mano') {
+      H.rest_(w.near(this.t), dt);
+      if (h?.k === 'lift' || w.carry) { k = 'cuore'; w.p.sick.updateMatrixWorld(true); m = w.p.sick.matrixWorld; }
+      else if (w.o.ret_l.visible && a?.id === 'chiudi' && (h || this.off(new V3(...a.at)) < 5)) { k = 'manovella'; m = w.knob(); }
+    } else if (T === 'divaricatore' && w.o.ret_l.visible && a?.id === 'divarica' && (h || this.off(new V3(...a.at)) < 7)) { k = 'manovella'; m = w.knob(); }
+    H.grab(k, m, dt);
+  }
+
+  #pose() {
+    const h = this.hold, T = this.tool, cut = this.drag && !this.drag.out; let yaw = 0, tilt = 0, open = .45; const p = this.hpT.clone();
+    if (T === 'forbici') open = cut ? .64 + .3 * Math.sin(this.t * 17) : .65;
+    else if (TOOLS[T].needle) open = 0;
+    else if (T === 'clamp') open = .9;
+    else if (T === 'pinza' || T === 'fettuccia') open = .5;
+    else if (T === 'piastre') { open = h ? 1.95 : 2.35; p.y -= h ? 1.9 : 1.2; }
+    if (h?.k === 'stitch') yaw = (-.9 + h.g * 1.9) * .3;
+    if (T === 'sega' && this.ptr.down) { p.x += Math.sin(this.t * 90) * .03; }
+    const lift = this.ptr.down ? 0 : TOOLS[T].free ? .9 : .35; p.y += lift; if (TOOLS[T].free) p.y += .3;
+    const vis = this.run || this.showHand; this.hand.root.visible = !!vis;
+    if (TOOLS[T].needle) yaw = this.yw = (this.yw ?? -.27) + ((h?.k === 'stitch' ? yaw : -.27) - (this.yw ?? -.27)) * (1 - Math.exp(-this.dtl * 11));
+    this.hand.place(p, yaw, tilt, h || cut ? 1 : 0, open, this.w.near(this.t), this.dtl, this.stage.cam.position);
+    if (this.hand.cur?.needle) this.hand.cur.needle.rotation.y = h?.k === 'stitch' ? (-.9 + h.g * 1.9) * .7 : -.3;
+    this.#touch();
+    const D = this.D, us = this.use ??= {}, act = this.run && this.ptr.down && (h || this.drag);
+    if (act) us[T] = Math.min(1, (us[T] || 0) + this.dtl * .45);
+    const gl = clamp((D('espianto') || D('an_lima') ? .70 : D('can_ao') ? .58 : D('pericardio') ? .48 : D('sterno') ? .38 : D('fascia') ? .26 : D('cute') ? .18 : this.st.tr.cute ? .10 : 0) + this.st.blood / 6000, 0, 1);
+    this.gl = (this.gl ?? gl) + (gl - (this.gl ?? gl)) * Math.min(1, this.dtl * 1.2);
+    this.hand.un.uBl.value = this.gl;
+    TB.value = clamp((us[T] || 0) * .8 + (D('sterno') ? .16 : 0), 0, 1);
+  }
+
+  #camera(dt) {
+    const c = this.cam, S = this.stage, k = CAMS[this.run || this.dead ? this.camK : this.endCam || 'title'] || CAMS.main;
+    const asp = innerWidth / innerHeight, fit = clamp(1.25 / asp, 1, 2.5), l = new V3(...k[1]), p = new V3(...k[0]).sub(l).multiplyScalar(fit * c.zoom).add(l);
+    if (!this.run && !this.dead) { p.x += Math.sin(this.t * .12) * 3; p.z += Math.cos(this.t * .1) * 1.6; }
+    p.x += c.px; p.z += c.pz; l.x += c.px; l.z += c.pz;
+    const r = 1 - Math.exp(-dt * (this.camSnap ? 1e3 : 2.7)); this.camSnap = false;
+    c.p.lerp(p, r); c.l.lerp(l, r); S.cam.position.copy(c.p); S.cam.up.set(0, 0, -1); S.cam.lookAt(c.l); S.head.target.position.copy(c.l);
+  }
+
+  report() {
+    const st = this.st, proc = this.proc, ACTIONS = proc.ACTIONS;
+    const q = ACTIONS.filter(a => a.type !== 'request' && this.D(a.id)).map(a => st.done[a.id]);
+    const prec = q.reduce((a, b) => a + b, 0) / (q.length || 1);
+    const w = [1, 2, 6, 14], pen = st.err.reduce((s, e) => s + w[e.sev], 0);
+    const tm = proc.scoreTime(st);
+    const sc = Math.round(clamp(45 * prec + 35 * Math.max(0, 1 - pen / 60) + 20 * tm - st.helps * 1.5, 0, 100));
+    return {
+      score: sc,
+      prec: Math.round(prec * 100),
+      isch: hm(st.isch),
+      clock: hm(st.clock + st.real / 60),
+      blood: Math.round(st.blood / 10) * 10 + 180,
+      comp: st.err.filter(e => e.sev === 2).length,
+      dead: st.err.filter(e => e.sev === 3).length,
+      warn: st.err.filter(e => e.sev < 2).length,
+      helps: st.helps,
+      mode: st.mode,
+      sut: ACTIONS.filter(a => a.type === 'suture').map(a => [a.t, Math.round((st.done[a.id] || 0) * 100)]),
+      worst: [...new Set(st.err.filter(e => e.sev > 1).map(e => e.t))],
+      from: st.from || 0,
+    };
+  }
+
+  finish() { this.run = false; this.snd.run(null); this.endCam = 'chest'; this.persist?.(null); setTimeout(() => this.ui.end(this.report()), 1200); }
+}
+
+export const low = t => /^(Prolene|Trendelenburg|LIMA|SVG|LAD|RCA|ACT|TTF|TEE|[A-Z]{2})/.test(t) ? t : t.replace(/^./, c => c.toLowerCase());
+export const hm = m => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opus Med — Interactive 3D Surgical Procedure Simulator</title>
+<meta name="description" content="Photorealistic 3D surgical procedures in the browser. Perform real cardiothoracic operations step by step — Heart Transplant (Four Hours) and Coronary Artery Bypass Graft (CABG) — with clinical prerequisites, consequences, and medical literature sources.">
+<link rel="canonical" href="https://opusmed.vercel.app/">
+<link rel="artifact-thumbnail" href="og-image.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2303161d'/%3E%3Cpath d='M16 26C7 19.500 5 15.500 5 12a5.500 5.500 0 0 1 11-1.500A5.500 5.500 0 0 1 27 12c0 3.500-2 7.500-11 14z' fill='%23e0302a'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#03161d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Opus Med">
+<meta property="og:url" content="https://opusmed.vercel.app/">
+<meta property="og:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
+<meta property="og:description" content="Perform real surgical procedures in the browser, step by step: Orthotopic Heart Transplantation (Four Hours) and Coronary Artery Bypass Graft (CABG).">
+<meta property="og:image" content="https://opusmed.vercel.app/og-image.png">
+<meta property="og:image:secure_url" content="https://opusmed.vercel.app/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://opusmed.vercel.app/">
+<meta name="twitter:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
+<meta name="twitter:description" content="Perform real surgical procedures in the browser, step by step: Orthotopic Heart Transplantation (Four Hours) and Coronary Artery Bypass Graft (CABG).">
+<meta name="twitter:image" content="https://opusmed.vercel.app/og-image.png">
+<meta name="twitter:image:alt" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","postprocessing":"./js/pp-stub.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@2.1.1/dist/N8AO.js"}}</script>
+</head>
+<body class="boot">
+<canvas id="gl" aria-label="Surgical field"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<section id="hud" aria-label="Operating theatre">
+  <div id="mon"><canvas id="ecg" aria-hidden="true"></canvas><dl>
+    <div class="e"><dt>HR</dt><dd id="v_hr">0</dd></div><div class="a"><dt>BP</dt><dd id="v_bp">0</dd></div><div class="v"><dt>CVP</dt><dd id="v_cvp">0</dd></div>
+    <div><dt>SpO₂</dt><dd id="v_sp">0</dd></div><div><dt>Temp</dt><dd id="v_t">0</dd></div><div><dt>ACT</dt><dd id="v_act">0</dd></div></dl></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="side">
+    <div id="clk"><span id="clk_l">Heart ischemia</span><b id="clk_t">0:00</b><i><u id="clk_b"></u></i></div>
+    <div id="pha"><span id="pha_t"></span><ol id="pha_s"></ol></div>
+    <article id="card" aria-live="polite"><h2 id="c_t"></h2><p id="c_h"></p><p id="c_w"></p><a id="c_s" target="_blank" rel="noopener"></a></article>
+    <div id="views" role="group" aria-label="View" hidden></div>
+    <button id="help" type="button">Ask for help</button>
+  </div>
+  <div id="wean" hidden><label for="flow">Pump flow <b id="flow_v">5.0 L/min</b></label><input id="flow" type="range" min="0" max="5" step="0.1" value="5"><p id="wean_t">Bring it down a little at a time.</p></div>
+  <div id="bar">
+    <div id="who"></div>
+    <div id="tray" role="toolbar" aria-label="Instrument tray"></div>
+    <button id="act" type="button">Use</button>
+  </div>
+  <div id="menu"><button id="b_menu" type="button" aria-expanded="false">Menu</button><button id="bench" type="button" hidden>Go to back table</button><button id="b_snd" type="button" aria-pressed="true">Sound</button><button id="b_q" type="button">Graphics</button><button id="b_exit" type="button">Exit</button></div>
+  <div id="pop" hidden></div>
+  <div id="tick" aria-hidden="true"></div>
+  <div id="ban" role="alert"></div>
+</section>
+
+<main id="start">
+  <div class="brand-kicker">INTERACTIVE 3D SURGICAL ATLAS</div>
+  <h1>Opus Med</h1>
+  <div id="cases" class="cases" role="group" aria-label="Select surgical procedure"></div>
+  <p id="lead" class="lead">Select a surgical procedure to begin.</p>
+  <div id="load"><i><u id="load_b"></u></i><span id="load_t">Preparing the operating theatre</span></div>
+  <div id="go" hidden>
+    <div class="modes"><button id="go_g" type="button"><b>Resident</b><span>Every step explained, with its medical source</span></button><button id="go_p" type="button"><b>Chief surgeon</b><span>No hints, only consequences</span></button></div>
+    <div class="row"><label for="from">Start from</label><select id="from"></select><button id="go_r" type="button" hidden>Resume the operation</button><button id="go_s" type="button">Sources and credits</button></div>
+    <div class="bmc-row">
+      <a class="hub-pill" href="/hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>Updates &amp; Feedback Hub</b></span></a>
+      <a class="gh-pill" href="https://github.com/alexxcastle/opus-med" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.64-1.34-2.22-.25-4.55-1.11-4.55-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.94.36.31.68.92.68 1.86v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z" fill="currentColor"/></svg><span><b>Star on GitHub</b></span></a>
+      <a class="bmc" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Buy me a coffee</b> — support &amp; suggest</span></a>
+    </div>
+  </div>
+  <p class="fine">Educational simulation: clinical sequences, doses and prerequisites follow peer-reviewed protocols, while hand mechanics are simplified. Contains realistic anatomy and blood. Not certified medical training.</p>
+</main>
+
+<dialog id="d_fail"><h2 id="f_t"></h2><p id="f_m"></p><p id="f_r"></p><button id="f_b" type="button">Retry from the last step</button><button id="f_x" type="button" class="alt">Back to Opus Med</button></dialog>
+<dialog id="d_end"><h2 id="e_t"></h2><p id="e_s"></p><dl id="e_d"></dl><h3>How the sutures held</h3><div id="e_u"></div><p id="e_w"></p><div class="row"><button id="e_c" type="button">Copy the result</button><button id="e_b" type="button" class="alt">All procedures</button></div><a class="bmc bmc-end" href="/hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>Opus Med Hub</b> — suggest a surgery or report a clinical correction</span></a></dialog>
+<dialog id="d_src"><h2>Sources and credits</h2><p id="s_case" class="s-case"></p><p>The sequence, doses and timings follow these peer-reviewed clinical references. Where surgical centers work in a different safe order, Opus Med accepts every safe order.</p><ul id="s_l"></ul><h3>Models and libraries</h3>
+<p>Anatomy derived from <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC Attribution-Share Alike 2.1 Japan</a>. The modified models (assets folder, file anatomy-3d.json) are shared under the same license.</p><p>Hand skeleton: WebXR Input Profiles, Amazon, MIT license. Graphics: three.js and N8AO.</p><button id="s_x" type="button">Close</button></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

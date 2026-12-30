@@ -1,0 +1,106 @@
+// Fisiologia simulata, monitor multiparametrico e audio di sala (multi-procedura: Heart Transplant & CABG).
+const G = (x, m, s) => Math.exp(-((x - m) ** 2) / (2 * s * s)), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), to = (v, t, r, dt) => v + (t - v) * (1 - Math.exp(-r * dt));
+
+export class Physio {
+  constructor() {
+    this.procId = 'heart-transplant'; this.coolTemp = 32;
+    this.hr = 94; this.map = 61; this.cvp = 19; this.spo2 = 96; this.temp = 36.4; this.act = 118;
+    this.ph = 0; this.t = 0; this.flow = 0; this.sys = 0; this.atr = 0; this.vf = 0; this.amp = .38;
+    this.apnea = 0; this.dip = 0; this.beats = 0; this.fade = 1; this.rh = 'sick';
+  }
+  setProc(proc) { this.procId = proc.id; this.coolTemp = proc.coolTemp ?? 32; }
+  reset(st, D) {
+    const old = this.t, pid = this.procId, ct = this.coolTemp;
+    Object.assign(this, new Physio());
+    this.t = old; this.procId = pid; this.coolTemp = ct;
+    if (D('eparina')) this.act = 528;
+    if (D('protamina')) this.act = 122;
+    if (D('freddo') && !D('caldo')) this.temp = ct;
+    if (D('caldo')) this.temp = 37;
+    if (pid === 'cabg') {
+      this.hr = D('defib') ? 82 : D('cplegia') && !D('unclamp') ? 0 : 78;
+      this.map = D('defib') ? 76 : 68;
+      this.cvp = D('defib') ? 8 : 11;
+      this.amp = D('defib') ? .92 : D('cplegia') && !D('unclamp') ? 0 : .52;
+      if (D('unclamp') && !D('defib')) this.vf = 1;
+    } else {
+      if (D('espianto')) this.amp = D('defib') ? .8 : 0;
+      if (D('unclamp') && !D('defib')) this.vf = 1;
+      this.hr = D('inotropi') ? 112 : D('defib') ? 72 : D('espianto') ? 0 : 94;
+    }
+    if (st.flow) this.flow = st.flow;
+  }
+  step(dt, D, x) {
+    this.t += dt; const cpb = x.flow > .05, isCabg = this.procId === 'cabg';
+    let rh;
+    if (isCabg) {
+      rh = D('defib') ? 'sinus' : D('unclamp') ? 'vf' : D('cplegia') ? 'none' : D('clamp') ? 'spegne' : 'sick';
+    } else {
+      const bent = D('espianto');
+      rh = !bent ? (D('clamp') ? 'spegne' : 'sick') : !D('unclamp') ? 'none' : !D('defib') ? 'vf' : 'sinus';
+    }
+    this.rh = rh;
+    const hrT = isCabg
+      ? (rh === 'sick' ? (cpb ? 72 : 78) : rh === 'spegne' ? 38 : rh === 'sinus' ? 82 : 0)
+      : (rh === 'sick' ? (cpb ? 88 : 94) : rh === 'spegne' ? 42 : rh === 'sinus' ? (D('inotropi') ? 112 : 72) : 0);
+    this.hr = to(this.hr, hrT, rh === 'none' ? 3 : 1.2, dt);
+    this.fade = rh === 'spegne' ? Math.max(0, this.fade - dt / 14) : 1;
+    const ampT = isCabg
+      ? (rh === 'sick' ? .52 : rh === 'spegne' ? .35 * this.fade : rh === 'sinus' ? .95 : 0)
+      : (rh === 'sick' ? .38 : rh === 'spegne' ? .3 * this.fade : rh === 'sinus' ? (D('inotropi') ? 1 : .72) : 0);
+    this.amp = to(this.amp, ampT, 2, dt);
+    this.vf = to(this.vf, rh === 'vf' ? 1 : 0, rh === 'vf' ? .8 : 12, dt);
+    if (this.hr > 8 && rh !== 'none' && rh !== 'vf' && (rh !== 'spegne' || this.fade > .02)) {
+      this.ph += dt * this.hr / 60;
+      if (this.ph >= 1) { this.ph -= 1; this.beats++; x.onBeat?.(this); }
+    }
+    const p = this.ph, sh = p < .16 ? 0 : p < .34 ? Math.sin((p - .16) / .18 * Math.PI / 2) : p < .58 ? Math.cos((p - .34) / .24 * Math.PI / 2) : 0;
+    this.sys = Math.max(sh, 0) * this.amp; this.atr = G(p, .06, .05) * this.amp;
+    const own = 1 - x.flow / 5;
+    const mapT = cpb && !x.wean ? 64 : rh === 'sick' ? (isCabg ? 68 : 61) : rh === 'sinus' ? 64 + 17 * own - x.over * 45 : rh === 'spegne' ? 20 : 5;
+    this.dip = to(this.dip, 0, .25, dt); this.map = to(this.map, mapT - this.dip, 1.4, dt);
+    const cvT = cpb && !x.wean ? (D('lacci') && !D('lacci_off') ? 2 : 5) : rh === 'sinus' ? 8 + x.over * 40 : (isCabg ? 11 : 19);
+    this.cvp = to(this.cvp, cvT, 1.8, dt);
+    const ap = !x.vent && !cpb; this.apnea = ap ? this.apnea + dt : 0;
+    this.spo2 = to(this.spo2, ap && this.apnea > 9 ? 70 : cpb || x.vent ? (D('ino') || cpb ? 99 : 97) : 95, ap ? .05 : .5, dt);
+    this.temp = to(this.temp, D('caldo') ? 37 : D('freddo') ? this.coolTemp : 36.4, .16, dt);
+    this.act = to(this.act, D('protamina') ? 122 : D('eparina') ? 528 : 118, D('protamina') ? .5 : .34, dt);
+    this.flow = x.flow;
+  }
+  ecg(p) {
+    const r = this.rh;
+    if (r === 'none' || (r === 'spegne' && this.fade < .02)) return .015 * Math.sin(this.t * 3);
+    if (r === 'vf') { const t = this.t; return .34 * Math.sin(t * 31 + 2 * Math.sin(t * 3.1)) * (.6 + .4 * Math.sin(t * 2.3)) + .2 * Math.sin(t * 47 + Math.sin(t * 5)); }
+    const k = r === 'spegne' ? this.fade : 1, w = r === 'sinus' ? 1 : (this.procId === 'cabg' ? 1.25 : 1.9);
+    // In CABG pre-revascularization, show subtle ischemic ST-segment depression that normalizes after bypass!
+    const stShift = this.procId === 'cabg' && r === 'sick' ? -.11 * G(p, .26, .04) : 0;
+    return k * (.13 * G(p, .05, .022) - .12 * G(p, .135, .008 * w) + (r === 'sinus' ? 1 : .72) * G(p, .155, .0095 * w) - .24 * G(p, .178, .010 * w) + stShift + (r === 'sinus' ? .27 : -.18) * G(p, .40, .045));
+  }
+  art(p) { const pul = this.amp * (1 - .92 * this.flow / 5), q = (p + .82) % 1; const s = q < .16 ? Math.sin(q / .16 * Math.PI / 2) : Math.exp(-(q - .16) * 2.6) + .16 * G(q, .36, .035); return this.map + (s - .52) * 62 * pul + (this.flow > .1 ? Math.sin(this.t * 14) * 1.3 : 0); }
+  get sbp() { return Math.round(this.map + 34 * this.amp * (1 - this.flow / 5)); }
+  get dbp() { return Math.round(this.map - 18 * this.amp * (1 - this.flow / 5)); }
+}
+
+export class Monitor {
+  constructor(cv) { this.c = cv; this.g = cv.getContext('2d'); this.x = 0; this.last = {}; this.size(); }
+  size() { const r = this.c.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); this.w = r.width || 220; this.h = r.height || 132; this.c.width = this.w * d; this.c.height = this.h * d; this.g.setTransform(d, 0, 0, d, 0, 0); this.x = 0; this.g.clearRect(0, 0, this.w, this.h); this.last = {}; }
+  draw(ph, dt) { const g = this.g, n = Math.max(1, Math.round(dt * 62)), H = this.h / 3; for (let i = 0; i < n; i++) { const nx = this.x + 1; if (nx > this.w) { this.x = 0; this.last = {}; continue; } g.clearRect(nx, 0, 9, this.h);
+      const p = ((ph.ph - (n - 1 - i) / n * dt * ph.hr / 60) % 1 + 1) % 1, Y = { e: ['#4be384', H * .72 - ph.ecg(p) * H * .62], a: ['#ff6253', H * 2 - 4 - clamp((ph.art(p) - 0) / 125, 0, 1) * (H - 6)], v: ['#5cc4ff', H * 3 - 5 - clamp((ph.cvp + (ph.rh === 'none' ? 0 : 1.6 * Math.sin(p * 6.28) + 1.1 * Math.sin(p * 12.6))) / 30, 0, 1) * (H - 8)] };
+      for (const k in Y) { const [c, y] = Y[k]; if (this.last[k] !== undefined) { g.strokeStyle = c; g.lineWidth = 1.5; g.lineJoin = 'round'; g.beginPath(); g.moveTo(this.x, this.last[k]); g.lineTo(nx, y); g.stroke(); } this.last[k] = y; } this.x = nx; } }
+}
+
+export class Sound {
+  start() { if (this.a) { this.a.resume?.(); return; } try { const A = this.a = new (window.AudioContext || window.webkitAudioContext)(); this.m = A.createGain(); this.m.gain.value = .5; this.m.connect(A.destination); const b = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .04 * (Math.random() * 2 - 1)) / 1.02; d[i] = Math.random() * 2 - 1; } this.nb = b;
+      this.room = this.noise(220, .5, .02); this.pump = this.osc('sine', 46, 0); this.tool = {}; this.tool.sega = this.saw(); this.tool.bovie = this.osc('square', 420, 0, 900); this.tool.aspira = this.noise(1500, .8, 0); } catch { this.a = null; } }
+  mute(v) { this.off = v; if (this.m) this.m.gain.value = v ? 0 : .5; }
+  noise(f, q, v) { const A = this.a, s = A.createBufferSource(); s.buffer = this.nb; s.loop = true; const b = A.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const g = A.createGain(); g.gain.value = v; s.connect(b).connect(g).connect(this.m); s.start(); return g.gain; }
+  osc(t, f, v, lp) { const A = this.a, o = A.createOscillator(); o.type = t; o.frequency.value = f; const g = A.createGain(); g.gain.value = v; if (lp) { const b = A.createBiquadFilter(); b.frequency.value = lp; o.connect(b).connect(g); } else o.connect(g); g.connect(this.m); o.start(); return g.gain; }
+  saw() { const A = this.a, g = A.createGain(); g.gain.value = 0; g.connect(this.m); for (const [t, f] of [['sawtooth', 118], ['square', 236], ['sawtooth', 121]]) { const o = A.createOscillator(); o.type = t; o.frequency.value = f; const b = A.createBiquadFilter(); b.frequency.value = 1700; const k = A.createGain(); k.gain.value = .3; o.connect(b).connect(k).connect(g); o.start(); } const s = A.createBufferSource(); s.buffer = this.nb; s.loop = true; const b = A.createBiquadFilter(); b.type = 'highpass'; b.frequency.value = 2400; const k = A.createGain(); k.gain.value = .25; s.connect(b).connect(k).connect(g); s.start(); return g.gain; }
+  run(tool, on) { if (!this.a) return; const V = { sega: .16, bovie: .035, aspira: .10 }; for (const k in this.tool) this.tool[k].setTargetAtTime(k === tool && on ? V[k] : 0, this.a.currentTime, .04); }
+  pumpOn(v) { this.pump?.setTargetAtTime(v ? .09 : 0, this.a.currentTime, .8); }
+  tone(f, d, v, type = 'sine', to) { if (!this.a) return; const A = this.a, o = A.createOscillator(), g = A.createGain(), t = A.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(this.m); o.start(t); o.stop(t + d + .05); }
+  hit(f, d, v) { if (!this.a) return; const A = this.a, s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(), t = A.currentTime; s.buffer = this.nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = .8; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0005, t + d); s.connect(b).connect(g).connect(this.m); s.start(t, Math.random()); s.stop(t + d); }
+  thump(v = .5) { if (!this.a) return; this.tone(64, .20, v, 'sine', 34); this.hit(90, .10, v * .5); setTimeout(() => this.tone(80, .13, v * .55, 'sine', 42), 250); }
+  beep(sp) { this.tone(620 + (sp - 85) * 22, .11, .10); } ok() { this.tone(740, .12, .05); setTimeout(() => this.tone(1110, .16, .05), 80); } bad() { this.tone(210, .35, .12, 'square', 130); } click() { this.hit(3200, .05, .25); } snip() { this.hit(4200, .06, .18); } clack() { this.hit(1500, .09, .5); this.tone(2100, .12, .04, 'triangle'); } shock() { this.hit(180, .28, 1.4); this.tone(90, .25, .4, 'square', 40); }
+  flat(on) { if (!this.a) return; this.fl ??= this.osc('sine', 610, 0); this.fl.setTargetAtTime(on ? .05 : 0, this.a.currentTime, .05); }
+}
