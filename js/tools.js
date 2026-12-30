@@ -143,11 +143,16 @@ export class Hand {
   }
   // mano libera: si alza quanto serve per non entrare nel campo e le dita si appoggiano sulla superficie. field(p) = distanza in cm
   rest_(field, dt) {
-    setPose(this, this.poses.libera); this.root.updateMatrixWorld(true); const m = this.arm.matrixWorld, p = new V3(), S = this.fr.palm, d0 = this.wdir ??= this.fr.w.clone().sub(this.fr.m).normalize(); let up = 0; const need = (r, q) => { for (let i = 0; i < 4; i++) { const e = r - field(q); if (e <= .02) break; up += e * 1.1; q.y += e * 1.1; } };
+    const dts = Math.min(dt, .05);
+    setPose(this, this.poses.libera); this.root.updateMatrixWorld(true); const m = this.arm.matrixWorld, p = new V3(), S = this.fr.palm, d0 = this.wdir ??= this.fr.w.clone().sub(this.fr.m).normalize(); let up = 0; const need = (r, q) => { for (let i = 0; i < 4; i++) { const e = r - field(q); if (e <= .04) break; up += e * 1.05; q.y += e * 1.05; } };
     for (const [q, r] of S) { p.copy(q).applyMatrix4(m); p.y += up; need(r, p); } for (const l of [4, 8, 13, 19]) { p.copy(this.fr.w).addScaledVector(d0, l).applyMatrix4(m); p.y += up; need(3.4 + l * .05, p); }
-    const o = this.up || 0; this.up = this.fresh ? up : o + (up - o) * (1 - Math.exp(-dt * (up > o ? 60 : 6))); this.fresh = 0; this.root.position.y += this.up; this.root.updateMatrixWorld(true);
-    let y = 0; for (let i = 0; i < 3; i++) { const I = relax(this, field, this.poses.libera, this.mem, dt), e = Math.max(...Object.values(I)); if (e < .04) break; y += e; this.root.position.y += e; this.root.updateMatrixWorld(true); }
-    const f = this.fu || 0, g = Math.max(y, f * Math.exp(-dt * 6)); this.root.position.y += g - y; this.fu = g; this.root.updateMatrixWorld(true);
+    const o = this.up || 0; this.up = this.fresh ? up : o + (up - o) * (1 - Math.exp(-dts * (up > o ? 16 : 6))); this.fresh = 0; this.root.position.y += this.up; this.root.updateMatrixWorld(true);
+    // Probe extra vertical clearance without snapping finger memory, then smoothly apply finger relax ONCE at final height
+    const baseY = this.root.position.y;
+    let y = 0; for (let i = 0; i < 3; i++) { const I = relax(this, field, this.poses.libera, this.mem, dts, true), e = Math.max(...Object.values(I)); if (e < .06) break; y += e; this.root.position.y = baseY + y; this.root.updateMatrixWorld(true); }
+    const f = this.fu || 0, g = f + (y - f) * (1 - Math.exp(-dts * (y > f ? 14 : 6)));
+    this.fu = g; this.root.position.y = baseY + g; this.root.updateMatrixWorld(true);
+    relax(this, field, this.poses.libera, this.mem, dts, false);
   }
   // aggancia la mano a un oggetto (matrice m): si avvicina da fuori, poi chiude le dita
   grab(k, m, dt) {

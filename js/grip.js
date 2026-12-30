@@ -41,11 +41,40 @@ export function curl(H, d, o = {}) {
     } c.a = best.a; c.y = best.y; c.fk(); c.put(); rep[k] = [+best.gap.toFixed(2), best.a.map(v => Math.round(v)), best.y];
   } return rep;
 }
-// apre solo le dita che entrerebbero in d, partendo dalla posa attuale (per la mano libera sopra il campo). k0: memoria per lisciare
-export function relax(H, d, pose, mem, dt) {
-  const C = chains(H), e = new Q4(), I = {}; for (const k in C) { const c = C[k]; c.base(baseOf(H, c)); const q0 = c.n.slice(0, 3).map(n => pose[n]), q1 = c.n.slice(0, 3).map((n, i) => H.rest[n].clone().multiply(e.setFromAxisAngle(AX, D(i ? 2 : k === 'thumb' ? 14 : 26))));
-    const test = u => { const M = c.M.copy(c.B); for (let i = 0; i < 4; i++) { const b = c.bone[i]; M.multiply(c.T.compose(b.position, i < 3 ? c.q[i].copy(q0[i]).slerp(q1[i], u) : b.quaternion, b.scale)); c.p[i].setFromMatrixPosition(M); } return Math.max(c.hit(d, 0), c.hit(d, 1), c.hit(d, 2)); };
-    let u = 0; if (test(0) > 0) { let a = 0, b = 1; if (test(1) > 0) u = 1; else { for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (test(m) > 0) a = m; else b = m; } u = b; } } const o = mem[k] ?? u; mem[k] = u > o ? u : o + (u - o) * (1 - Math.exp(-dt * 7)); I[k] = test(mem[k]); c.put(); } return I;
+// apre solo le dita che entrerebbero in d, partendo dalla posa attuale (per la mano libera sopra il campo). mem: memoria per lisciare
+export function relax(H, d, pose, mem, dt, dryRun = false) {
+  const C = chains(H), e = new Q4(), I = {};
+  for (const k in C) {
+    const c = C[k]; c.base(baseOf(H, c));
+    const q0 = c.n.slice(0, 3).map(n => pose[n]);
+    const q1 = c.n.slice(0, 3).map((n, i) => H.rest[n].clone().multiply(e.setFromAxisAngle(AX, D(i ? 2 : k === 'thumb' ? 14 : 26))));
+    const test = u => {
+      const M = c.M.copy(c.B);
+      for (let i = 0; i < 4; i++) {
+        const b = c.bone[i];
+        M.multiply(c.T.compose(b.position, i < 3 ? c.q[i].copy(q0[i]).slerp(q1[i], u) : b.quaternion, b.scale));
+        c.p[i].setFromMatrixPosition(M);
+      }
+      return Math.max(c.hit(d, 0), c.hit(d, 1), c.hit(d, 2));
+    };
+    let u = 0;
+    if (test(0) > 0.06) {
+      let a = 0, b = 1;
+      if (test(1) > 0.06) u = 1;
+      else {
+        for (let i = 0; i < 7; i++) { const m = (a + b) * .5; if (test(m) > 0.04) a = m; else b = m; }
+        u = b;
+      }
+    }
+    if (dryRun) { I[k] = test(u); continue; }
+    const o = mem[k] ?? u;
+    const rate = u > o ? 12 : 5.5;
+    const next = Math.abs(u - o) < 0.015 ? o : o + (u - o) * (1 - Math.exp(-Math.min(dt, .05) * rate));
+    mem[k] = clamp(next, 0, 1);
+    I[k] = test(mem[k]);
+    c.put();
+  }
+  return I;
 }
 
 // prese calcolate: matrice del braccio nel riferimento dell'oggetto (colonne x, y, z, posizione) e angoli delle dita [nocca, media, punta, apertura]
