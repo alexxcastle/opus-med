@@ -12,6 +12,7 @@ import { mountGeometricBg } from './geom-bg.js';
 import { mountNotebook } from './notebook.js';
 import { sfx } from './sfx.js';
 import { mountTour } from './tour.js';
+import { mountCookieBanner } from './cookie.js';
 
 // Register fine microvascular sutures for CABG before Hand & icon init
 TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
@@ -74,6 +75,7 @@ async function boot(data) {
   // Anchored spotlight coachmark walkthrough (Start Screen + first 3D OR entry)
   const tour = mountTour({ notebook, replayStartBtn: $('start_tour'), replayOrBtn: $('b_guide') });
   tour.openStartIfFirstVisit();
+  mountCookieBanner({ hideWhenOperating: true });
 
   let q = store.get(KEY + '-q'), auto = !Q.includes(q);
   if (auto) q = matchMedia('(pointer:coarse)').matches ? 'media' : 'alta';

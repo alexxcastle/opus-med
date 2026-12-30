@@ -505,7 +505,9 @@
 <script type="module">
   import { mountGeometricBg } from './js/geom-bg.js';
   import { sfx } from './js/sfx.js';
+  import { mountCookieBanner } from './js/cookie.js';
   mountGeometricBg(document.getElementById('bg3d'), { period: 24, opacity: 1.0 });
+  mountCookieBanner();
 
   // Sound toggle button synced with simulator via localStorage
   const sndBtn = document.getElementById('hub-snd');
