@@ -1,7 +1,10 @@
-// Fluid 3D architectural geometric line system on pure white.
-// Independent 3D line segments lift off in a cascading wave, arch across the canvas
-// ("walking" through new space by rising and stepping down), and magnetically close
-// into a new 3D polyhedron at a new random location across the entire background.
+// Independent 3D 180°-hinge-flipping geometric lines on invisible lattices.
+// Multiple independent ensembles & solo walkers operate on hidden Hexagonal,
+// Square/Rectangular, and Triangular grids across the pure-white background.
+// Never flying or floating: every rod stays pinned at a grid vertex and flips
+// 180° out of the plane in true 3D perspective onto the opposite/adjacent edge,
+// stepping asynchronously until rods close together into a new geometric form
+// in a new location.
 
 export function mountGeometricBg(canvas, opts = {}) {
   const ctx = canvas.getContext('2d');
@@ -9,181 +12,11 @@ export function mountGeometricBg(canvas, opts = {}) {
 
   const opacityScale = opts.opacity ?? 1.0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const SEG_COUNT = 36; // exact segment budget for every 3D form
-
-  function toSegments(verts, edgePairs) {
-    const out = [];
-    for (let i = 0; i < SEG_COUNT; i++) {
-      const [a, b] = edgePairs[i % edgePairs.length];
-      out.push([verts[a], verts[b]]);
-    }
-    return out;
-  }
-
-  // --- SHAPE 0: 3D Hexagonal Prism + Inner Concentric Hexagon + Radial Struts (36 edges)
-  function buildHexPrism(r = 1.45) {
-    const v = [];
-    const h = r * 0.68;
-    for (let ring = 0; ring < 2; ring++) {
-      const y = ring === 0 ? -h : h;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        v.push([Math.cos(a) * r, y, Math.sin(a) * r]);
-      }
-    }
-    const ir = r * 0.54, ih = h * 0.52;
-    for (let ring = 0; ring < 2; ring++) {
-      const y = ring === 0 ? -ih : ih;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        v.push([Math.cos(a) * ir, y, Math.sin(a) * ir]);
-      }
-    }
-    const e = [];
-    for (let i = 0; i < 6; i++) {
-      const n = (i + 1) % 6;
-      e.push([i, n], [6 + i, 6 + n], [i, 6 + i]);
-      e.push([12 + i, 12 + n], [18 + i, 18 + n]);
-      e.push([i, 12 + i]);
-    }
-    return toSegments(v, e);
-  }
-
-  // --- SHAPE 1: 3D Rectangular Cuboid + Nested Architectural Rectangle Frame (36 edges)
-  function buildRectFrame(r = 1.45) {
-    const w = r * 1.42, h = r * 0.78, d = r * 0.92;
-    const box = (sx, sy, sz) => [
-      [-sx, -sy, -sz], [sx, -sy, -sz], [sx, sy, -sz], [-sx, sy, -sz],
-      [-sx, -sy,  sz], [sx, -sy,  sz], [sx, sy,  sz], [-sx, sy,  sz],
-    ];
-    const v = [...box(w, h, d), ...box(w * 0.58, h * 0.58, d * 0.58)];
-    const cubeEdges = (off) => [
-      [off+0,off+1],[off+1,off+2],[off+2,off+3],[off+3,off+0],
-      [off+4,off+5],[off+5,off+6],[off+6,off+7],[off+7,off+4],
-      [off+0,off+4],[off+1,off+5],[off+2,off+6],[off+3,off+7],
-    ];
-    const e = [
-      ...cubeEdges(0),
-      ...cubeEdges(8),
-      [0,8],[1,9],[2,10],[3,11],[4,12],[5,13],[6,14],[7,15],
-      [0,2],[4,6],[1,7],[3,5],
-    ];
-    return toSegments(v, e);
-  }
-
-  // --- SHAPE 2: 3D Octahedron + Dual Inner Diamond & Equatorial Grid (36 edges)
-  function buildOctaCrystal(r = 1.45) {
-    const s = r * 1.12, h = r * 1.42;
-    const s2 = s * 0.52, h2 = h * 0.52;
-    const v = [
-      [0, h, 0], [0, -h, 0], [s, 0, 0], [0, 0, s], [-s, 0, 0], [0, 0, -s],
-      [0, h2, 0], [0, -h2, 0],
-      [s2*0.707, 0, s2*0.707], [-s2*0.707, 0, s2*0.707], [-s2*0.707, 0, -s2*0.707], [s2*0.707, 0, -s2*0.707],
-    ];
-    const e = [
-      [0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,3],[3,4],[4,5],[5,2],
-      [6,8],[6,9],[6,10],[6,11],[7,8],[7,9],[7,10],[7,11],[8,9],[9,10],[10,11],[11,8],
-      [2,8],[3,8],[3,9],[4,9],[4,10],[5,10],[5,11],[2,11],
-      [0,6],[1,7],[2,4],[3,5],
-    ];
-    return toSegments(v, e);
-  }
-
-  // --- SHAPE 3: 3D Interlocking Triangular Prisms (36 edges)
-  function buildTriLattice(r = 1.45) {
-    const v = [];
-    const h = r * 0.85;
-    for (let p = 0; p < 2; p++) {
-      const rot = p * Math.PI;
-      const rad = r * (p === 0 ? 1.18 : 1.02);
-      const hh = h * (p === 0 ? 1.0 : 0.72);
-      for (let ring = 0; ring < 2; ring++) {
-        const y = ring === 0 ? -hh : hh;
-        for (let i = 0; i < 3; i++) {
-          const a = (i / 3) * Math.PI * 2 + rot;
-          v.push([Math.cos(a) * rad, y, Math.sin(a) * rad]);
-        }
-      }
-    }
-    const e = [];
-    for (let p = 0; p < 2; p++) {
-      const o = p * 6;
-      for (let i = 0; i < 3; i++) {
-        const n = (i + 1) % 3;
-        e.push([o+i, o+n], [o+3+i, o+3+n], [o+i, o+3+i]);
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      const n = (i + 1) % 3;
-      e.push([i, 6+i], [i, 6+n], [3+i, 9+i], [3+i, 9+n], [i, 3+n], [6+i, 9+n]);
-    }
-    return toSegments(v, e);
-  }
-
-  // --- SHAPE 4: 3D Nested Cube (Hypercube Frame, 36 edges)
-  function buildNestedCube(r = 1.45) {
-    const s1 = r * 0.94, s2 = r * 0.48;
-    const mk = (s) => [
-      [-s,-s,-s],[s,-s,-s],[s,s,-s],[-s,s,-s],
-      [-s,-s, s],[s,-s, s],[s,s, s],[-s,s, s],
-    ];
-    const v = [...mk(s1), ...mk(s2)];
-    const ce = (o) => [
-      [o+0,o+1],[o+1,o+2],[o+2,o+3],[o+3,o+0],
-      [o+4,o+5],[o+5,o+6],[o+6,o+7],[o+7,o+4],
-      [o+0,o+4],[o+1,o+5],[o+2,o+6],[o+3,o+7],
-    ];
-    const e = [
-      ...ce(0),
-      ...ce(8),
-      [0,8],[1,9],[2,10],[3,11],[4,12],[5,13],[6,14],[7,15],
-      [0,6],[1,7],[2,4],[3,5],
-    ];
-    return toSegments(v, e);
-  }
-
-  function seeded(n) {
-    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return x - Math.floor(x);
-  }
-
-  // Per-segment walking wave characteristics (staggered lift, gentle arc height, subtle rod tumble)
-  const segSeeds = Array.from({ length: SEG_COUNT }, (_, i) => ({
-    // Cascading wave order so lines step off sequentially and close into the next shape
-    wave: i / SEG_COUNT,
-    // Individual vertical arch variation (rising up and stepping down into the new spot)
-    lift: 0.75 + seeded(i * 3 + 1) * 1.35,
-    // Slight perpendicular ribbon spread while mid-stride
-    side: (seeded(i * 3 + 2) - 0.5) * 1.05,
-    depthArc: (seeded(i * 3 + 3) - 0.5) * 1.3,
-    // Gentle organic spin of each walking rod during transit
-    spinX: (seeded(i * 7 + 1) - 0.5) * Math.PI * 1.6,
-    spinY: (seeded(i * 7 + 2) - 0.5) * Math.PI * 1.6,
-    spinZ: (seeded(i * 7 + 3) - 0.5) * Math.PI * 1.2,
-  }));
-
-  // Smooth C2 quintic easing
-  const ease = (t) => {
-    const c = Math.max(0, Math.min(1, t));
-    return c * c * c * (c * (c * 6 - 15) + 10);
-  };
-
-  function rot3(x, y, z, ax, ay, az) {
-    const cx = Math.cos(ax), sx = Math.sin(ax);
-    let y1 = y * cx - z * sx, z1 = y * sx + z * cx;
-    y = y1; z = z1;
-    const cy = Math.cos(ay), sy = Math.sin(ay);
-    let x1 = x * cy + z * sy; z1 = -x * sy + z * cy;
-    x = x1; z = z1;
-    const cz = Math.cos(az), sz = Math.sin(az);
-    x1 = x * cz - y * sz; y1 = x * sz + y * cz;
-    return [x1, y1, z];
-  }
 
   let W = 0, H = 0, DPR = 1;
   let mx = 0, my = 0, smx = 0, smy = 0;
 
-  function resize() {
+  function resizeCanvas() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth;
     H = window.innerHeight;
@@ -192,8 +25,7 @@ export function mountGeometricBg(canvas, opts = {}) {
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
   }
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
+  resizeCanvas();
 
   const onMove = (e) => {
     mx = (e.clientX / Math.max(1, W) - 0.5) * 2;
@@ -201,98 +33,472 @@ export function mountGeometricBg(canvas, opts = {}) {
   };
   window.addEventListener('pointermove', onMove, { passive: true });
 
-  // Viewport-aware random roaming bounds in world space
-  function roamingBounds() {
-    const aspect = W / Math.max(1, H);
-    const maxX = Math.max(2.3, Math.min(5.8, aspect * 3.1));
-    const maxY = Math.max(2.0, Math.min(3.2, 3.1 / Math.max(0.75, Math.min(1.3, aspect))));
-    return { maxX, maxY };
+  // =========================================================================
+  // Invisible Lattice Graph Builder (Hexagonal, Square/Rect, Triangular)
+  // =========================================================================
+  function makeGraph(nodes, rawEdges, polygons) {
+    const edgeMap = new Map();
+    const edges = [];
+    const nodeEdges = nodes.map(() => []);
+
+    const addEdge = (a, b) => {
+      if (a === b) return -1;
+      const u = Math.min(a, b), v = Math.max(a, b);
+      const key = `${u}:${v}`;
+      if (edgeMap.has(key)) return edgeMap.get(key);
+      const id = edges.length;
+      edges.push([u, v]);
+      edgeMap.set(key, id);
+      nodeEdges[u].push(id);
+      nodeEdges[v].push(id);
+      return id;
+    };
+
+    for (const [a, b] of rawEdges) addEdge(a, b);
+
+    // Precompute edge adjacency (two edges are adjacent iff they share a hinge vertex)
+    const edgeAdj = edges.map(([u, v], id) => {
+      const nb = [];
+      for (const e of nodeEdges[u]) if (e !== id) nb.push(e);
+      for (const e of nodeEdges[v]) if (e !== id) nb.push(e);
+      return nb;
+    });
+
+    // Convert polygon vertex cycles into verified edge-index lists + centroid
+    const polys = [];
+    for (const cycle of polygons) {
+      const eList = [];
+      let cx = 0, cy = 0, ok = true;
+      for (let i = 0; i < cycle.length; i++) {
+        const a = cycle[i], b = cycle[(i + 1) % cycle.length];
+        const eid = edgeMap.get(`${Math.min(a, b)}:${Math.max(a, b)}`);
+        if (eid === undefined) { ok = false; break; }
+        eList.push(eid);
+        cx += nodes[a].x;
+        cy += nodes[a].y;
+      }
+      if (ok && eList.length >= 3) {
+        polys.push({ edges: eList, cx: cx / cycle.length, cy: cy / cycle.length });
+      }
+    }
+
+    return { nodes, edges, nodeEdges, edgeAdj, polys };
   }
 
-  function pickNextPos(prev, others) {
-    const { maxX, maxY } = roamingBounds();
-    let best = null, bestScore = -1e9;
-    for (let k = 0; k < 18; k++) {
-      const x = (Math.random() * 2 - 1) * maxX;
-      const y = (Math.random() * 2 - 1) * maxY;
-      const z = -1.2 - Math.random() * 2.6;
-      const dPrev = prev ? Math.hypot(x - prev[0], y - prev[1]) : 9;
-      let dOther = 9;
-      for (const o of others) {
-        if (!o) continue;
-        dOther = Math.min(dOther, Math.hypot(x - o[0], y - o[1]));
+  function buildSquareGrid(L, offX = 0, offY = 0) {
+    const pad = L * 0.6;
+    const cols = Math.max(4, Math.floor((W - pad * 2) / L));
+    const rows = Math.max(4, Math.floor((H - pad * 2) / L));
+    const x0 = (W - cols * L) * 0.5 + offX;
+    const y0 = (H - rows * L) * 0.5 + offY;
+    const nodes = [];
+    const idx = (c, r) => r * (cols + 1) + c;
+    for (let r = 0; r <= rows; r++) {
+      for (let c = 0; c <= cols; c++) {
+        nodes.push({ x: x0 + c * L, y: y0 + r * L });
       }
-      // Prefer meaningful strides across the background while staying spaced from sibling clusters
-      const strideScore = Math.min(dPrev, 5.2) * 1.15 - Math.max(0, 2.6 - dPrev) * 3.0;
-      const sepScore = Math.min(dOther, 4.5) * 1.4 - Math.max(0, 2.8 - dOther) * 3.5;
-      const score = strideScore + sepScore + Math.random() * 0.6;
-      if (score > bestScore) { bestScore = score; best = [x, y, z]; }
+    }
+    const rawEdges = [];
+    for (let r = 0; r <= rows; r++) {
+      for (let c = 0; c <= cols; c++) {
+        if (c < cols) rawEdges.push([idx(c, r), idx(c + 1, r)]);
+        if (r < rows) rawEdges.push([idx(c, r), idx(c, r + 1)]);
+      }
+    }
+    const squares = [];
+    const rects = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        squares.push([idx(c, r), idx(c + 1, r), idx(c + 1, r + 1), idx(c, r + 1)]);
+        if (c + 1 < cols) {
+          rects.push([
+            idx(c, r), idx(c + 1, r), idx(c + 2, r),
+            idx(c + 2, r + 1), idx(c + 1, r + 1), idx(c, r + 1),
+          ]);
+        }
+        if (r + 1 < rows) {
+          rects.push([
+            idx(c, r), idx(c + 1, r), idx(c + 1, r + 1),
+            idx(c + 1, r + 2), idx(c, r + 2), idx(c, r + 1),
+          ]);
+        }
+      }
+    }
+    return {
+      sqGraph: makeGraph(nodes, rawEdges, squares),
+      rectGraph: makeGraph(nodes, rawEdges, rects.length ? rects : squares),
+    };
+  }
+
+  function buildHexGrid(L) {
+    const sq3 = Math.sqrt(3);
+    const vMap = new Map();
+    const nodes = [];
+    const getNode = (x, y) => {
+      const key = `${Math.round(x * 2)}:${Math.round(y * 2)}`;
+      if (vMap.has(key)) return vMap.get(key);
+      const id = nodes.length;
+      nodes.push({ x, y });
+      vMap.set(key, id);
+      return id;
+    };
+
+    const rawEdges = [];
+    const polygons = [];
+    const qMax = Math.ceil(W / (L * 1.5)) + 1;
+    const rMax = Math.ceil(H / (L * sq3)) + 2;
+    const margin = L * 0.45;
+
+    for (let q = -qMax; q <= qMax; q++) {
+      for (let r = -rMax; r <= rMax; r++) {
+        const cx = W * 0.5 + L * 1.5 * q;
+        const cy = H * 0.5 + L * sq3 * (r + q * 0.5);
+        if (cx < margin || cx > W - margin || cy < margin || cy > H - margin) continue;
+        const cycle = [];
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          cycle.push(getNode(cx + Math.cos(a) * L, cy + Math.sin(a) * L));
+        }
+        for (let k = 0; k < 6; k++) rawEdges.push([cycle[k], cycle[(k + 1) % 6]]);
+        polygons.push(cycle);
+      }
+    }
+    return makeGraph(nodes, rawEdges, polygons);
+  }
+
+  function buildTriGrid(L) {
+    const h = L * Math.sqrt(3) * 0.5;
+    const vMap = new Map();
+    const nodes = [];
+    const getNode = (u, v) => {
+      const key = `${u}:${v}`;
+      if (vMap.has(key)) return vMap.get(key);
+      const x = W * 0.5 + (u + v * 0.5) * L;
+      const y = H * 0.5 + v * h;
+      const id = nodes.length;
+      nodes.push({ x, y });
+      vMap.set(key, id);
+      return id;
+    };
+
+    const uSpan = Math.ceil(W / L) + 3;
+    const vSpan = Math.ceil(H / h) + 2;
+    const inBounds = (u, v) => {
+      const x = W * 0.5 + (u + v * 0.5) * L;
+      const y = H * 0.5 + v * h;
+      return x > L * 0.4 && x < W - L * 0.4 && y > L * 0.4 && y < H - L * 0.4;
+    };
+
+    const rawEdges = [];
+    const polygons = [];
+    for (let v = -vSpan; v <= vSpan; v++) {
+      for (let u = -uSpan; u <= uSpan; u++) {
+        if (!inBounds(u, v)) continue;
+        // Up/down equilateral triangles and 4-edge diamonds
+        if (inBounds(u + 1, v) && inBounds(u, v + 1)) {
+          const a = getNode(u, v), b = getNode(u + 1, v), c = getNode(u, v + 1);
+          rawEdges.push([a, b], [b, c], [c, a]);
+          polygons.push([a, b, c]);
+          if (inBounds(u + 1, v - 1)) {
+            const d = getNode(u + 1, v - 1);
+            rawEdges.push([a, d], [d, b]);
+            // 4-edge rhombus/diamond made of 2 triangles
+            polygons.push([a, d, b, c]);
+          }
+        }
+        if (inBounds(u + 1, v) && inBounds(u + 1, v - 1)) {
+          const a = getNode(u, v), b = getNode(u + 1, v), c = getNode(u + 1, v - 1);
+          rawEdges.push([a, b], [b, c], [c, a]);
+          polygons.push([a, b, c]);
+        }
+      }
+    }
+    return makeGraph(nodes, rawEdges, polygons);
+  }
+
+  // Shortest edge-flip sequence between two grid edges via BFS (always adjacent via shared vertex!)
+  function bfsEdgePath(graph, startEdge, endEdge) {
+    if (startEdge === endEdge) return [startEdge];
+    const n = graph.edges.length;
+    const prev = new Int32Array(n).fill(-1);
+    const vis = new Uint8Array(n);
+    const q = new Int32Array(n);
+    let head = 0, tail = 0;
+    vis[startEdge] = 1;
+    q[tail++] = startEdge;
+    while (head < tail) {
+      const cur = q[head++];
+      const adj = graph.edgeAdj[cur];
+      for (let i = 0; i < adj.length; i++) {
+        const nx = adj[i];
+        if (vis[nx]) continue;
+        vis[nx] = 1;
+        prev[nx] = cur;
+        if (nx === endEdge) {
+          const path = [];
+          for (let p = nx; p !== -1; p = prev[p]) path.push(p);
+          path.reverse();
+          return path;
+        }
+        q[tail++] = nx;
+      }
+    }
+    return [startEdge];
+  }
+
+  // =========================================================================
+  // Exact 180° 3D Hinge-Flip Geometry (Rodrigues around shared vertex bisector)
+  // =========================================================================
+  function easeInOut(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  }
+
+  function project3D(x, y, z) {
+    const camZ = 680;
+    const dz = camZ - z;
+    if (dz < 80) return [x, y, 1];
+    const s = camZ / dz;
+    const px = W * 0.5 + (x - W * 0.5 - smx * 16) * s;
+    const py = H * 0.5 + (y - H * 0.5 - smy * 11) * s;
+    return [px, py, s];
+  }
+
+  function drawHingeFlipRod(ax, ay, bx, by, cx, cy, uProgress) {
+    // Rod starts flat on (B -> A) at u=0, hinges at B, rotates 180° out of the plane (+Z),
+    // and lands flat on (B -> C) at u=1.
+    const t = easeInOut(uProgress);
+    const theta = t * Math.PI; // 0 .. 180°
+    const ux = ax - bx, uy = ay - by;
+    const vx = cx - bx, vy = cy - by;
+    const lu = Math.hypot(ux, uy) || 1;
+    const lv = Math.hypot(vx, vy) || 1;
+    const unx = ux / lu, uny = uy / lu;
+    const vnx = vx / lv, vny = vy / lv;
+
+    // Bisector axis k in XY plane through hinge B
+    let kx = unx + vnx, ky = uny + vny;
+    const kLen = Math.hypot(kx, ky);
+    if (kLen > 1e-4) {
+      kx /= kLen; ky /= kLen;
+    } else {
+      // Straight 180° forward flip: hinge perpendicular to rod in XY plane
+      kx = uny; ky = -unx;
+    }
+    // Guarantee k × u points toward +Z (lifts OUT toward the viewer, never behind paper)
+    if (kx * uy - ky * ux < 0) { kx = -kx; ky = -ky; }
+
+    const cosT = Math.cos(theta), sinT = Math.sin(theta);
+    const kDotU = kx * ux + ky * uy;
+    const rx = ux * cosT + kx * kDotU * (1 - cosT);
+    const ry = uy * cosT + ky * kDotU * (1 - cosT);
+    const rz = (kx * uy - ky * ux) * sinT; // >= 0, peaks at theta = 90°!
+
+    const tipX = bx + rx;
+    const tipY = by + ry;
+    const tipZ = rz;
+
+    const lift = Math.sin(theta); // 0 when flat, 1 at 90° apex
+
+    // Ultra-subtle ground shadow on z=0 while lifting so the 180° 3D flip reads unmistakably
+    if (lift > 0.03) {
+      const sB = project3D(bx, by, 0);
+      const sT = project3D(tipX + lift * 4, tipY + lift * 6, 0);
+      ctx.strokeStyle = `rgba(17, 20, 24, ${(0.055 * lift * opacityScale).toFixed(4)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sB[0], sB[1]);
+      ctx.lineTo(sT[0], sT[1]);
+      ctx.stroke();
+    }
+
+    const pB = project3D(bx, by, 0);
+    const pT = project3D(tipX, tipY, tipZ);
+
+    // Slightly darker & crisper when lifting toward viewer
+    const alpha = (0.245 + lift * 0.085) * opacityScale;
+    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.32 + lift * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(pB[0], pB[1]);
+    ctx.lineTo(pT[0], pT[1]);
+    ctx.stroke();
+
+    // Subtle hinge pin dot while flipping
+    if (lift > 0.04) {
+      ctx.fillStyle = `rgba(17, 20, 24, ${(0.28 * lift * opacityScale).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(pB[0], pB[1], 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawFlatEdge(graph, edgeId, settledGlow = 0) {
+    const [u, v] = graph.edges[edgeId];
+    const pA = project3D(graph.nodes[u].x, graph.nodes[u].y, 0);
+    const pB = project3D(graph.nodes[v].x, graph.nodes[v].y, 0);
+    const alpha = (0.235 + settledGlow * 0.045) * opacityScale;
+    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(pA[0], pA[1]);
+    ctx.lineTo(pB[0], pB[1]);
+    ctx.stroke();
+
+    if (settledGlow > 0.05) {
+      ctx.fillStyle = `rgba(17, 20, 24, ${(0.26 * settledGlow * opacityScale).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(pA[0], pA[1], 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // =========================================================================
+  // Independent Ensembles (Hexagon, Rectangle, Square, Triangle) + Solo Walkers
+  // =========================================================================
+  let ensembles = [];
+  let solos = [];
+
+  function pickPoly(graph, prevPoly, minDist = 180, maxDist = 480, exactEdges = 0) {
+    const pool = exactEdges ? graph.polys.filter(p => p.edges.length === exactEdges) : graph.polys;
+    const list = pool.length ? pool : graph.polys;
+    if (!list.length) return null;
+    let best = list[Math.floor(Math.random() * list.length)];
+    let bestScore = -1e9;
+    for (let i = 0; i < 24; i++) {
+      const cand = list[Math.floor(Math.random() * list.length)];
+      if (!prevPoly) return cand;
+      const d = Math.hypot(cand.cx - prevPoly.cx, cand.cy - prevPoly.cy);
+      const inRange = d >= minDist && d <= maxDist ? 2.5 : -Math.abs(d - (minDist + maxDist) * 0.5) / 220;
+      const score = inRange + Math.random() * 0.9;
+      if (score > bestScore) { bestScore = score; best = cand; }
     }
     return best;
   }
 
-  function pickNextShape(prevIdx, count) {
-    let idx = Math.floor(Math.random() * count);
-    if (idx === prevIdx) idx = (idx + 1 + Math.floor(Math.random() * (count - 1))) % count;
-    return idx;
+  function createEnsemble(graph, exactEdges, initHold) {
+    const p0 = pickPoly(graph, null, 0, 9999, exactEdges);
+    if (!p0) return null;
+    const rods = p0.edges.map(e => ({
+      edge: e,
+      path: null,
+      stepIdx: 0,
+      flipT: 0,
+      flipDur: 0.42 + Math.random() * 0.24,
+      delay: 0,
+      pauseBetween: 0.04 + Math.random() * 0.09,
+      pauseT: 0,
+    }));
+    return {
+      graph,
+      exactEdges,
+      poly: p0,
+      rods,
+      state: 'hold', // 'hold' | 'walking'
+      holdTimer: initHold,
+      glow: 1,
+    };
   }
 
-  const shapeSets = [
-    [buildHexPrism(1.48), buildRectFrame(1.42), buildOctaCrystal(1.40), buildTriLattice(1.42), buildNestedCube(1.42)],
-    [buildRectFrame(1.46), buildOctaCrystal(1.42), buildHexPrism(1.46), buildNestedCube(1.40), buildTriLattice(1.40)],
-    [buildOctaCrystal(1.24), buildHexPrism(1.28), buildNestedCube(1.22), buildRectFrame(1.25), buildTriLattice(1.24)],
-  ];
+  function startEnsembleWalk(ens) {
+    const minD = Math.min(W, H) * 0.22;
+    const maxD = Math.min(W, H) * 0.56;
+    const nextPoly = pickPoly(ens.graph, ens.poly, minD, maxD, ens.exactEdges);
+    if (!nextPoly) return;
+    ens.poly = nextPoly;
+    ens.state = 'walking';
 
-  // Three staggered wandering clusters that walk continuously to new random points across the whole viewport
-  const clusters = shapeSets.map((shapes, idx) => {
-    const startPositions = [
-      [-3.4, -0.8, -1.6],
-      [3.3, 0.9, -2.0],
-      [0.2, -2.1, -3.1],
-    ];
-    const p0 = startPositions[idx];
-    const s0 = idx % shapes.length;
+    // Pair current rod edges to target polygon edges greedily (closest) so paths flow cleanly
+    const targetEdges = nextPoly.edges.slice();
+    for (let i = targetEdges.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [targetEdges[i], targetEdges[j]] = [targetEdges[j], targetEdges[i]];
+    }
+
+    ens.rods.forEach((rod, i) => {
+      const dest = targetEdges[i % targetEdges.length];
+      const path = bfsEdgePath(ens.graph, rod.edge, dest);
+      rod.path = path;
+      rod.stepIdx = 0;
+      rod.flipT = 0;
+      rod.pauseT = 0;
+      // Independent per-rod departure delay & flip speed (never moving in lockstep!)
+      rod.delay = Math.random() * 1.45;
+      rod.flipDur = 0.38 + Math.random() * 0.26;
+      rod.pauseBetween = 0.03 + Math.random() * 0.12;
+    });
+  }
+
+  function createSoloWalker(graph) {
+    if (!graph.edges.length) return null;
+    const e = Math.floor(Math.random() * graph.edges.length);
     return {
-      shapes,
-      stepDur: 6.4 + idx * 0.9, // seconds per walk-and-reassemble step (organic asynchronous rhythm)
-      elapsed: (idx * 0.34) * (6.4 + idx * 0.9),
-      shape0: s0,
-      shape1: (s0 + 1) % shapes.length,
-      pos0: p0.slice(),
-      pos1: p0.slice(),
-      rotSpeed: [
-        (idx % 2 ? -1 : 1) * (0.24 + idx * 0.04),
-        (idx === 2 ? -1 : 1) * (0.34 - idx * 0.03),
-        0.16 + idx * 0.03,
-      ],
-      rotAcc: [idx * 1.1, idx * 1.9, idx * 0.7],
-      permOffset: 3 + idx * 2,
-      liftSign: idx === 1 ? -1 : 1, // alternating rise/drop arch direction for visual richness
+      graph,
+      edge: e,
+      nextEdge: -1,
+      flipT: 0,
+      flipDur: 0.44 + Math.random() * 0.32,
+      waitT: Math.random() * 1.6,
     };
-  });
+  }
 
-  // Seed initial distinct walking destinations for all 3 clusters
-  clusters.forEach((cl, i) => {
-    const otherTargets = clusters.filter((_, j) => j !== i).map(c => c.pos1);
-    cl.pos1 = pickNextPos(cl.pos0, otherTargets);
-  });
+  function initWorld() {
+    const unit = Math.max(46, Math.min(68, Math.min(W, H) * 0.068));
+    const hexG = buildHexGrid(unit * 0.92);
+    const { sqGraph, rectGraph } = buildSquareGrid(unit * 1.02, 0, 0);
+    const { sqGraph: sqGraph2 } = buildSquareGrid(unit * 0.86, unit * 0.42, unit * 0.31);
+    const triG = buildTriGrid(unit * 1.08);
 
-  function project(x, y, z, fov) {
-    const camZ = 9.0;
-    const dz = camZ - z;
-    if (dz < 0.6) return null;
-    const s = fov / dz;
-    return [W * 0.5 + (x - smx * 0.24) * s, H * 0.5 + (y - smy * 0.16) * s, dz];
+    // 4 completely independent geometric ensembles (each with its own invisible grid & clock!)
+    ensembles = [
+      createEnsemble(hexG, 6, 0.7 + Math.random() * 0.9),          // Hexagon walking on invisible hex grid
+      createEnsemble(rectGraph, 6, 2.1 + Math.random() * 1.1),     // Rectangle walking on invisible square grid
+      createEnsemble(triG, 3, 1.3 + Math.random() * 1.0),          // Triangle walking on invisible triangular grid
+      createEnsemble(sqGraph2, 4, 3.0 + Math.random() * 1.2),      // Square walking on offset square grid
+      createEnsemble(triG, 4, 0.3 + Math.random() * 0.8),          // Diamond/Rhombus walking on triangular grid
+    ].filter(Boolean);
+
+    // 6 independent solo rods endlessly 180°-flipping across the invisible grids
+    const grids = [hexG, sqGraph, triG];
+    solos = Array.from({ length: 6 }, (_, i) => createSoloWalker(grids[i % grids.length])).filter(Boolean);
+  }
+
+  initWorld();
+
+  let resizeTimer = 0;
+  const onResize = () => {
+    resizeCanvas();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(initWorld, 180);
+  };
+  window.addEventListener('resize', onResize, { passive: true });
+
+  // Draw one step of a 180° flip between two adjacent edges sharing a hinge vertex
+  function renderFlipBetween(graph, eFrom, eTo, progress) {
+    const [a0, b0] = graph.edges[eFrom];
+    const [a1, b1] = graph.edges[eTo];
+    let hinge = -1, oldTip = -1, newTip = -1;
+    if (a0 === a1) { hinge = a0; oldTip = b0; newTip = b1; }
+    else if (a0 === b1) { hinge = a0; oldTip = b0; newTip = a1; }
+    else if (b0 === a1) { hinge = b0; oldTip = a0; newTip = b1; }
+    else if (b0 === b1) { hinge = b0; oldTip = a0; newTip = a1; }
+    if (hinge < 0) {
+      drawFlatEdge(graph, eTo, 0);
+      return;
+    }
+    const nA = graph.nodes[oldTip];
+    const nB = graph.nodes[hinge];
+    const nC = graph.nodes[newTip];
+    drawHingeFlipRod(nA.x, nA.y, nB.x, nB.y, nC.x, nC.y, progress);
   }
 
   let raf = 0;
-  let gridT = 0;
   let lastNow = performance.now();
 
   function draw(now) {
     if (!reducedMotion) raf = requestAnimationFrame(draw);
 
-    // Pause completely when hidden (e.g., active 3D surgery) so zero CPU/GPU is spent
+    // Pause completely when hidden (e.g., during active 3D surgery)
     if (opts.activeCheck && !opts.activeCheck()) {
       lastNow = now;
       return;
@@ -300,9 +506,7 @@ export function mountGeometricBg(canvas, opts = {}) {
 
     const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
     lastNow = now;
-    if (!reducedMotion) gridT += dt;
 
-    const tau = Math.PI * 2;
     const damp = 1 - Math.exp(-3.5 * dt);
     smx += (mx - smx) * damp;
     smy += (my - smy) * damp;
@@ -311,133 +515,84 @@ export function mountGeometricBg(canvas, opts = {}) {
     ctx.clearRect(0, 0, W, H);
     ctx.lineCap = 'round';
 
-    const fov = Math.min(W, H) * 0.96;
-
-    // 1. Subtle continuous drafting grid (slightly more legible)
-    const gs = 88;
-    const shiftX = (gridT * 6.5) % gs;
-    const shiftY = (gridT * 3.25) % gs;
-    ctx.strokeStyle = `rgba(17, 20, 24, ${(0.032 * opacityScale).toFixed(4)})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = -gs + shiftX; x < W + gs; x += gs) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-    for (let y = -gs + shiftY; y < H + gs; y += gs) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    ctx.stroke();
-
-    // 2. Render each wandering 3D cluster whose lines rise, walk across space, and close into a new shape
-    for (let cIdx = 0; cIdx < clusters.length; cIdx++) {
-      const cl = clusters[cIdx];
-      if (!reducedMotion) {
-        cl.elapsed += dt;
-        cl.rotAcc[0] += cl.rotSpeed[0] * dt;
-        cl.rotAcc[1] += cl.rotSpeed[1] * dt;
-        cl.rotAcc[2] += cl.rotSpeed[2] * dt;
-
-        // When a walk cycle completes, lock in the new position & shape and choose a fresh random destination!
-        if (cl.elapsed >= cl.stepDur) {
-          cl.elapsed -= cl.stepDur;
-          cl.pos0 = cl.pos1.slice();
-          cl.shape0 = cl.shape1;
-          cl.shape1 = pickNextShape(cl.shape0, cl.shapes.length);
-          const others = clusters.filter((_, j) => j !== cIdx).map(o => o.pos1);
-          cl.pos1 = pickNextPos(cl.pos0, others);
-          cl.liftSign = Math.random() < 0.5 ? 1 : -1;
-          cl.permOffset = 1 + Math.floor(Math.random() * (SEG_COUNT - 2));
+    // 1. Update & render each independent ensemble
+    for (const ens of ensembles) {
+      if (ens.state === 'hold') {
+        ens.glow = Math.min(1, ens.glow + dt * 2.2);
+        if (!reducedMotion) {
+          ens.holdTimer -= dt;
+          if (ens.holdTimer <= 0) startEnsembleWalk(ens);
+        }
+        for (const rod of ens.rods) drawFlatEdge(ens.graph, rod.edge, ens.glow);
+      } else {
+        ens.glow = Math.max(0, ens.glow - dt * 3.0);
+        let allDone = true;
+        for (const rod of ens.rods) {
+          const path = rod.path;
+          if (!path || rod.stepIdx >= path.length - 1) {
+            drawFlatEdge(ens.graph, rod.edge, 0.35);
+            continue;
+          }
+          allDone = false;
+          if (!reducedMotion) {
+            if (rod.delay > 0) {
+              rod.delay -= dt;
+              drawFlatEdge(ens.graph, rod.edge, 0);
+              continue;
+            }
+            if (rod.pauseT > 0) {
+              rod.pauseT -= dt;
+              drawFlatEdge(ens.graph, rod.edge, 0);
+              continue;
+            }
+            rod.flipT += dt / rod.flipDur;
+            if (rod.flipT >= 1) {
+              rod.stepIdx++;
+              rod.edge = path[rod.stepIdx];
+              rod.flipT = 0;
+              rod.pauseT = rod.pauseBetween;
+              drawFlatEdge(ens.graph, rod.edge, 0.25);
+              continue;
+            }
+          }
+          renderFlipBetween(ens.graph, path[rod.stepIdx], path[rod.stepIdx + 1], rod.flipT);
+        }
+        if (allDone) {
+          ens.state = 'hold';
+          ens.holdTimer = 1.6 + Math.random() * 2.4; // independent random hold before next migration
         }
       }
+    }
 
-      const localU = cl.elapsed / cl.stepDur; // 0..1 within this walking migration
-      const s0 = cl.shapes[cl.shape0];
-      const s1 = cl.shapes[cl.shape1];
-
-      const [rotX, rotY, rotZ] = cl.rotAcc;
-
-      // Travel direction vector (pos0 -> pos1) so segments step smoothly along the path
-      const tx = cl.pos1[0] - cl.pos0[0];
-      const ty = cl.pos1[1] - cl.pos0[1];
-      const tz = cl.pos1[2] - cl.pos0[2];
-      const tLen = Math.hypot(tx, ty) || 1;
-      const perpX = -ty / tLen;
-      const perpY = tx / tLen;
-
-      for (let i = 0; i < SEG_COUNT; i++) {
-        const sd = segSeeds[i];
-
-        // Cascading walking wave:
-        //   [0 .. 0.14] calm assembled hold at pos0
-        //   [0.14 + wave*0.30 .. 0.66 + wave*0.30] line rises, arches across space, lowers & locks into shape1 at pos1!
-        const tStart = 0.12 + sd.wave * 0.30;
-        const tSpan = 0.54;
-        const w = Math.max(0, Math.min(1, (localU - tStart) / tSpan));
-        const m = ease(w);
-
-        // Smooth arch curve: 0 at pos0, peaks mid-stride (lines rise & step down across new space), 0 at pos1
-        const sCurve = Math.sin(w * Math.PI);
-        const arch = Math.pow(sCurve, 1.25);
-        const sway = Math.sin(w * Math.PI * 2) * sCurve * 0.42;
-
-        // World center for THIS individual line segment as it walks from pos0 to pos1
-        const segOx = cl.pos0[0] + tx * m + perpX * (sd.side * arch + sway * 0.35);
-        const segOy = cl.pos0[1] + ty * m - cl.liftSign * sd.lift * arch + perpY * (sd.side * arch * 0.5);
-        const segOz = cl.pos0[2] + tz * m + sd.depthArc * arch;
-
-        const [a0, b0] = s0[i];
-        const destIdx = (i * 7 + cl.permOffset) % SEG_COUNT;
-        const [a1, b1] = s1[destIdx];
-
-        // Morph rod local geometry from old shape edge to new shape edge
-        const ax = a0[0] + (a1[0] - a0[0]) * m;
-        const ay = a0[1] + (a1[1] - a0[1]) * m;
-        const az = a0[2] + (a1[2] - a0[2]) * m;
-        const bx = b0[0] + (b1[0] - b0[0]) * m;
-        const by = b0[1] + (b1[1] - b0[1]) * m;
-        const bz = b0[2] + (b1[2] - b0[2]) * m;
-
-        const mx0 = (ax + bx) * 0.5;
-        const my0 = (ay + by) * 0.5;
-        const mz0 = (az + bz) * 0.5;
-        let hx = (bx - ax) * 0.5;
-        let hy = (by - ay) * 0.5;
-        let hz = (bz - az) * 0.5;
-
-        // While walking mid-stride, each rod gently pivots & tilts as it rises and lands
-        if (arch > 0.0005) {
-          const rodScale = 1 - arch * 0.10;
-          [hx, hy, hz] = rot3(
-            hx * rodScale, hy * rodScale, hz * rodScale,
-            sd.spinX * arch, sd.spinY * arch, sd.spinZ * arch
-          );
+    // 2. Update & render independent solo 180°-flipping rods
+    for (const s of solos) {
+      if (s.nextEdge < 0) {
+        drawFlatEdge(s.graph, s.edge, 0);
+        if (!reducedMotion) {
+          s.waitT -= dt;
+          if (s.waitT <= 0) {
+            const adj = s.graph.edgeAdj[s.edge];
+            if (adj.length) {
+              s.nextEdge = adj[Math.floor(Math.random() * adj.length)];
+              s.flipT = 0;
+              s.flipDur = 0.42 + Math.random() * 0.34;
+            } else {
+              s.waitT = 1.0;
+            }
+          }
         }
-
-        // Rotate rod in cluster's 3D frame, then place at its walking world position
-        const [paX, paY, paZ] = rot3(mx0 - hx, my0 - hy, mz0 - hz, rotX, rotY, rotZ);
-        const [pbX, pbY, pbZ] = rot3(mx0 + hx, my0 + hy, mz0 + hz, rotX, rotY, rotZ);
-
-        const pA = project(segOx + paX, segOy + paY, segOz + paZ, fov);
-        const pB = project(segOx + pbX, segOy + pbY, segOz + pbZ, fov);
-        if (!pA || !pB) continue;
-
-        const avgDz = (pA[2] + pB[2]) * 0.5;
-        const depthFade = Math.max(0.24, Math.min(1, 1.42 - avgDz / 13.0));
-        // Slightly darker & more visible, still airy and institutional on pure white
-        const formBoost = 1.0 - arch * 0.22;
-        const alpha = 0.245 * depthFade * formBoost * opacityScale;
-
-        ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
-        ctx.lineWidth = (1.28 - arch * 0.18) * (0.82 + depthFade * 0.26);
-        ctx.beginPath();
-        ctx.moveTo(pA[0], pA[1]);
-        ctx.lineTo(pB[0], pB[1]);
-        ctx.stroke();
-
-        // Crisp subtle vertex lock dots when closed into the new geometric form
-        if (arch < 0.22 && i < 18) {
-          const dotAlpha = (1 - arch / 0.22) * 0.29 * depthFade * opacityScale;
-          ctx.fillStyle = `rgba(17, 20, 24, ${dotAlpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(pA[0], pA[1], 1.45, 0, tau);
-          ctx.fill();
+      } else {
+        if (!reducedMotion) {
+          s.flipT += dt / s.flipDur;
+          if (s.flipT >= 1) {
+            s.edge = s.nextEdge;
+            s.nextEdge = -1;
+            s.waitT = 0.12 + Math.random() * 0.65;
+            drawFlatEdge(s.graph, s.edge, 0);
+            continue;
+          }
         }
+        renderFlipBetween(s.graph, s.edge, s.nextEdge, s.flipT);
       }
     }
   }
@@ -446,7 +601,8 @@ export function mountGeometricBg(canvas, opts = {}) {
 
   return () => {
     cancelAnimationFrame(raf);
-    window.removeEventListener('resize', resize);
+    clearTimeout(resizeTimer);
+    window.removeEventListener('resize', onResize);
     window.removeEventListener('pointermove', onMove);
   };
 }
