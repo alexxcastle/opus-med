@@ -98,10 +98,11 @@ export class UI {
       const parts = n.pts ? [(st.part[n.id] || []).filter(Boolean).length, G.w.targets(n.pts).length] : n.rim ? [st.bites[n.id]?.length || 0, n.n] : null;
       $('c_h').textContent = n.how + (parts && parts[1] > 1 && parts[0] ? ` ${parts[0]} of ${parts[1]} done.` : '');
       $('c_w').textContent = n.why;
-      // passi senza una linea guida specifica: lo diciamo, invece di attribuirli a una fonte che non li tratta
-      const s = proc.SRC[n.src], cs = $('c_s');
-      cs.textContent = s ? 'Source: ' + s.n : 'Standard operative practice, no single guideline';
-      if (s) cs.href = s.u; else cs.removeAttribute('href');
+      // ogni passo ha una fonte pubblicata; alcuni ne hanno due
+      [['c_s', n.src], ['c_s2', n.src2]].forEach(([id, k], i) => {
+        const s = proc.SRC[k], a = $(id); a.hidden = !s;
+        if (s) { a.textContent = (i ? 'Also: ' : 'Source: ') + s.n; a.href = s.u; }
+      });
     }
     const tb = $('tray');
     if (this.tk !== G.tray.join()) {
@@ -279,7 +280,7 @@ export class UI {
     }));
     $('e_u').previousElementSibling.hidden = !r.sut.length;
     $('e_w').textContent = r.worst.length ? 'To review: ' + r.worst.map(low).join(', ') + '.' : 'No serious complications.';
-    this.shareTxt = `${proc.shareVerb(r.from)}\n${proc.clockMetricLabel} ${r.isch}, precision ${r.prec}%, complications ${r.comp}, patients lost ${r.dead}.\n${s} points out of 100 as ${r.mode === 'guida' ? 'a resident' : 'chief surgeon'}.`;
+    this.shareTxt = `${proc.shareVerb(r.from)}\n${proc.clockMetricLabel} ${r.isch}, precision ${r.prec}%, complications ${r.comp}, patients lost ${r.dead}.\n${s} points out of 100 as ${r.mode === 'guida' ? 'a resident' : 'chief surgeon'}.\nhttps://opusmed.app/?case=${proc.id}`;
     $('d_end').showModal();
   }
 }

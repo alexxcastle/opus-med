@@ -13,6 +13,13 @@ const SRC = {
   MEL: { n: 'Meloro et al., Subclavian steal after subclavian flap aortoplasty, J Vasc Surg Cases 2023', u: 'https://doi.org/10.1016/j.jvscit.2023.101409' },
   FOX: { n: 'Fox et al., Paradoxical hypertension after coarctation repair, Ann Thorac Surg 1980', u: 'https://doi.org/10.1016/s0003-4975(10)61651-7' },
   XJT: { n: 'Extended resection for coarctation in infants, JTCVS Techniques 2020', u: 'https://doi.org/10.1016/j.xjtc.2020.05.005' },
+  TCH: { n: 'Texas Children’s Hospital, Aortic coarctation and interrupted aortic arch', u: 'https://www.texaschildrens.org/sites/default/files/uploads/documents/heart/Aortic%20Coarctation%20and%20Interrupted%20Aortic%20Arch.pdf' },
+  CHE: { n: 'Chengode & Menon, Anaesthesia for neonatal cardiac surgery, Ann Card Anaesth 2007', u: 'https://doi.org/10.4103/0971-9784.37947' },
+  LAM: { n: 'Lamba et al., Near-infrared spectroscopy during the Blalock-Taussig shunt, Ann Card Anaesth 2020', u: 'https://doi.org/10.4103/aca.aca_138_18' },
+  MAR: { n: 'Margarint et al., Neonatal severe aortic coarctation: case report and review, Life 2025', u: 'https://doi.org/10.3390/life15010123' },
+  DAS: { n: 'Das & Narayan, Surgical repair for coarctation of the aorta, CTSNet 2020', u: 'https://doi.org/10.25373/ctsnet.12465818' },
+  DHA: { n: 'Dharmapuram et al., End-to-side repair of coarctation in neonates and infants, Ann Pediatr Cardiol 2018', u: 'https://doi.org/10.4103/apc.apc_5_18' },
+  JAR: { n: 'Jarral et al., A simple technique to control anastomotic suture line bleeding, Ann Thorac Surg 2010', u: 'https://doi.org/10.1016/j.athoracsur.2009.10.069' },
   OMS: { n: 'WHO, Surgical Safety Checklist', u: 'https://www.who.int/teams/integrated-health-services/patient-safety/research/safe-surgery' },
 };
 
@@ -26,6 +33,7 @@ const FAIL = {
   nerve: { sev: 2, t: 'Recurrent nerve palsy', m: 'You worked around the ductus without finding the nerve that loops under it. The baby will have a hoarse cry and trouble feeding.' },
   duct_open: { sev: 3, t: 'Ductal hemorrhage', m: 'You cut a ductus that was still connected to both the aorta and the pulmonary artery. Tie it on both sides first.' },
   act: { sev: 3, out: 'A clot formed under the clamps and the baby lost the circulation to the legs.', t: 'Clamped without heparin', m: 'Blood stood still between two clamps with no heparin on board. Give it, then confirm the ACT.' },
+  pge_early: { sev: 2, t: 'Prostaglandin stopped too early', m: 'The ductus was still feeding the lower body, and it started to close. Keep the infusion running until the cross-clamp is on.' },
   clamp: { sev: 3, t: 'Aortic hemorrhage', m: 'You opened the aorta before both clamps were on. A newborn has about 300 mL of blood in total.' },
   duct_in: { sev: 2, t: 'Ductus still open behind the clamps', m: 'The ductus keeps filling the segment you are about to open. Tie and divide it first.', bl: 80 },
   monitor: { sev: 2, t: 'Lower body not monitored', m: 'You started without looking at the perfusion below the clamp. Check leg pressure and NIRS as soon as the clamps are on.' },
@@ -45,7 +53,7 @@ const FAIL = {
 const E = 'tech:eeea', F = 'tech:flap';
 const ACTIONS = [
   // ---- Phase 0
-  R('temp', 0, 'Anesthesia', 'drift', { t: 'Let the temperature drift', how: 'Ask for mild cooling, 34 to 35 °C.', why: 'A slightly cool spinal cord tolerates the clamp better. No device is needed: a newborn cools by itself.', src: 'STD', min: 2 }),
+  R('temp', 0, 'Anesthesia', 'drift', { t: 'Let the temperature drift', how: 'Ask for mild cooling, 34 to 35 °C.', why: 'Mild cooling is one of the ways to protect the spinal cord. Small infants cool down by themselves in the room.', src: 'TCH', src2: 'CHE', min: 2 }),
   { id: 'cute', ph: 0, type: 'trace', tool: ['bisturi'], path: 'cut', tol: .7, t: 'Incise the skin', how: 'Scalpel. Left side of the chest, along the ribs, below the tip of the scapula.', why: 'From the left side the arch, the coarctation and the ductus are all within reach, without bypass.', src: 'KUM', cam: 'coa_skin', min: 2 },
   { id: 'muscoli', ph: 0, type: 'trace', tool: ['bovie'], path: 'cut', tol: .75, req: ['cute'], t: 'Open the chest wall', how: 'Cautery. Down to the fourth intercostal space, moving the large muscles aside rather than cutting them.', why: 'Sparing the muscles lowers the risk of scoliosis as the child grows.', src: 'KUM', cam: 'coa_skin', min: 5 },
   { id: 'retr', ph: 0, type: 'place', tool: ['divtor'], pts: 'retr', tol: 1.7, req: ['muscoli'], t: 'Spread the ribs', how: 'Rib spreader, in the middle of the incision. Open it slowly.', why: 'Newborn ribs bend, but they also break.', src: 'KUM', cam: 'coa_skin', min: 2 },
@@ -58,12 +66,12 @@ const ACTIONS = [
 
   // ---- Phase 2
   R('eparina', 2, 'Anesthesia', 'eparina', { req: ['lacci'], opt: [['35 U', 0], ['350 U', 1], ['3,500 U', 0]], t: 'Give heparin', how: 'The baby weighs 3.5 kg. Dose: 100 U/kg.', why: 'Given at least three minutes before the clamp.', src: 'SAL', bad: '100 U/kg × 3.5 kg = 350 U.', min: 3 }),
-  R('act', 2, 'Anesthesia', 'act', { req: ['eparina'], t: 'Check the ACT', how: 'Wait for more than 200 seconds.', why: 'It proves the heparin reached the blood.', src: 'STD', min: 1 }),
+  R('act', 2, 'Anesthesia', 'act', { req: ['eparina'], t: 'Check the ACT', how: 'Wait for more than 200 seconds.', why: 'It shows the heparin is working. 200 seconds is the target used in infant shunt surgery with the same dose.', src: 'LAM', min: 1 }),
   { id: 'dotto', ph: 2, type: 'place', tool: ['seta'], pts: 'dotto', tol: .7, req: ['lacci', ['vago', 'nerve']], t: 'Tie the ductus arteriosus', how: '2-0 silk. One tie at the pulmonary end, one at the aortic end, clear of the nerve.', why: 'It is tied just before or just after the clamps go on: until now it may have been feeding the legs.', src: 'KUM', cam: 'coa_iso', min: 2 },
-  R('pge', 2, 'Anesthesia', 'pge', { req: ['dotto'], t: 'Stop the prostaglandin', how: 'Ask anesthesia to stop the infusion.', why: 'It was keeping the ductus open. The ductus is tied, so it only lowers the pressure now.', src: 'STD', min: 1 }),
   { id: 'clamp_p', ph: 2, type: 'place', tool: ['vclamp'], pts: 'clampP', tol: .95, req: [['act', 'act'], 'dotto'], t: 'Proximal clamp', how: 'Vascular clamp across the arch, taking the left carotid and subclavian with it.', why: 'The first branch of the arch stays open: it feeds the right arm and the brain.', src: 'KAU', cam: 'coa_arch', min: 1,
     alt: { flap: { how: 'Vascular clamp across the arch, between the left carotid and the left subclavian.', why: 'Both carotids keep flowing. The clamp only excludes the segment you will open.', src: 'BAR' } } },
   { id: 'clamp_d', ph: 2, type: 'place', tool: ['vclamp'], pts: 'clampD', tol: .95, req: [['act', 'act'], 'clamp_p'], t: 'Distal clamp', how: 'Vascular clamp on the descending aorta, well below the ductus.', why: 'Leave room for a long suture line.', src: 'KUM', cam: 'coa_desc', min: 1 },
+  R('pge', 2, 'Anesthesia', 'pge', { req: [['dotto', 'pge_early'], 'clamp_p'], t: 'Stop the prostaglandin', how: 'The aorta is clamped: ask anesthesia to stop the infusion.', why: 'It was keeping the ductus open. It runs until the cross-clamp goes on, not a minute less.', src: 'CHE', min: 1 }),
   R('nirs', 2, 'Anesthesia', 'nirs', { req: ['clamp_d'], t: 'Check the lower body', how: 'Ask for leg pressure and NIRS below the clamp.', why: 'The spinal cord lives on collaterals now. In the STS database no newborn or child out of 973 had a cord injury, with short clamp times.', src: 'UNG', min: 1 }),
   { id: 'dotto_t', ph: 2, type: 'trace', tool: ['forbici'], path: 'dottoCut', tol: .6, req: ['clamp_d', ['dotto', 'duct_open']], t: 'Divide the ductus', how: 'Scissors, between the two ties.', why: 'It frees the aorta, which can now be moved up.', src: 'KUM', cam: 'coa_iso', min: 1 },
 
@@ -82,22 +90,21 @@ const ACTIONS = [
   { id: 'an_fl', ph: 3, type: 'suture', tool: ['p70', 'p60'], rim: 'leaf', n: 14, start: 'back', tol: .8, iff: F, req: [['apri', 'short'], ['gira', 'tension']], t: 'Sew the flap in place', how: '7-0 Prolene. From the lower tip, up one side and down the other. Fourteen stitches.', why: 'In one series, 11% needed another procedure for repeat narrowing.', src: 'BAR', cam: 'coa_iso', min: 9 },
 
   // ---- Phase 4
-  { id: 'flush', ph: 4, type: 'place', tool: ['siringa'], pts: 'flush', tol: .9, req: ['an_ao', 'an_fl'], t: 'Flush and de-air', how: 'Heparin saline into the last gap of the suture line, then tie the knot.', why: 'No bubbles for the spinal cord or the kidneys.', src: 'STD', cam: 'coa_iso', min: 1 },
+  { id: 'flush', ph: 4, type: 'place', tool: ['siringa'], pts: 'flush', tol: .9, req: ['an_ao', 'an_fl'], t: 'Flush and de-air', how: 'Heparin saline into the last gap of the suture line, then tie the knot.', why: 'The air has to leave the aorta before the clamps come off.', src: 'XJT', cam: 'coa_iso', min: 1 },
   { id: 'un_d', ph: 4, type: 'place', tool: ['mano', 'vclamp'], pts: 'clampD', tol: 1.1, req: [['an_ao', 'open_sut'], ['an_fl', 'open_sut'], ['flush', 'air']], t: 'Release the distal clamp first', how: 'By hand. Open it slowly and look at the suture line.', why: 'Back-bleeding clears the air and tests the suture at low pressure.', src: 'KUM', cam: 'coa_desc', min: 1 },
-  { id: 'un_p', ph: 4, type: 'place', tool: ['mano', 'vclamp'], pts: 'clampP', tol: 1.1, req: [['an_ao', 'open_sut'], ['an_fl', 'open_sut'], ['un_d', 'order']], t: 'Release the proximal clamp', how: 'By hand. Tell anesthesia before you do it.', why: 'The pressure can fall for a moment as the lower body fills again.', src: 'STD', cam: 'coa_arch', min: 1 },
+  { id: 'un_p', ph: 4, type: 'place', tool: ['mano', 'vclamp'], pts: 'clampP', tol: 1.1, req: [['an_ao', 'open_sut'], ['an_fl', 'open_sut'], ['un_d', 'order']], t: 'Release the proximal clamp', how: 'By hand. Tell anesthesia before you do it.', why: 'Clamping and releasing the aorta makes the circulation unstable: anesthesia has to be ready.', src: 'SAL', cam: 'coa_arch', min: 1 },
   R('grad', 4, 'Anesthesia', 'gradient', { req: ['un_p'], t: 'Measure the arm–leg gradient', how: 'Ask for right arm and leg pressures together.', why: 'A difference of 20 mmHg or more means the aorta is still narrow.', src: 'XJT', min: 1 }),
-  { id: 'sonda', ph: 4, type: 'place', tool: ['doppler'], pts: 'doppler', tol: 1, req: ['un_p', ['grad', 'gradient']], t: 'Doppler above and below', how: 'Doppler probe on the arch, then on the descending aorta.', why: 'The signal below should be as sharp as the one above.', src: 'STD', cam: 'coa', min: 1 },
-  R('protamina', 4, 'Anesthesia', 'protamine', { req: [['grad', 'gradient'], 'sonda'], opt: [['3.5 mg', 1], ['35 mg', 0], ['350 mg', 0]], t: 'Reverse the heparin', how: 'You gave 350 U. Dose: 1 mg per 100 U.', why: 'Slowly: protamine can drop the pressure.', src: 'SAL', bad: '350 U ÷ 100 = 3.5 mg.', min: 4 }),
+  R('protamina', 4, 'Anesthesia', 'protamine', { req: [['grad', 'gradient']], opt: [['3.5 mg', 1], ['35 mg', 0], ['350 mg', 0]], t: 'Reverse the heparin', how: 'You gave 350 U. Dose: 1 mg per 100 U.', why: 'Slowly: protamine can drop the pressure.', src: 'SAL', bad: '350 U ÷ 100 = 3.5 mg.', min: 4 }),
 
   // ---- Phase 5
-  { id: 'emostasi', ph: 5, type: 'place', tool: ['bovie'], pts: 'bleed', tol: 1, req: [['protamina', 'protamina']], t: 'Hemostasis', how: 'Cautery at low power, short touches. Loops come out.', why: 'Stay away from the nerves: heat travels.', src: 'STD', cam: 'coa', min: 4 },
-  { id: 'pleura_c', ph: 5, type: 'trace', tool: ['p60', 'p50'], path: 'pleura', tol: .8, req: ['emostasi'], t: 'Close the pleura over the aorta', how: '6-0 Prolene. A loose running suture.', why: 'It keeps the lung from sticking to the suture line.', src: 'STD', cam: 'coa', min: 3 },
-  { id: 'drenaggio', ph: 5, type: 'place', tool: ['drenaggio'], pts: 'dren', tol: 1.3, req: [['emostasi', 'hemo']], t: 'Place a chest drain', how: 'Drain. Behind the lung, out below the incision.', why: 'Watch its color after the first feed: milky fluid means a chyle leak.', src: 'STD', cam: 'coa', min: 2 },
-  R('gonfia', 5, 'Anesthesia', 'reinflate', { req: ['drenaggio'], t: 'Re-expand the lung', how: 'Retractor out, then ask for a slow, sustained breath.', why: 'Look for pink lung everywhere before you close.', src: 'STD', min: 1 }),
+  { id: 'emostasi', ph: 5, type: 'place', tool: ['bovie'], pts: 'bleed', tol: 1, req: [['protamina', 'protamina']], t: 'Hemostasis', how: 'Cautery at low power, short touches, away from the nerves. Loops come out.', why: 'Control the bleeding before the lung comes back up and hides the aorta.', src: 'MAR', cam: 'coa', min: 4 },
+  { id: 'pleura_c', ph: 5, type: 'trace', tool: ['p60', 'p50'], path: 'pleura', tol: .8, req: ['emostasi'], t: 'Close the pleura over the aorta', how: '6-0 Prolene. A loose running suture.', why: 'Teams differ here: some close it, others leave it open as a routine.', src: 'DAS', src2: 'DHA', cam: 'coa', min: 3 },
+  { id: 'drenaggio', ph: 5, type: 'place', tool: ['drenaggio'], pts: 'dren', tol: 1.3, req: [['emostasi', 'hemo']], t: 'Place a chest drain', how: 'Drain in the left side of the chest, out below the incision.', why: 'The chest is closed over a drain. Chylothorax, a lymph leak, follows about 3% of these repairs.', src: 'DAS', src2: 'MUR', cam: 'coa', min: 2 },
+  R('gonfia', 5, 'Anesthesia', 'reinflate', { req: ['drenaggio'], t: 'Re-expand the lung', how: 'Retractor out, then ask for a slow, sustained breath.', why: 'The collapsed lung is expanded before the chest is closed.', src: 'SAL', min: 1 }),
   R('conta', 5, 'Nurse', 'count', { req: ['drenaggio'], t: 'Sponge & instrument count', how: 'Before the ribs come together.', why: 'It is part of the WHO checklist.', src: 'OMS', min: 2 }),
-  { id: 'coste', ph: 5, type: 'place', tool: ['seta'], pts: 'coste', tol: 1.1, req: [['emostasi', 'hemo'], ['drenaggio', 'drain'], 'gonfia', ['conta', 'conta']], t: 'Bring the ribs together', how: '2-0 silk. Two stitches around the ribs, not too tight.', why: 'Overtight stitches fuse the ribs and bend the spine.', src: 'STD', cam: 'coa_skin', min: 3 },
-  { id: 'muscoli_c', ph: 5, type: 'trace', tool: ['p40', 'p50'], path: 'cut', tol: .8, req: ['coste'], t: 'Close the muscle layer', how: '4-0 Prolene. One running suture.', why: 'It seals the chest.', src: 'STD', cam: 'coa_skin', min: 4 },
-  { id: 'pelle', ph: 5, type: 'trace', tool: ['p50', 'p40'], path: 'cut', tol: .8, req: ['muscoli_c'], t: 'Close the skin', how: '5-0 Prolene. A fine intradermal suture.', why: 'In a few months the scar will be hard to find.', src: 'STD', cam: 'coa_skin', min: 4 },
+  { id: 'coste', ph: 5, type: 'place', tool: ['seta'], pts: 'coste', tol: 1.1, req: [['emostasi', 'hemo'], ['drenaggio', 'drain'], 'gonfia', ['conta', 'conta']], t: 'Bring the ribs together', how: '2-0 silk. Two stitches around the ribs, not too tight.', why: 'Go easy on the ribs: with a technique that spares them, no fused ribs were found years later.', src: 'MAR', src2: 'XJT', cam: 'coa_skin', min: 3 },
+  { id: 'muscoli_c', ph: 5, type: 'trace', tool: ['p40', 'p50'], path: 'cut', tol: .8, req: ['coste'], t: 'Close the muscle layer', how: '4-0 Prolene. One running suture.', why: 'The chest wall is closed layer by layer.', src: 'MAR', cam: 'coa_skin', min: 4 },
+  { id: 'pelle', ph: 5, type: 'trace', tool: ['p50', 'p40'], path: 'cut', tol: .8, req: ['muscoli_c'], t: 'Close the skin', how: '5-0 Prolene. A fine intradermal suture.', why: 'It is the last layer. The stitch stays inside the skin.', src: 'MAR', cam: 'coa_skin', min: 4 },
 ];
 
 const ORDERS = [
@@ -123,7 +130,7 @@ const TRAY = [
   ['laccio', 'pinza', 'forbici', 'bovie', 'aspira'],
   ['seta', 'vclamp', 'forbici', 'pinza', 'laccio', 'aspira'],
   ['forbici', 'pinza', 'p70', 'p60', 'seta', 'aspira'],
-  ['siringa', 'vclamp', 'p70', 'doppler', 'pinza', 'aspira'],
+  ['siringa', 'vclamp', 'p70', 'pinza', 'aspira'],
   ['bovie', 'p60', 'drenaggio', 'seta', 'p50', 'p40', 'aspira'],
 ];
 

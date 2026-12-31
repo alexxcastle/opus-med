@@ -4,9 +4,8 @@
 // con la decisione e un link firmato per cambiarla. Senza AI: chi inserisce un link resta in attesa, gli altri escono subito.
 // Per scrivere serve un account (vedi forum-auth.js): nome e qualifica arrivano da li', mai dal modulo.
 import crypto from 'node:crypto';
-import { LINK, currentUser, fail, hmac, line, ownerId, read, same, sameSite, text, update } from './_forum-store.js';
+import { LINK, NOTIFY_TO, currentUser, fail, hmac, line, ownerId, read, same, sameSite, text, update } from './_forum-store.js';
 import { REASONS, URGENT, judge } from './_forum-ai.js';
-import { NOTIFY_TO } from './hub.js';
 
 const KEY = 'forum/forum.json';
 const CATS = new Set(['general', 'clinical', 'ideas', 'help']);
@@ -26,7 +25,7 @@ const find = (d, id) => { for (const t of d.threads) { if (t.id === id) return t
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 async function mail(p, title, isReply, ai) {
-  if (!process.env.RESEND_API_KEY) return;
+  if (!process.env.RESEND_API_KEY || !NOTIFY_TO) return;
   const act = p.hidden ? 'show' : 'hide', url = `https://opusmed.app/api/forum?mod=${act}&id=${p.id}&sig=${hmac(`${act}:${p.id}`)}`;
   const why = ai?.decision === 'block' ? `The AI moderator blocked this post (${ai.reason.replace('_', ' ')}). Publish it anyway`
     : ai?.decision === 'urgent' ? 'The AI moderator thinks someone may be in danger. The post is not public and the writer was told to call emergency services. Publish it'

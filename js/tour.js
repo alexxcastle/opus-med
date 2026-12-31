@@ -96,7 +96,7 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
     {
       kicker: 'OPERATIVE STEP',
       title: 'Follow the clinical protocol',
-      body: 'Each card shows the required tool, maneuver, clinical rationale, and peer-reviewed source.',
+      body: 'Each card shows the required tool, maneuver, clinical rationale, and published source.',
       selector: '#card',
       prefer: 'left',
       pad: 8,

@@ -258,6 +258,7 @@
   .fb textarea { min-height: 150px; height: 100%; resize: none; }
   .send { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
   .send .status { flex: 1; }
+  .send { flex-wrap: wrap; } .send-note { flex: 1 0 100%; font-size: 13px; line-height: 1.4; color: var(--muted); } .send-note b { color: var(--ink); } .send-note a { color: inherit; }
   .field > span { font-size: 13.5px; font-weight: 600; } .field small { font-weight: 400; color: var(--muted); }
   .field .dropzone { margin-top: 6px; }
 
@@ -464,6 +465,7 @@
       </div>
       </div>
       <div class="send">
+        <p class="send-note"><b>No patient data, please.</b> Leave out names, dates, record numbers and faces, in the text and in the file. <a href="/privacy" target="_blank">Privacy</a></p>
         <button class="submit" type="submit" id="fb-btn">Send to OpusMed</button>
         <div id="fb-msg" class="status" role="status" aria-live="polite"></div>
       </div>
@@ -490,7 +492,7 @@
     <div>
       <section>
         <h3>What it is</h3>
-        <p>Opus Med is a source-available 3D surgical procedure simulator (free for non-commercial use). It is built around peer-reviewed clinical protocols, prerequisites, live physiological monitoring and anatomical 3D models, and runs in any desktop or mobile browser.</p>
+        <p>Opus Med is a source-available 3D surgical procedure simulator (free for non-commercial use). It is built around published clinical sources, prerequisites, live physiological monitoring and anatomical 3D models, and runs in any desktop or mobile browser.</p>
       </section>
       <section>
         <h3>What it is not</h3>
@@ -500,8 +502,8 @@
     <div>
       <section>
         <h3>License</h3>
-        <p>Free to use and study for non-commercial purposes, under <a href="https://github.com/alexxcastle/opus-med/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">PolyForm Noncommercial 1.0.0</a>. For commercial use, contact me.</p>
-        <p>Copyright &copy; 2026 Alex Castle</p>
+        <p>Free to use and study for non-commercial purposes, under <a href="https://github.com/alexxcastle/opus-med/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">PolyForm Noncommercial 1.0.0</a>. For commercial use, <a href="https://x.com/Alexxcastlee" target="_blank" rel="noopener noreferrer">contact me on X</a>.</p>
+        <p>Copyright &copy; 2026 Alex Castle · <a href="/privacy">Privacy</a></p>
       </section>
       <section>
         <h3>Source code</h3>
@@ -735,6 +737,9 @@
             progBar.style.width = pct + '%';
             btn.textContent = `Uploading attachment… ${pct}%`;
           },
+        }).catch((err) => {
+          console.warn('[opus-med/hub] upload:', err);
+          throw new Error('The file could not be uploaded. Please try again later, or send your message without it.');
         });
         payload.attachment = {
           pathname: blob.pathname,

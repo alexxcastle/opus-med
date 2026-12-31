@@ -1,6 +1,7 @@
 import { put } from '@vercel/blob';
 import { metric } from '@vercel/functions';
 import crypto from 'node:crypto';
+import { NOTIFY_TO, hubLimit, sameSite } from './_forum-store.js';
 
 const ALLOWED_ROLES = new Set([
   'attending_surgeon',
@@ -12,7 +13,6 @@ const ALLOWED_ROLES = new Set([
 ]);
 
 const ALLOWED_KINDS = new Set(['new_procedure', 'clinical_correction']);
-export const NOTIFY_TO = process.env.NOTIFY_EMAIL || 'castellani.alessandro99@gmail.com';
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function clean(v, max) {
@@ -38,8 +38,8 @@ function fmtBytes(bytes) {
 async function sendResendNotification(record, blobKey) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return { sent: false, reason: 'no_key' };
+  if (!NOTIFY_TO) return { sent: false, reason: 'no_recipient' };
 
-  const notifyTo = NOTIFY_TO;
   const fromAddr = process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>';
 
   let subject, text, html, replyTo;
@@ -94,7 +94,7 @@ async function sendResendNotification(record, blobKey) {
   }
 
   try {
-    const emailPayload = { from: fromAddr, to: [notifyTo], subject, text, html };
+    const emailPayload = { from: fromAddr, to: [NOTIFY_TO], subject, text, html };
     if (replyTo) emailPayload.reply_to = replyTo;
     const emailRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -137,6 +137,8 @@ export default async function handler(req, res) {
   if (!body || typeof body !== 'object') {
     return res.status(400).json({ error: 'Missing request body' });
   }
+
+  if (!sameSite(req)) return res.status(403).json({ error: 'Request not allowed.' });
 
   // Honeypot anti-spam trap: silently succeed for bots
   if (clean(body.website, 100)) {
@@ -213,6 +215,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    await hubLimit(type, req);
     await put(blobKey, JSON.stringify(record, null, 2), {
       access: 'private',
       contentType: 'application/json',
@@ -223,6 +226,10 @@ export default async function handler(req, res) {
     metric('opusmed.hub.duration_ms', performance.now() - startedAt, { type, outcome: 'success' });
     return res.status(200).json({ ok: true, id, emailed: !!mail.sent });
   } catch (err) {
+    if (err.status) {
+      metric('opusmed.hub.submission', 1, { type, role: roleTag, outcome: 'limited' });
+      return res.status(err.status).json({ error: err.message });
+    }
     console.error('[opus-med/api/hub] blob write failed:', err);
     metric('opusmed.hub.submission', 1, { type, role: roleTag, outcome: 'error' });
     metric('opusmed.hub.duration_ms', performance.now() - startedAt, { type, outcome: 'error' });

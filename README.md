@@ -2,7 +2,7 @@
 
 **Interactive 3D Surgical Procedure Simulator in the Browser**
 
-Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
+Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 — following published clinical sources, clinical prerequisites, live hemodynamics, and anatomical 3D models.
 
 - **Live 3D Simulator:** https://opusmed.app
 - **Community Hub, Updates & Clinical Feedback:** https://opusmed.app/hub
@@ -11,8 +11,8 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
   - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA, on-pump or off-pump*, 42 / 40 steps): https://opusmed.app/?case=cabg
   - Case 03 — Carotid Endarterectomy (*TEA with patch* or *eversion EEA*, 38 / 37 steps): https://opusmed.app/?case=carotid-cea
   - Case 04 — Femoro-Popliteal Bypass (*reversed saphenous vein, above or below the knee*, 40 steps): https://opusmed.app/?case=fempop-bypass
-  - Case 05 — Neonatal Coarctation Repair (*extended end-to-end* or *subclavian flap*, 35 steps): https://opusmed.app/?case=coarctation
-  - Case 06 — Pyloromyotomy (*open* or *laparoscopic*, 16 steps): https://opusmed.app/?case=pyloromyotomy
+  - Case 05 — Neonatal Coarctation Repair (*extended end-to-end* or *subclavian flap*, 34 steps): https://opusmed.app/?case=coarctation
+  - Case 06 — Pyloromyotomy (*open* or *laparoscopic*, 15 steps): https://opusmed.app/?case=pyloromyotomy
 - **Support Development:** https://buymeacoffee.com/alex.castle
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
@@ -51,7 +51,7 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
 
 - **Zero-build vanilla ES Modules** (`js/`) + **Three.js `0.187.0`** + **N8AO** ambient occlusion
 - **Custom WebGL shaders:** GPU blood heightfield simulation (`js/blood.js`), Beer-Lambert layered tissue rendering (`js/tissue.js`), articulated 3D surgical hand & instrument rig (`js/tools.js`, `js/grip.js`)
-- **Modular procedure registry:** `js/procedures/index.js` — each operation defines its clinical step graph, prerequisites, lethal errors, camera views, team orders, and peer-reviewed bibliography; vascular cases also declare their technique variants, clamp clock, ACT target and emergencies as data
+- **Modular procedure registry:** `js/procedures/index.js` — each operation defines its clinical step graph, prerequisites, lethal errors, camera views, team orders, and published bibliography; vascular cases also declare their technique variants, clamp clock, ACT target and emergencies as data
 - **Anatomical regions:** `js/scene.js` switches between the thorax and the procedural neck / leg / newborn chest / infant abdomen fields in `js/regions/`, built on first use from implicit surfaces (`js/iso.js`)
 - **Serverless backend (Vercel):**
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
@@ -84,13 +84,13 @@ The demo panel on `/hub` plays `assets/gameplay.mp4` with `assets/gameplay-poste
 - **Anatomical 3D models:** Derived from [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, licensed under [CC Attribution-Share Alike 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified meshes and derived data (`assets/anatomy-3d.json` and `assets/anatomy.json`) are shared under the same license.
 - **Hand skeleton:** WebXR Input Profiles (Amazon, MIT License).
 - **Rendering:** Three.js & N8AO.
-- **Clinical references:** Cited per step inside the simulator and in the in-app *Sources and credits* dialog (ACC/AHA, EACTS/MMCTS, ISHLT, ESVS, SVS, BJA Education, WHO). Steps with no single guideline behind them are labeled as standard operative practice.
+- **Clinical references:** Cited per step inside the simulator and in the in-app *Sources and credits* dialog (EACTS/MMCTS, ESVS, SVS, BJA Education, WHO and individual surgical papers). Every step links the published source it is based on.
 
 ---
 
 ## License
 
-**Free to use and study for non-commercial purposes. For commercial use, contact me.**
+**Free to use and study for non-commercial purposes. For commercial use, [contact me on X](https://x.com/Alexxcastlee).**
 
 This project is **source-available**: free for non-commercial use under [PolyForm Noncommercial 1.0.0](./LICENSE), with one extra condition: any public version or derivative must visibly show 'Based on OpusMed by Alex Castle' with a link to [opusmed.app](https://opusmed.app) (see [ATTRIBUTION.md](./ATTRIBUTION.md)).
 

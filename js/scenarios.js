@@ -38,7 +38,7 @@ export const COMPLICATIONS = [
     rates: { 'heart-transplant': [DISSECTION], cabg: [DISSECTION] },
     cases: ['heart-transplant', 'cabg'],
     techs: { cabg: ['on'] },
-    desc: 'Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.',
+    desc: 'The aortic wall splits where the cannula goes in. The arterial line has to move to the femoral or axillary artery, then the tear is repaired.',
   },
   {
     id: 'leak',
@@ -59,7 +59,7 @@ export const COMPLICATIONS = [
     },
     cases: ['heart-transplant', 'cabg'],
     techs: { cabg: ['on'] },
-    desc: 'Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.',
+    desc: 'Bleeding from the aortic suture line after reperfusion. The pump flow is turned down for a moment and an extra stitch goes in.',
   },
   {
     id: 'tee_crisis',
@@ -463,8 +463,6 @@ export function buildCrisisPack(procId) {
   const venCam = isCabg ? 'main' : 'low';
   const leakTarget = isCabg ? 'aorto' : 'root';
   const leakCam = isCabg ? 'aortotomy' : 'vessels';
-  const srcDissect = isCabg ? 'DEC' : 'DEC';
-  const srcTee = isCabg ? 'ACC' : 'LOU';
   const R = (id, ph, who, order, o) => ({ id, ph, type: 'request', who, order, crisis: true, ...o });
 
   const FAIL = {
@@ -488,23 +486,23 @@ export function buildCrisisPack(procId) {
       sev: 2,
       t: isCabg ? 'Proximal hood tore under pressure' : 'Aortic wall tore under pressure',
       m: isCabg
-        ? 'Stitching a pressurized proximal vein graft hood tears the aortic rim. Ask Perfusion to transiently drop MAP (~45 mmHg) before placing a 6-0 Prolene rescue stitch.'
-        : 'Stitching a pressurized ascending aorta tears the friable rim. Ask Perfusion to transiently drop MAP (~45 mmHg) before placing felt-pledgeted rescue stitches.',
+        ? 'Stitching a pressurized proximal vein graft hood tears the aortic rim. Ask Perfusion to turn the flow down before you place a 6-0 stitch.'
+        : 'Stitching a pressurized ascending aorta tears the friable rim. Ask Perfusion to turn the flow down before you place the stitch.',
       bl: 280,
     },
     leak_ignore: {
       sev: 2,
       t: 'Active anastomotic hemorrhage',
       m: isCabg
-        ? 'Blood is jetting from the proximal SVG–aortic anastomosis. Control the leak with transient hypotension and a 6-0 Prolene rescue stitch before moving on.'
-        : 'Blood is jetting from the aortic suture line. Control the leak with transient hypotension and felt-pledgeted stitches before moving on.',
+        ? 'Blood is jetting from the proximal SVG–aortic anastomosis. Have the pump flow turned down and place a 6-0 stitch before moving on.'
+        : 'Blood is jetting from the aortic suture line. Have the pump flow turned down and place an extra stitch before moving on.',
       bl: 240,
     },
     tee_air_wean: isCabg
       ? {
           sev: 3,
           t: 'Right ventricular ischemia & arrest',
-          m: 'You attempted to wean with active right coronary (RCA) air embolism on TEE. Raise MAP via Perfusion to flush the RCA, vent the aortic root, and verify resolution on repeat TEE first.',
+          m: 'You attempted to wean with active right coronary (RCA) air embolism on TEE. Have Perfusion raise the pressure to push the air through, vent the aortic root, and verify resolution on repeat TEE first.',
         }
       : {
           sev: 3,
@@ -515,7 +513,7 @@ export function buildCrisisPack(procId) {
       ? {
           sev: 2,
           t: 'Perioperative myocardial infarction',
-          m: 'TEE showed new anterior wall hypokinesia with ST elevation from LIMA graft spasm. Give IV nitroglycerin/papaverine via Anesthesia and confirm wall motion recovery on repeat TEE before weaning.',
+          m: 'TEE showed new anterior wall hypokinesia with ST elevation from LIMA graft spasm. Give nitroglycerin and papaverine and confirm wall motion recovery on repeat TEE before weaning.',
         }
       : {
           sev: 2,
@@ -528,10 +526,10 @@ export function buildCrisisPack(procId) {
     // --- 1. Iatrogenic Aortic Dissection from Cannulation / Plaque Fracture ---
     R('cr_ao_halt', phBypass, 'Perfusion', 'halt_ao', {
       iff: 'crisis:dissection',
-      t: 'Halt ascending line & switch to femoral/axillary',
-      how: 'Perfusion emergency: immediately stop ascending aortic line pressure and establish true-lumen femoral/axillary arterial return.',
-      why: 'Continuing flow through a malpositioned ascending cannula pressurizes the false lumen and causes fatal arch/coronary malperfusion.',
-      src: srcDissect,
+      t: 'Move the arterial line to the femoral or axillary artery',
+      how: 'Ask Perfusion to stop the flow through the ascending cannula and return the blood through the femoral or axillary artery.',
+      why: 'The new site has to feed the true lumen of the aorta, or the brain, heart and kidneys lose their blood supply. Echo is used to confirm it.',
+      src: 'SIN', src2: 'SHE',
       min: 4,
     }),
     {
@@ -544,10 +542,10 @@ export function buildCrisisPack(procId) {
       req: [['cr_ao_halt', 'diss_press']],
       iff: 'crisis:dissection',
       crisis: true,
-      t: 'Pledgeted repair of aortic intimal tear',
-      how: '4-0 Prolene with Teflon felt pledgets. Close the cannulation plaque-fracture tear and obliterate the entry flap.',
-      why: 'Once ascending pressure is off and true-lumen perfusion is established, pledgeted mattress sutures seal the entry site safely.',
-      src: srcDissect,
+      t: 'Repair the aortic tear on felt',
+      how: '4-0 Prolene on Teflon felt. Mattress stitches across the tear at the cannulation site.',
+      why: 'A short, localized tear can be sewn directly, and it is the quickest repair. A longer one needs a patch or a new segment of aorta.',
+      src: 'SIN',
       cam: 'vessels',
       min: 6,
     },
@@ -555,10 +553,10 @@ export function buildCrisisPack(procId) {
     // --- 2. Venous Suck-Down & Cannula Chatter ---
     R('cr_vol', phChatter, 'Perfusion', 'vol_bolus', {
       iff: 'crisis:suckdown',
-      t: 'Volume bolus & ease venous vacuum',
-      how: 'Ask Perfusion to add 500 mL volume to the venous reservoir and ease vacuum-assisted drainage.',
-      why: 'Low intravascular volume collapses the vena cava around the cannula ports, causing violent chatter and air entrainment.',
-      src: srcDissect,
+      t: 'Add volume',
+      how: 'Ask Perfusion to add volume to the circuit.',
+      why: 'Low blood volume is one of the listed causes of poor venous return, together with a badly placed cannula, an air lock and a kinked line.',
+      src: 'DEC',
       min: 1,
     }),
     {
@@ -574,8 +572,8 @@ export function buildCrisisPack(procId) {
       how: isCabg
         ? 'By hand. Pull back and rotate the two-stage atrial cannula slightly off the IVC wall.'
         : 'By hand. Reposition the IVC cannula 1 cm off the caval wall to clear the side holes.',
-      why: 'Caval wall impingement against the cannula basket triggers recurrent suck-down even after volume resuscitation.',
-      src: srcDissect,
+      why: 'When venous return is poor, repositioning the cannula helps most of the time.',
+      src: 'DEC',
       cam: venCam,
       min: 1,
     },
@@ -583,10 +581,10 @@ export function buildCrisisPack(procId) {
     // --- 3. Active Post-Unclamp Anastomotic Leak & Rescue Repair ---
     R('cr_hypo', phReperf, 'Perfusion', 'drop_map', {
       iff: 'crisis:leak',
-      t: 'Transiently lower arterial pressure',
-      how: 'Ask Perfusion to momentarily drop pump flow / MAP to ~45 mmHg so you can repair the aortic leak safely.',
-      why: 'Placing rescue stitches into a pressurized ascending aorta tears the tissue and widens the leak.',
-      src: srcDissect,
+      t: 'Turn the pump flow down',
+      how: 'Ask Perfusion to turn the flow down for a moment, then place your stitch.',
+      why: 'High pressure is what injures an aorta while it is being handled. Surgeons keep it low when they cannulate, clamp and sew it.',
+      src: 'SIN',
       min: 1,
     }),
     {
@@ -599,14 +597,14 @@ export function buildCrisisPack(procId) {
       req: [['cr_hypo', 'leak_tear']],
       iff: 'crisis:leak',
       crisis: true,
-      t: isCabg ? '6-0 Prolene rescue stitch on proximal SVG' : 'Pledgeted rescue stitch on aortic leak',
+      t: isCabg ? 'Rescue stitch on the vein graft' : 'Rescue stitch on the aortic suture line',
       how: isCabg
-        ? '6-0 Prolene. Place a delicate adventitial rescue stitch at the leaking proximal SVG–aortic hood without narrowing the graft ostium.'
-        : '4-0 or 5-0 Prolene with felt pledgets. Place a deep horizontal mattress stitch across the pulsatile aortic anastomotic jet.',
+        ? '6-0 Prolene. One extra stitch where the vein joins the aorta.'
+        : '4-0 or 5-0 Prolene. One extra stitch across the bleeding point.',
       why: isCabg
-        ? 'Fine 6-0 Prolene under transient low MAP seals the proximal vein hood while preserving graft ostial diameter and TTF flow.'
-        : 'Felt pledgets distribute suture tension across friable aortic adventitia and achieve dry hemostasis without narrowing the lumen.',
-      src: srcDissect,
+        ? 'An extra stitch is how a bleeding coronary anastomosis was closed in the case cited here. 6-0 is the size used for the vein on the aorta.'
+        : 'In a published series of aortic root operations, all four patients reopened for bleeding at the anastomosis were treated with additional sutures.',
+      ...(isCabg ? { src: 'UME', src2: 'BAV' } : { src: 'BEN' }),
       cam: leakCam,
       min: 4,
     },
@@ -615,10 +613,10 @@ export function buildCrisisPack(procId) {
     ...(isCabg ? [
       R('cr_rca_map', phReperf, 'Perfusion', 'raise_map', {
         iff: 'crisis:tee_air',
-        t: 'Raise MAP (~85 mmHg) to flush RCA air',
-        how: 'Ask Perfusion to transiently elevate perfusion pressure (MAP ~85 mmHg) to drive microbubbles through the right coronary bed.',
-        why: 'Because the RCA ostium sits anteriorly when supine, aortic root air preferentially enters the RCA; higher coronary perfusion pressure flushes bubbles distally.',
-        src: srcTee,
+        t: 'Raise the perfusion pressure',
+        how: 'Ask Perfusion to raise the pressure for a few minutes.',
+        why: 'Air tends to go into the right coronary because it opens at the front of the aorta. Higher pressure pushes it through.',
+        src: 'NEZ', src2: 'SAR',
         min: 1,
       }),
     ] : []),
@@ -633,12 +631,12 @@ export function buildCrisisPack(procId) {
       crisis: true,
       t: isCabg ? 'Vent aortic root & clear RCA air' : 'Re-vent aortic root & clear LV air',
       how: isCabg
-        ? 'Aortic root vent. Aggressively vent the anterior ascending aorta to evacuate remaining bubbles feeding the RCA ostium.'
-        : 'Aortic root vent. Suction aggressively while filling the heart and shaking out bubbles trapped at the LV apex.',
+        ? 'Aortic root vent. Keep suction on the front of the ascending aorta.'
+        : 'Aortic root vent. Keep it on suction while the heart fills.',
       why: isCabg
-        ? 'Removing residual anterior root air stops recurrent embolization down the right coronary artery.'
-        : 'TEE detected residual mobile air pockets; ejecting before de-airing causes coronary air lock or stroke.',
-      src: srcTee,
+        ? 'The root vent takes out the air that is left, before it reaches a coronary.'
+        : 'The vent stays on suction until echo shows no more air. Pockets at the tip of the ventricle can be hard to reach.',
+      src: 'DEC',
       cam: 'vessels',
       min: 3,
     },
@@ -647,12 +645,12 @@ export function buildCrisisPack(procId) {
       iff: 'crisis:tee_air',
       t: isCabg ? 'Repeat TEE inferior/RV wall check' : 'Repeat TEE air clearance check',
       how: isCabg
-        ? 'Have Anesthesia re-check inferior/RV contractility and ST segments on TEE & ECG.'
-        : 'Have Anesthesia re-inspect the LV apex, LA roof, and aortic root on TEE.',
+        ? 'Ask Anesthesia to look at the right ventricle, the inferior wall and the ST segments again.'
+        : 'Ask Anesthesia to look for air again in the left atrium, at the tip of the ventricle and in the aortic root.',
       why: isCabg
-        ? 'Confirm resolution of RCA ischemia and wall motion recovery before weaning off bypass.'
-        : 'Confirm absence of mobile air microbubbles before transferring load off bypass.',
-      src: srcTee,
+        ? 'Air in a coronary causes arrhythmias, ST elevation and a weak heart. Make sure all three are gone before you wean.'
+        : 'Echo is the standard way to confirm that the air is out.',
+      src: isCabg ? 'SAR' : 'DEC',
       min: 1,
     }),
 
@@ -660,19 +658,19 @@ export function buildCrisisPack(procId) {
     R('cr_rv_drug', phReperf, 'Anesthesia', 'rv_rescue', {
       iff: 'crisis:tee_rv',
       opt: isCabg
-        ? [['Phenylephrine 200 mcg', 0], ['IV Nitroglycerin + Papaverine', 1], ['Esmolol 20 mg', 0]]
+        ? [['Phenylephrine 200 mcg', 0], ['IV nitroglycerin + papaverine on the graft', 1], ['Esmolol 20 mg', 0]]
         : [['Esmolol 20 mg', 0], ['Milrinone + Epinephrine', 1], ['0.9% Saline 1 L', 0]],
-      t: isCabg ? 'Relieve LIMA graft spasm (TEE-guided)' : 'Treat acute RV failure (TEE-guided)',
+      t: isCabg ? 'Relieve the mammary spasm' : 'Treat right ventricular failure',
       how: isCabg
-        ? 'TEE shows anterior wall hypokinesia with ST elevation from acute LIMA spasm. Choose the targeted arterial vasodilator.'
-        : 'TEE shows severe RV dilatation and functional TR. Choose the targeted inodilator/inotrope regimen.',
+        ? 'The front wall is barely moving and the ST segments are up: the mammary artery is in spasm. Choose what relaxes it.'
+        : 'Echo shows a dilated right ventricle and a leaking tricuspid valve. Choose the drugs that help it.',
       why: isCabg
-        ? 'Internal mammary arteries are prone to spasm; nitroglycerin and papaverine dilate the conduit and restore LAD flow, whereas alpha-agonists worsen spasm.'
-        : 'Milrinone lowers pulmonary vascular resistance while augmenting RV contractility; beta-blockers or blind fluid boluses worsen RV overdistension.',
+        ? 'Nitroglycerin into the vein and papaverine on the artery are both published treatments for this spasm. Vasoconstrictors are one of its causes.'
+        : 'Milrinone lowers the resistance in the lungs and strengthens the heartbeat. Epinephrine adds strength and pressure.',
       bad: isCabg
-        ? 'That worsens LIMA conduit ischemia. You need targeted arterial vasodilation: IV Nitroglycerin + Papaverine.'
-        : 'That worsens acute right ventricular failure. You need pulmonary vasodilation plus inotropy: Milrinone + Epinephrine.',
-      src: srcTee,
+        ? 'That does not relax the artery. You need vasodilators: nitroglycerin and papaverine.'
+        : 'That does not help a failing right ventricle. It needs lower resistance in the lungs and more strength: milrinone and epinephrine.',
+      ...(isCabg ? { src: 'VYA', src2: 'BAI' } : { src: 'ANA' }),
       min: 2,
     }),
     R('cr_tee_rv_ok', phReperf, 'Anesthesia', 'tee_recheck', {
@@ -680,12 +678,12 @@ export function buildCrisisPack(procId) {
       iff: 'crisis:tee_rv',
       t: isCabg ? 'Repeat TEE anterior wall & TTF check' : 'Repeat TEE ventricular check',
       how: isCabg
-        ? 'Have Anesthesia re-assess anterior wall motion on TEE and ST-segment normalization.'
-        : 'Have Anesthesia re-assess RV systolic excursion (TAPSE) and tricuspid regurgitation on TEE.',
+        ? 'Ask Anesthesia to look at the front wall and the ST segments again.'
+        : 'Ask Anesthesia to look again at the size of the right ventricle, its free wall and the tricuspid valve.',
       why: isCabg
-        ? 'Confirm LIMA–LAD perfusion and anterior wall recovery before transferring load off bypass.'
-        : 'Confirm hemodynamic recovery on TEE before weaning from cardiopulmonary bypass.',
-      src: srcTee,
+        ? 'This spasm can come back, and it can end in collapse or ventricular fibrillation. Make sure it is gone before you wean.'
+        : 'Right ventricular failure is the most common reason a transplanted heart cannot come off bypass.',
+      src: isCabg ? 'VYA' : 'ANA',
       min: 1,
     }),
   ];
@@ -693,10 +691,10 @@ export function buildCrisisPack(procId) {
   // Dynamic emergency voice orders (shown in team popups only while their crisis is active)
   const ORDERS = {
     Perfusion: [
-      ['halt_ao', 'Halt aortic line → femoral/axillary', 'dissection'],
-      ['vol_bolus', 'Volume bolus (500 mL) + ease vacuum', 'suckdown'],
-      ['drop_map', 'Lower MAP (~45 mmHg) for repair', 'leak'],
-      ...(isCabg ? [['raise_map', 'Raise MAP (~85 mmHg) to flush RCA', 'tee_air']] : []),
+      ['halt_ao', 'Arterial line to femoral/axillary', 'dissection'],
+      ['vol_bolus', 'Add volume', 'suckdown'],
+      ['drop_map', 'Turn the pump flow down', 'leak'],
+      ...(isCabg ? [['raise_map', 'Raise the perfusion pressure', 'tee_air']] : []),
     ],
     Anesthesia: [
       ['rv_rescue', isCabg ? 'Relieve LIMA spasm (vasodilator)' : 'RV failure rescue (inodilator)', 'tee_rv'],
@@ -705,12 +703,12 @@ export function buildCrisisPack(procId) {
   };
 
   const SAY = {
-    cr_ao_halt: 'Ascending line off! True-lumen femoral/axillary return established — line pressure normal, flap stabilized.',
-    cr_vol: '500 mL crystalloid into the reservoir and vacuum eased — check the venous cannula position.',
-    cr_hypo: 'Flow down transiently, MAP at 45 mmHg. Place your rescue stitch now.',
-    cr_rca_map: 'Perfusion pressure raised to 85 mmHg — flushing air bubbles through the right coronary bed.',
+    cr_ao_halt: 'Ascending line off, new arterial line running. Echo shows flow in the true lumen.',
+    cr_vol: 'Volume is in. Now check the position of the venous cannula.',
+    cr_hypo: 'Flow is down and the pressure is low. Place your stitch now.',
+    cr_rca_map: 'Perfusion pressure is up. That should push the air through the right coronary.',
     cr_rv_drug: isCabg
-      ? 'IV nitroglycerin and papaverine running. LIMA pedicle dilating and ST elevation easing.'
+      ? 'Nitroglycerin is running and papaverine is on the graft. The ST segments are coming down.'
       : 'Milrinone and low-dose epinephrine running. PA pressures easing and RV wall motion improving.',
     cr_tee_air_ok: isCabg
       ? 'Repeat TEE: Inferior wall and RV contractility recovered, ST segments back to baseline. Cleared to wean.'

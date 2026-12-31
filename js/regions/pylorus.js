@@ -70,7 +70,6 @@ export class Pylorus extends Region {
     this.add('tubo', pipe([[.5, 2, 0], [1.6, 2.2, .6], [3.2, 1.0, 1.8], [6, .2, 4], [14, -2, 8]].map(([x, y, z]) => V(x + UMB[0], y + 1.6, z + UMB[1])), .16, MAT.clear, 60, 10), 'none');
     this.ps = PORTS.map((p, i) => { const g = new THREE.Group(); for (const d of [-.12, .12]) g.add(pipe([[-.2, -.02, d], [0, .10, d], [.2, -.02, d]], .03, MAT.prolene, 10, 6)); return this.add('ps' + i, g, 'none'); });
     // divaricatore autostatico piccolo
-    this.add('ret', this.weitlaner(this.c, 1, .42), 'metal');
   }
 
   setVariant(v) { this.variant = v; this.lap = v === 'lap'; this.c.mark = this.lap ? 0 : 1; if (this.lazyExt) { this.lazyExt(); this.lazyExt = null; } this.dirty = 1; }
@@ -79,7 +78,6 @@ export class Pylorus extends Region {
   targets(k) {
     const on = (x, z, d) => this.on(x, z, d);
     switch (k) {
-      case 'retr': return [V(this.c.X(0, 0), this.skinY(0, 0), this.c.Z(0, 0))];
       case 'presa': return this.lap ? [on(-2.75, .1)] : [on(.2, 0).add(V(0, -DROP, 0))];
       case 'vena': return [on(-1.92, .05, .08)];
       case 'apri': return [-.95, .15, 1.25].map(x => on(x, mid(x), .02));
@@ -101,12 +99,12 @@ export class Pylorus extends Region {
 
   sync(st, D, part, tr) {
     const S = (k, v) => this.show(k, v), lap = this.lap, was = this.scope; this.scope = lap && D('porti') && !D('sgonfia') ? 1 : 0; if (was !== this.scope) { this.dirty = 1; this.gd = 1; }
-    if (!lap) { this.cutState(this.c, D, tr, 'cute', D('retr'), 'pelle'); if (tr('muscoli_c') > 0 || D('muscoli_c')) this.c.tb = 0; this.c.cau = D('muscoli'); } else { this.c.front = -1.3; this.c.close = -1.4; this.c.ts = this.c.tb = 0; }
+    if (!lap) { this.cutState(this.c, D, tr, 'cute', D('muscoli'), 'pelle'); if (tr('muscoli_c') > 0 || D('muscoli_c')) this.c.tb = 0; this.c.cau = D('muscoli'); } else { this.c.front = -1.3; this.c.close = -1.4; this.c.ts = this.c.tb = 0; }
     this.tg.del = lap || D('presa') && !D('riponi') ? 1 : 0; this.tg.infl = lap && D('gas') && !D('sgonfia') ? 1 : 0;
-    const vis = lap ? this.scope : D('retr') && !D('muscoli_c'), C = st.crises || {}, inc = C.py_incomplete === 'active' && !D('cr_spread'), full = D('apri') && !inc, ext = D('cr_spread'), some = D('apri') || part('apri', 0);
+    const vis = lap ? this.scope : D('muscoli') && !D('muscoli_c'), C = st.crises || {}, inc = C.py_incomplete === 'active' && !D('cr_spread'), full = D('apri') && !inc, ext = D('cr_spread'), some = D('apri') || part('apri', 0);
     S('p0', vis && !some); S('p1', vis && some && !full); S('p2', vis && full && !ext); S('p3', vis && full && ext); S('m1', vis && some && !full); S('m2', vis && full); S('vene', vis);
     const pf = C.py_perf; S('buco', vis && pf === 'active' && !D('cr_pf_fix')); S('ppt', vis && D('cr_pf_fix') && !D('cr_pf_om')); S('omen', vis && D('cr_pf_om'));
-    for (const n of this.cave) S(n, this.scope); S('presaL', this.scope && D('presa')); S('ret', !lap && D('retr') && !D('muscoli_c') && !(tr('muscoli_c') > 0));
+    for (const n of this.cave) S(n, this.scope); S('presaL', this.scope && D('presa'));
     this.skin.visible = !this.scope; this.drape.visible = !this.scope; for (const t of this.towels) t.visible = !this.scope; for (const g of this.gauze) g.visible = !this.scope && (D('muscoli') || D('porto'));
     const out = lap && !this.scope && !D('sgonfia'); this.tr.forEach((g, i) => S('tr' + i, out && (i ? part('porti', i - 1) : D('porto')))); S('tubo', out && D('gas')); this.ps.forEach((g, i) => S('ps' + i, lap && part('pelle', i)));
     for (const [id, k, ok] of [['incidi', 'mio', !some], ['cr_ext', 'estendi', !ext]]) { const f = D(id) ? 1 : tr(id), on = !!(vis && ok && f > 0), key = 'ln_' + id; if (on && !this.o[key]) this.add(key, pipe(this.path(k), .05, this.cutMat ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.12, .006, .006), roughness: .25, clearcoat: 1 }), 60, 6), 'none'); const m = this.o[key]; if (m) { m.visible = on; m.geometry.setDrawRange(0, Math.floor(60 * f) * 36); } }

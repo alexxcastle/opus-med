@@ -1,5 +1,6 @@
 import { handleUpload } from '@vercel/blob/client';
 import { metric } from '@vercel/functions';
+import { fail, hubLimit, sameSite } from './_forum-store.js';
 
 const MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 
@@ -34,8 +35,11 @@ export default async function handler(req, res) {
           cleanPath.includes('..') ||
           cleanPath.length > 240
         ) {
-          throw new Error('Invalid attachment path.');
+          throw fail(400, 'Invalid attachment path.');
         }
+        // solo la richiesta del permesso parte dal browser; l'avviso di fine caricamento arriva da Vercel
+        if (!sameSite(req)) throw fail(403, 'Request not allowed.');
+        await hubLimit('upload', req);
 
         return {
           maximumSizeInBytes: MAX_BYTES,
@@ -58,6 +62,6 @@ export default async function handler(req, res) {
     console.error('[opus-med/api/hub-upload] error:', err);
     metric('opusmed.hub.upload', 1, { outcome: 'error' });
     metric('opusmed.hub.upload_duration_ms', performance.now() - startedAt, { outcome: 'error' });
-    return res.status(400).json({ error: err?.message || 'Upload authorization failed.' });
+    return res.status(err?.status || 400).json({ error: err?.message || 'Upload authorization failed.' });
   }
 }

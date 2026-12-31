@@ -37,7 +37,7 @@ body.scope:not(.menu)::before{content:"";position:fixed;inset:0;z-index:3;pointe
 #clk span{font-size:14px;color:var(--soft);padding-bottom:6px}#clk b{font-size:46px;line-height:.95;font-weight:700;font-stretch:80%;font-variant-numeric:tabular-nums;color:var(--ink)}
 #clk i{grid-column:1/-1;height:6px;margin-top:8px;border-radius:3px;background:#ffffff26;overflow:hidden}#clk u{display:block;height:100%;width:0;background:var(--bianco)}#clk.hot b{color:var(--art)}#clk.hot u{background:var(--art)}
 #pha{padding:0 2px}#pha span{font-size:15px;font-weight:600;color:var(--ink);text-shadow:0 1px 4px #000a}#pha ol{list-style:none;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}#pha li{height:5px;border-radius:3px;background:#ffffff33;overflow:hidden}#pha li::before{content:"";display:block;height:100%;width:var(--p,0%);background:#ffffff}
-#card{padding:14px 16px;background:#eef4f3;color:#0b2a33;border-radius:8px}#card.crisis{background:#fff3f1;color:#4a0e0a;border-left:4px solid #ff5a48;box-shadow:0 8px 26px rgba(165,31,20,0.28)}#card.crisis h2{color:#a51f14}#card.crisis #c_w{color:#7c241d}#card h2{font-size:21px;line-height:1.15;font-weight:700}#c_h{margin-top:6px;font-size:16px;line-height:1.4}#c_w{margin-top:8px;font-size:14.5px;line-height:1.4;color:#355962}#card a{display:inline-block;margin-top:8px;font-size:13px;color:#0c5a70;text-underline-offset:2px}
+#card{padding:14px 16px;background:#eef4f3;color:#0b2a33;border-radius:8px}#card.crisis{background:#fff3f1;color:#4a0e0a;border-left:4px solid #ff5a48;box-shadow:0 8px 26px rgba(165,31,20,0.28)}#card.crisis h2{color:#a51f14}#card.crisis #c_w{color:#7c241d}#card h2{font-size:21px;line-height:1.15;font-weight:700}#c_h{margin-top:6px;font-size:16px;line-height:1.4}#c_w{margin-top:8px;font-size:14.5px;line-height:1.4;color:#355962}#card a{display:block;margin-top:8px;font-size:13px;line-height:1.35;color:#0c5a70;text-underline-offset:2px}#card a+a{margin-top:4px}#card a[hidden]{display:none!important}
 #help{justify-self:end;font-size:15px}
 #views{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#views button{font-size:14px;padding:4px 12px}#hud #views button[aria-pressed=true]{background:#eef4f3;color:#0b2a33;border-color:#eef4f3;font-weight:650}
 /* barra strumenti */
@@ -294,7 +294,7 @@ body:not(.menu):not(.boot) .s-case{color:#0d4a5a}
  #card{position:fixed;left:8px;right:8px;bottom:calc(134px + env(safe-area-inset-bottom,0px));padding:8px 11px;border-radius:9px;z-index:5}
  .touch #card:not(.open),.touch #views{right:104px}
  #card.open{z-index:12}
- #card h2{font-size:15.5px;line-height:1.2}#c_h{font-size:13px;line-height:1.32;margin-top:3px}#c_w,#card a{display:none}#card.open #c_w{display:block;font-size:12.5px}#card.open a{display:inline-block;font-size:12px}
+ #card h2{font-size:15.5px;line-height:1.2}#c_h{font-size:13px;line-height:1.32;margin-top:3px}#c_w,#card a{display:none}#card.open #c_w{display:block;font-size:12.5px}#card.open a{display:block;font-size:12px}
  #views{position:fixed;left:8px;right:8px;bottom:calc(134px + env(safe-area-inset-bottom,0px));flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;z-index:5}#views button{flex:none;min-height:34px;font-size:12.5px;padding:4px 10px}
  .touch #hud #act{right:10px;bottom:calc(134px + env(safe-area-inset-bottom,0px));width:86px;height:86px}
  .touch #hud #act #act_knob{width:48px;height:48px;font-size:13px}

@@ -12,8 +12,8 @@ export function coarctPack() {
   };
   const ACTIONS = [
     { id: 'cr_chyle', ph: 1, type: 'place', tool: ['seta', 'p60'], pts: 'chilo', tol: .85, iff: 'crisis:coa_chyle', crisis: true, t: 'Tie the leaking lymph vessel', how: '2-0 silk. One tie below the leak and one above it.', why: 'The thoracic duct runs right behind the aorta and is almost invisible in a fasting baby. Once you see milk, it is easy to find.', src: 'MUR', cam: 'coa_desc', min: 3 },
-    R('cr_co_press', 4, 'Anesthesia', 'bp_down', { iff: 'crisis:coa_leak', t: 'Ease the pressure down', how: 'Ask for a mean pressure of about 40, and for blood to be ready.', why: 'A soft aorta holds the stitch. 30 mL lost is a tenth of this baby’s blood.', src: 'STD', min: 1 }),
-    { id: 'cr_co_fix', ph: 4, type: 'place', tool: ['p70', 'p60'], pts: 'leakC', tol: .8, req: [['cr_co_press', 'leak_tear']], iff: 'crisis:coa_leak', crisis: true, t: 'Rescue stitch on the leak', how: '7-0 Prolene. One shallow stitch across the bleeding point.', why: 'Deep bites would narrow the aorta you have just widened.', src: 'STD', cam: 'coa_iso', min: 2 },
+    R('cr_co_press', 4, 'Anesthesia', 'bp_down', { iff: 'crisis:coa_leak', t: 'Ease the pressure down', how: 'Ask for a systolic pressure of 50 to 60, and for blood to be ready.', why: 'It is the range used in newborn ductus surgery, so that the vessel does not tear.', src: 'CHE', min: 1 }),
+    { id: 'cr_co_fix', ph: 4, type: 'place', tool: ['p70', 'p60'], pts: 'leakC', tol: .8, req: [['cr_co_press', 'leak_tear']], iff: 'crisis:coa_leak', crisis: true, t: 'Rescue stitch on the leak', how: '7-0 Prolene. One extra stitch across the bleeding point.', why: 'An extra stitch closes the leak. The authors cited here describe another way: tightening the loose loop.', src: 'JAR', cam: 'coa_iso', min: 2 },
     { id: 'cr_gr_clamp', ph: 4, type: 'place', tool: ['vclamp'], pts: 'clamps', tol: 1, iff: 'crisis:coa_grad', crisis: true, t: 'Clamp the aorta again', how: 'Vascular clamps, above and below the repair.', why: 'Heparin is still working: this is the moment to redo it.', src: 'KAU', cam: 'coa', min: 1 },
     { id: 'cr_gr_fix', ph: 4, type: 'place', tool: ['p70', 'p60'], pts: 'angolo', tol: .85, req: [['cr_gr_clamp', 'grad_bleed']], iff: 'crisis:coa_grad', crisis: true, t: 'Widen the tight corner', how: '7-0 Prolene. Take down the stitches that pucker the corner and sew it again with small, spread bites.', why: 'One bite taken too deep is enough to pull the wall in like a purse string.', src: 'KAU', cam: 'coa_iso', min: 6 },
     { id: 'cr_gr_un', ph: 4, type: 'place', tool: ['mano', 'vclamp'], pts: 'clamps', tol: 1.1, req: ['cr_gr_fix'], iff: 'crisis:coa_grad', crisis: true, t: 'Release the clamps again', how: 'By hand. Distal first, then proximal.', why: 'Same order as before, for the same reason.', src: 'KUM', cam: 'coa', min: 1 },
@@ -22,7 +22,7 @@ export function coarctPack() {
   ];
   const ORDERS = { Anesthesia: [['bp_down', 'Ease the pressure down', 'coa_leak'], ['recheck', 'Measure the gradient again', 'coa_grad'], ['bp_treat', 'Treat the hypertension', 'coa_bp']] };
   const SAY = {
-    cr_co_press: 'Mean pressure 40, blood is hanging. Put your stitch in.',
+    cr_co_press: 'Systolic 55, mean 40. Blood is hanging. Put your stitch in.',
     cr_gr_ok: 'Arm 68, leg 63. Gradient of 5. Much better.',
     cr_bp: 'Esmolol is running. Mean pressure 74… 63… 56.',
   };
@@ -43,7 +43,7 @@ export function coarctPack() {
       leak: { at: 'leakC', calm: 'cr_co_press', rate: [12, 4] },
       needs: ['cr_co_press', 'cr_co_fix'],
       end: ['First assistant', 'Dry. The aorta is still wide.'],
-      block: id => (/^(grad|sonda|protamina|emostasi|pleura_c|drenaggio)/.test(id) ? 'leak_ignore' : null),
+      block: id => (/^(grad|protamina|emostasi|pleura_c|drenaggio)/.test(id) ? 'leak_ignore' : null),
     },
     coa_grad: {
       on: 'grad',
@@ -51,7 +51,7 @@ export function coarctPack() {
       ban: ['Residual gradient', 'The repair is tight at one corner. Clamp again, revise it, and repeat the measurement.', 7000],
       needs: ['cr_gr_clamp', 'cr_gr_fix', 'cr_gr_un', 'cr_gr_ok'],
       end: ['Anesthesia', 'Pressures in the arm and the leg match.'],
-      block: id => (/^(sonda|protamina|emostasi|pleura_c|drenaggio)/.test(id) ? 'grad_ignore' : null),
+      block: id => (/^(protamina|emostasi|pleura_c|drenaggio)/.test(id) ? 'grad_ignore' : null),
     },
     coa_bp: {
       on: 'protamina',
@@ -73,7 +73,7 @@ export function pyloricPack() {
     inc_ignore: { sev: 2, t: 'Incomplete myotomy', m: 'The halves still move together. Leave now and the baby will be vomiting again tomorrow.' },
   };
   const ACTIONS = [
-    R('cr_ease', 1, 'Nurse', 'ease', { iff: 'crisis:py_desat', t: 'Take the pressure off the diaphragm', how: 'Stop. Ask for the traction and the retractor to be relaxed.', why: 'A baby breathes almost only with the diaphragm.', src: 'STD', min: 1, alt: { lap: { how: 'Stop. Ask for the gas to be let out for a moment.' } } }),
+    R('cr_ease', 1, 'Nurse', 'ease', { iff: 'crisis:py_desat', t: 'Take the pressure off the diaphragm', how: 'Stop. Ask for the pull on the stomach to be relaxed.', why: 'Infants have small lung reserves and use a lot of oxygen. Whatever pushes the diaphragm up makes them desaturate.', src: 'YUE', min: 1, alt: { lap: { how: 'Stop. Ask for the gas to be let out for a moment.' } } }),
     R('cr_vent', 1, 'Anesthesia', 'recruit', { iff: 'crisis:py_desat', req: ['cr_ease'], opt: [['Recruitment breaths, 100% oxygen', 1], ['Atropine and wait', 0], ['Carry on quickly', 0]], badKey: 'vent_wrong', t: 'Reopen the lungs', how: 'Tell anesthesia what you want done.', why: 'Low oxygen was recorded in 11% of these operations. Small airways collapse within seconds.', bad: 'The slow heart comes from low oxygen. Oxygen and slow, sustained breaths come first.', src: 'HYP', min: 1 }),
     { id: 'cr_pf_fix', ph: 2, type: 'place', tool: ['p50', 'p40'], pts: 'perf', tol: .75, iff: 'crisis:py_perf', crisis: true, t: 'Close the hole', how: '5-0 Prolene. Fine stitches across the hole in the mucosa.', why: 'Most perforations are at the duodenal end, where the muscle suddenly becomes thin.', src: 'CAC', cam: 'pyl_near', min: 4, alt: { lap: { how: '5-0 Prolene, tied inside. Many surgeons would convert to open surgery at this point.', cam: 'pyl_scope_near' } } },
     { id: 'cr_pf_om', ph: 2, type: 'place', tool: ['pinza'], pts: 'perf', tol: .8, req: ['cr_pf_fix'], iff: 'crisis:py_perf', crisis: true, t: 'Cover it with omentum', how: 'Forceps. Lay a tongue of omentum over the repair.', why: 'Living fat seals what the stitches may miss.', src: 'CAC', cam: 'pyl_near', min: 2, alt: { lap: { tool: ['lgrasp'], how: 'Grasper. Lay a tongue of omentum over the repair.', cam: 'pyl_scope_near' } } },

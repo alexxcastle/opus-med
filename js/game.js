@@ -251,7 +251,7 @@ export class Game {
       st.blood += 180; st.pool = Math.min(.75, st.pool + .26); this.lens = Math.max(this.lens || 0, .32);
       this.ui.say('Perfusion', 'High arterial line pressure — over 350 mmHg! Hematoma expanding around the aortic cannula!');
       this.ui.say('Anesthesia', 'TEE shows an intimal flap propagating up the ascending aorta — acute iatrogenic Type A dissection!');
-      this.ui.banner('', 'Iatrogenic aortic dissection', 'Plaque fracture at cannulation: halt ascending line pressure, switch to femoral/axillary return, and repair the intimal tear.', 7200);
+      this.ui.banner('', 'Iatrogenic aortic dissection', 'The wall split at the cannulation site. Move the arterial line to the femoral or axillary artery, then repair the tear.', 7200);
     } else if (key === 'suckdown') {
       st.flow = 3.4; this.x.flow = 3.4;
       this.snd.chatter?.();
@@ -267,16 +267,16 @@ export class Game {
       }
       st.blood += 140; st.pool = Math.min(.75, st.pool + .22);
       if (isCabg) {
-        this.ui.say('First assistant', 'Active pulsatile jet from the proximal SVG–aortic hood! Drop MAP transiently via Perfusion and place a fine 6-0 Prolene rescue stitch.');
-        this.ui.banner('', 'Proximal SVG anastomotic leak', 'Pulsatile bleeding from the proximal vein hood: lower MAP via Perfusion, then seal carefully with 6-0 Prolene.', 7000);
+        this.ui.say('First assistant', 'Active pulsatile jet from the proximal SVG–aortic hood! Have Perfusion turn the flow down and place a 6-0 stitch.');
+        this.ui.banner('', 'Proximal SVG anastomotic leak', 'Bleeding where the vein joins the aorta. Have Perfusion turn the flow down, then place one 6-0 stitch.', 7000);
       } else {
-        this.ui.say('First assistant', 'Active pulsatile jet from the aortic suture line! Ask Perfusion to briefly drop pressure and place a pledgeted rescue stitch.');
-        this.ui.banner('', 'Active anastomotic leak', 'Pulsatile bleeding from the aortic anastomosis: drop MAP transiently via Perfusion, then place a felt-pledgeted rescue stitch.', 7000);
+        this.ui.say('First assistant', 'Active pulsatile jet from the aortic suture line! Have Perfusion turn the flow down and place an extra stitch.');
+        this.ui.banner('', 'Active anastomotic leak', 'Bleeding from the aortic anastomosis. Have Perfusion turn the flow down, then place an extra stitch.', 7000);
       }
     } else if (key === 'tee_air') {
       if (this.proc.id === 'cabg') {
         this.ui.say('Anesthesia', 'TEE alert: New inferior wall and RV hypokinesia with ST elevation — classic right coronary (RCA) air embolism from the aortic root!');
-        this.ui.banner('', 'TEE alert: Right coronary air embolism', 'Raise MAP (~85 mmHg) via Perfusion to flush the RCA, vent the aortic root, then confirm recovery on repeat TEE.', 7000);
+        this.ui.banner('', 'TEE alert: Right coronary air embolism', 'Have Perfusion raise the pressure, vent the aortic root, then confirm recovery on a repeat echo.', 7000);
       } else {
         this.ui.say('Anesthesia', 'Hold weaning! TEE shows a mobile air pocket trapped at the LV apex and aortic root — high risk of coronary or cerebral air embolism.');
         this.ui.banner('', 'TEE alert: Retained LV air', 'Re-vent the aortic root to clear residual air bubbles, then confirm clearance on repeat TEE.', 6800);
@@ -284,7 +284,7 @@ export class Game {
     } else if (key === 'tee_rv') {
       if (this.proc.id === 'cabg') {
         this.ui.say('Anesthesia', 'TEE alert: New anterior wall hypokinesia with ST elevation — suspect acute LIMA arterial graft spasm!');
-        this.ui.banner('', 'TEE alert: LIMA graft spasm', 'Relieve arterial conduit spasm (IV Nitroglycerin + Papaverine) via Anesthesia and verify anterior wall recovery on repeat TEE.', 7000);
+        this.ui.banner('', 'TEE alert: LIMA graft spasm', 'Have Anesthesia give nitroglycerin and papaverine, then check the front wall on a repeat echo.', 7000);
       } else {
         this.ui.say('Anesthesia', 'TEE alert: Right ventricle is severely dilated with poor excursion and severe tricuspid regurgitation. Standard support won’t carry it off pump.');
         this.ui.banner('', 'TEE alert: Acute RV failure', 'Start targeted inodilator support (Milrinone + Epinephrine) via Anesthesia and repeat TEE before weaning.', 6800);
@@ -372,7 +372,7 @@ export class Game {
       if (st.crisesArmed?.leak || poorAo) this.triggerCrisis('leak');
     }
     if (id === 'cr_ao_fix' && this.D('cr_ao_halt')) {
-      this.resolveCrisis('dissection', 'First assistant', 'Aortic entry tear sealed with felt pledgets. TEE confirms false lumen thrombosed and true-lumen flow steady.');
+      this.resolveCrisis('dissection', 'First assistant', 'The tear is closed on felt. Echo shows steady flow in the true lumen.');
     }
     if ((id === 'cr_vol' || id === 'cr_ven_adj') && this.D('cr_vol') && this.D('cr_ven_adj')) {
       st.flow = 5; this.x.flow = 5;
@@ -381,8 +381,8 @@ export class Game {
     if (id === 'cr_leak_fix' && this.D('cr_hypo')) {
       st.flow = 5; this.x.flow = 5;
       const msg = proc.id === 'cabg'
-        ? 'Dry and clean. 6-0 Prolene rescue stitch holds with wide-open ostium — Perfusion, bring pressure back up.'
-        : 'Dry as a bone. Felt-pledgeted rescue stitch holds — Perfusion, bring pressure back up.';
+        ? 'Dry, and the vein is wide open. Perfusion, bring the flow back up.'
+        : 'Dry. The stitch holds. Perfusion, bring the flow back up.';
       this.resolveCrisis('leak', 'First assistant', msg);
     }
     if (id === 'cr_tee_air_ok') this.resolveCrisis('tee_air');

@@ -8,8 +8,8 @@ function hubCard() {
     ['02', 'CABG On / Off-Pump', '42 steps · Live', true],
     ['03', 'Carotid TEA / EEA', '38 steps · Live', true],
     ['04', 'Fem-Pop Bypass', '40 steps · Live', true],
-    ['05', 'Neonatal Coarctation', '35 steps · Live', true],
-    ['06', 'Pyloromyotomy', '16 steps · Live', true],
+    ['05', 'Neonatal Coarctation', '34 steps · Live', true],
+    ['06', 'Pyloromyotomy', '15 steps · Live', true],
   ];
 
   return new ImageResponse(

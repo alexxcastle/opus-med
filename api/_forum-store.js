@@ -1,8 +1,11 @@
-// Parti comuni del forum: archivio JSON su Vercel Blob, firme, sessione.
+// Parti comuni di hub e forum: archivio JSON su Vercel Blob, firme, sessione, limite di frequenza.
 // Il trattino basso nel nome evita che Vercel ne faccia un indirizzo pubblico.
 import { get, put } from '@vercel/blob';
 import crypto from 'node:crypto';
-import { NOTIFY_TO } from './hub.js';
+
+// Casella che riceve gli avvisi e che identifica il proprietario nel forum. Vive solo nelle variabili di Vercel (NOTIFY_EMAIL).
+export const NOTIFY_TO = String(process.env.NOTIFY_EMAIL || '').trim();
+if (!NOTIFY_TO) console.warn('[opus-med] NOTIFY_EMAIL is not set: no notification will be sent');
 
 export const USERS = 'forum/users.json';
 export const NO_USERS = { users: [], codes: {}, used: [], hits: [] };
@@ -63,12 +66,29 @@ export async function update(key, empty, fn) {
 export const mailHash = (d, email) => crypto.createHash('sha256').update(`${d.salt ||= crypto.randomBytes(16).toString('hex')}:${email}`).digest('hex');
 
 // Il proprietario e' chi ha confermato la casella delle notifiche: puo' usare i nomi riservati e compare come "Creator".
-export const isOwnerMail = (d, h) => !!h && h === mailHash(d, NOTIFY_TO.trim().toLowerCase());
+export const isOwnerMail = (d, h) => !!h && !!NOTIFY_TO && h === mailHash(d, NOTIFY_TO.toLowerCase());
 let owner = null;
 export async function ownerId() {
   if (!owner) { const { data } = await read(USERS, NO_USERS); owner = data.users.find(u => isOwnerMail(data, u.mail))?.id || null; }
   return owner;
 }
+
+// limite di frequenza: si conserva solo un'impronta, per un'ora
+export const HOUR = 36e5;
+export function limit(d, key, max, windowMs = HOUR) {
+  const now = Date.now();
+  d.hits = (d.hits || []).filter(h => now - h[1] < HOUR);
+  if (d.hits.filter(h => h[0] === key && now - h[1] < windowMs).length >= max) throw fail(429, 'Too many attempts. Please try again later.');
+  d.hits.push([key, now]);
+}
+export const ipKey = (kind, req) => hmac(`${kind}:${String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]}`).slice(0, 16);
+
+// Moduli dell'hub: un tetto per visitatore e uno per tutto il sito, cosi' nessuno riempie l'archivio o la casella.
+const HUB_MAX = { subscribe: [5, 200], feedback: [6, 60], upload: [6, 40] };
+export const hubLimit = (kind, req) => update('hub/limits.json', { hits: [] }, d => {
+  const [each, all] = HUB_MAX[kind];
+  limit(d, `all-${kind}`, all); limit(d, ipKey(kind, req), each);
+});
 
 // le richieste che scrivono devono partire dal sito stesso
 export function sameSite(req) {

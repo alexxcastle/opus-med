@@ -243,7 +243,7 @@ export function mountNotebook({
         <div class="nb-pbody nb-preface">
           <h3>Preface</h3>
           <p><strong>Opus Med</strong> is an interactive 3D surgical monograph created for studying real operative sequence, clinical prerequisites, and hemodynamic consequences directly in the browser.</p>
-          <p>Each procedure follows peer-reviewed clinical guidelines (ACC/AHA, EACTS/MMCTS, ISHLT, ESVS, SVS, WHO). Hand mechanics are simplified so attention stays on anatomical order, anticoagulation, and surgical judgment.</p>
+          <p>Each procedure follows published clinical sources (EACTS/MMCTS, ESVS, SVS, WHO and individual surgical papers). Hand mechanics are simplified so attention stays on anatomical order, anticoagulation, and surgical judgment.</p>
           <blockquote class="nb-quote">Educational simulation only — never a substitute for accredited medical education, clinical supervision, or certified surgical training.</blockquote>
           <div class="nb-sig">
             <span>Alex Castle · PolyForm Noncommercial 1.0.0</span>

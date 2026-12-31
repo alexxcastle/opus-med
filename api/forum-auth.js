@@ -2,11 +2,11 @@
 // L'email non viene conservata: resta solo la sua impronta, con un sale proprio dell'archivio.
 import crypto from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
-import { LINK, NO_USERS, USERS, currentUser, fail, hmac, isOwnerMail, line, mailHash, open, ownerId, read, same, sameSite, seal, signIn, signOut, update } from './_forum-store.js';
+import { LINK, NO_USERS, USERS, currentUser, fail, hmac, ipKey, isOwnerMail, limit, line, mailHash, open, ownerId, read, same, sameSite, seal, signIn, signOut, update } from './_forum-store.js';
 
 const ROLES = new Set(['', 'Surgeon', 'Resident', 'Anesthesia / Nursing', 'Student', 'Educator', 'Curious learner']);
 const STAFF = /opus\s*med|alex\s*castle|\b(admin|administrator|moderator|staff)\b/i;
-const MIN = 60e3, HOUR = 60 * MIN, CODE_TTL = 10 * MIN, TRIES = 5, MAX_KEYS = 10;
+const MIN = 60e3, CODE_TTL = 10 * MIN, TRIES = 5, MAX_KEYS = 10;
 
 const users = fn => update(USERS, NO_USERS, fn);
 const nameKey = n => n.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -20,15 +20,6 @@ function site(req) {
   return null;
 }
 function needSite(req) { const s = site(req); if (!s) throw fail(400, 'Passkeys work only on opusmed.app.'); return s; }
-
-// limite di frequenza: si conserva solo un'impronta, per un'ora
-function limit(d, key, max, windowMs = HOUR) {
-  const now = Date.now();
-  d.hits = (d.hits || []).filter(h => now - h[1] < HOUR);
-  if (d.hits.filter(h => h[0] === key && now - h[1] < windowMs).length >= max) throw fail(429, 'Too many attempts. Please try again later.');
-  d.hits.push([key, now]);
-}
-const ipKey = (kind, req) => hmac(`${kind}:${String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]}`).slice(0, 16);
 
 // I nomi riservati (Opus Med, Alex Castle, admin...) li puo' usare solo chi ha confermato la casella delle notifiche.
 function checkName(d, raw, owner = false) {

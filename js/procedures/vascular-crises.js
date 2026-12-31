@@ -13,7 +13,7 @@ export function carotidPack() {
 
   const ACTIONS = [
     // --- Carotid sinus reflex during dissection
-    { id: 'cr_stop', ph: 0, type: 'place', tool: ['mano'], pts: 'sinus', tol: 1.3, iff: 'crisis:cea_brady', crisis: true, t: 'Take your hands off the bifurcation', how: 'By hand. Release all traction and rest a finger next to the carotid bulb, without pressing.', why: 'Stretching the carotid sinus fires the vagus nerve. Often the rhythm comes back as soon as you stop.', src: 'ANE', cam: 'carotid_bif', min: 1 },
+    { id: 'cr_stop', ph: 0, type: 'place', tool: ['mano'], pts: 'sinus', tol: 1.3, iff: 'crisis:cea_brady', crisis: true, t: 'Take your hands off the bifurcation', how: 'By hand. Release all traction and rest a finger next to the carotid bulb, without pressing.', why: 'Dissecting or pressing on the carotid can slow the heart and drop the pressure.', src: 'UNO', cam: 'carotid_bif', min: 1 },
     R('cr_atro', 0, 'Anesthesia', 'vagal', { iff: 'crisis:cea_brady', opt: [['Esmolol 30 mg', 0], ['Atropine 0.6 mg + ephedrine', 1], ['Nitroglycerin 100 mcg', 0]], t: 'Treat the bradycardia', how: 'Heart rate 38, pressure falling. Tell anesthesia what to give.', why: 'Atropine blocks the vagal reflex, ephedrine brings the pressure back. Lidocaine around the sinus nerve is kept for reflexes that come back: ESVS advises against using it routinely (class III).', bad: 'That slows the heart or drops the pressure even more. You need atropine with a vasopressor.', src: 'ESVS', min: 1 }),
 
     // --- EEG drop after clamping: pressure, then shunt
@@ -92,12 +92,12 @@ export function fempopPack() {
 
   const ACTIONS = [
     // --- Torn popliteal vein during exposure
-    { id: 'cr_pv_press', ph: 2, type: 'place', tool: ['mano'], pts: 'popV', tol: 1.3, iff: 'crisis:fp_pop_bleed', crisis: true, t: 'Press on the bleeding vein', how: 'By hand. One finger, light pressure, right on the hole.', why: 'Venous bleeding is low pressure: a finger stops it. Blind clamps in this space crush the tibial nerve.', src: 'STD', cam: 'ak_pop', min: 2, alt: { bk: { cam: 'bk_pop' } } },
-    { id: 'cr_pv_fix', ph: 2, type: 'place', tool: ['p60', 'p50'], pts: 'popV', tol: .85, req: [['cr_pv_press', 'vein_tear']], dry: .28, iff: 'crisis:fp_pop_bleed', crisis: true, t: 'Repair the popliteal vein', how: 'Suction until you see the edges, then 6-0 Prolene along the tear.', why: 'A side repair keeps the vein open. Tying it off leaves a swollen leg.', src: 'STD', cam: 'ak_pop', min: 5, alt: { bk: { cam: 'bk_pop' } } },
+    { id: 'cr_pv_press', ph: 2, type: 'place', tool: ['mano'], pts: 'popV', tol: 1.3, iff: 'crisis:fp_pop_bleed', crisis: true, t: 'Press on the bleeding vein', how: 'By hand. One finger, right on the hole.', why: 'Finger pressure is often enough to control venous bleeding for a while. The tibial nerve crosses this space: no blind clamps.', src: 'BAL', src2: 'POP', cam: 'ak_pop', min: 2, alt: { bk: { cam: 'bk_pop' } } },
+    { id: 'cr_pv_fix', ph: 2, type: 'place', tool: ['p60', 'p50'], pts: 'popV', tol: .85, req: [['cr_pv_press', 'vein_tear']], dry: .28, iff: 'crisis:fp_pop_bleed', crisis: true, t: 'Repair the popliteal vein', how: 'Suction until you see the edges, then 6-0 Prolene along the tear.', why: 'In a series of popliteal vein injuries, the leg stayed swollen after 50.9% of ligations and 13.2% of repairs.', src: 'RIC', src2: 'BAL', cam: 'ak_pop', min: 5, alt: { bk: { cam: 'bk_pop' } } },
 
     // --- Leak from the proximal hood
-    { id: 'cr_fp_clamp', ph: 4, type: 'place', tool: ['vclamp'], pts: 'clampCfa', tol: 1, iff: 'crisis:fp_anast_leak', crisis: true, t: 'Clamp the common femoral again', how: 'Vascular clamp, just for the time of one stitch.', why: 'Without pressure the vein edge does not tear. The heparin is still working.', src: 'STD', cam: 'groin', min: 1 },
-    { id: 'cr_fp_fix', ph: 4, type: 'place', tool: ['p60', 'p50'], pts: 'leakF', tol: .8, req: [['cr_fp_clamp', 'leak_tear']], iff: 'crisis:fp_anast_leak', crisis: true, t: 'Rescue stitch on the hood', how: '6-0 Prolene. One stitch across the gap between vein and artery.', why: 'A single small bite closes the gap without narrowing the inflow. The clamp comes off right after.', src: 'STD', cam: 'groin', min: 3 },
+    { id: 'cr_fp_clamp', ph: 4, type: 'place', tool: ['vclamp'], pts: 'clampCfa', tol: 1, iff: 'crisis:fp_anast_leak', crisis: true, t: 'Clamp the common femoral again', how: 'Vascular clamp, just for the time of one stitch.', why: 'Stop the inflow, then add a stitch where it leaks. Keep it short, because still blood clots.', src: 'HAR', cam: 'groin', min: 1 },
+    { id: 'cr_fp_fix', ph: 4, type: 'place', tool: ['p60', 'p50'], pts: 'leakF', tol: .8, req: [['cr_fp_clamp', 'leak_tear']], iff: 'crisis:fp_anast_leak', crisis: true, t: 'Rescue stitch on the hood', how: '6-0 Prolene. One extra stitch, exactly where it leaks.', why: 'With the flow stopped the vessel flattens: take care not to catch the back wall.', src: 'HAR', cam: 'groin', min: 3 },
 
     // --- Twisted graft
     { id: 'cr_twist', ph: 4, type: 'place', tool: ['pinza', 'mano'], pts: 'twist', tol: 1.2, iff: 'crisis:fp_twist', crisis: true, t: 'Untwist the graft', how: 'Forceps. Hold the outer layer and turn the vein back until the ink line runs straight.', why: 'In a real case this can mean taking the distal anastomosis down and sewing it again. Leaving the twist means losing the graft.', src: 'GVG', cam: 'ak_pop', min: 12, alt: { bk: { cam: 'bk_pop' } } },
@@ -105,7 +105,7 @@ export function fempopPack() {
 
     // --- Stuck valve and missed branch
     { id: 'cr_valve', ph: 4, type: 'place', tool: ['valvulo'], pts: 'valve', tol: .9, iff: 'crisis:fp_valve', crisis: true, t: 'Cut the stuck valve', how: 'Valvulotome, through a side branch. Pull it back once, slowly.', why: 'A scarred leaflet narrows the vein even when it is reversed. Turning the blade the wrong way cuts the wall.', src: 'GVG', cam: 'groin', min: 5 },
-    { id: 'cr_ramo', ph: 4, type: 'place', tool: ['seta'], pts: 'ramo', tol: .9, iff: 'crisis:fp_valve', crisis: true, t: 'Tie the missed branch', how: '2-0 silk around the open branch.', why: 'It steals flow from the foot and keeps bleeding.', src: 'GPN', cam: 'groin', min: 2 },
+    { id: 'cr_ramo', ph: 4, type: 'place', tool: ['seta'], pts: 'ramo', tol: .9, iff: 'crisis:fp_valve', crisis: true, t: 'Tie the missed branch', how: '2-0 silk around the open branch.', why: 'A branch that was not tied well is one of the causes of early graft bleeding.', src: 'AVD', cam: 'groin', min: 2 },
     R('cr_valve_ok', 4, 'Nurse', 'recheck', { req: ['cr_valve', 'cr_ramo'], iff: 'crisis:fp_valve', t: 'Repeat the Doppler', how: 'Ask for the graft signal again.', why: 'A defect is fixed only when the second check is normal.', src: 'GVG', min: 2 }),
   ];
 

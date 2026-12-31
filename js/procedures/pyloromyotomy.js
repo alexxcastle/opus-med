@@ -9,6 +9,11 @@ const SRC = {
   MEA: { n: 'Ultrasound measurements to direct laparoscopic pyloromyotomy in infants, JSLS 2010', u: 'https://doi.org/10.4293/108680810X12924466008321' },
   STP: { n: 'St Peter et al., Open versus laparoscopic pyloromyotomy, randomized trial, Ann Surg 2006', u: 'https://doi.org/10.1097/01.sla.0000234647.03466.27' },
   HYP: { n: 'van den Bunder et al., Hypoxemia during pyloromyotomy, Eur J Pediatr Surg 2023', u: 'https://doi.org/10.1055/a-1984-9803' },
+  QAS: { n: 'Qassem et al., Open versus laparoscopic pyloromyotomy, Ain Shams J Surg 2024', u: 'https://doi.org/10.21608/asjs.2024.336998' },
+  HEN: { n: 'Hendrickson et al., Early experience with laparoscopic pyloromyotomy, JSLS 2005', u: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3015655/' },
+  OME: { n: 'van den Bunder et al., Omental herniation at port sites after laparoscopic pyloromyotomy, Sci Rep 2020', u: 'https://doi.org/10.1038/s41598-019-57031-4' },
+  PAN: { n: 'Pani & Panda, Anaesthetic consideration for neonatal surgical emergencies, Indian J Anaesth 2012', u: 'https://doi.org/10.4103/0019-5049.103962' },
+  YUE: { n: 'Yue et al., Protective ventilation during laparoscopic surgery in young infants, Front Med 2024', u: 'https://doi.org/10.3389/fmed.2024.1486236' },
   OMS: { n: 'WHO, Surgical Safety Checklist', u: 'https://www.who.int/teams/integrated-health-services/patient-safety/research/safe-surgery' },
 };
 
@@ -35,37 +40,36 @@ const O = 'tech:open', L = 'tech:lap';
 const ACTIONS = [
   // ---- Phase 0
   R('esami', 0, 'Anesthesia', 'labs', { t: 'Check the blood tests', how: 'Ask for pH, bicarbonate, chloride and potassium.', why: 'Days of vomiting cost the baby acid and salt. Experts agreed on: pH up to 7.45, bicarbonate below 26, chloride at least 100, potassium at least 3.5.', src: 'DEL', min: 2 }),
-  R('stomaco', 0, 'Anesthesia', 'empty', { req: [['esami', 'lytes']], t: 'Empty the stomach', how: 'Ask for suction through a tube, before the baby goes to sleep.', why: 'Milk is still trapped above the narrowing. It must not reach the lungs.', src: 'STD', min: 3 }),
+  R('stomaco', 0, 'Anesthesia', 'empty', { req: [['esami', 'lytes']], t: 'Empty the stomach', how: 'Ask for suction through a stomach tube, turning the baby from side to side, before anesthesia.', why: 'Milk is trapped above the narrowing. The stomach is emptied before the airway is secured.', src: 'PAN', min: 3 }),
 
   // ---- Phase 1, open
   { id: 'cute', ph: 1, type: 'trace', tool: ['bisturi'], path: 'cut', tol: .7, iff: O, req: [['esami', 'lytes'], ['stomaco', 'aspir']], t: 'Incise the skin', how: 'Scalpel. A short horizontal cut in the right upper belly.', why: 'The pylorus lies right underneath. Many surgeons hide the cut around the navel instead.', src: 'STP', cam: 'pyl_skin', min: 1 },
-  { id: 'muscoli', ph: 1, type: 'trace', tool: ['bovie'], path: 'cut', tol: .75, iff: O, req: ['cute'], t: 'Open the abdominal wall', how: 'Cautery. Fascia, muscle, then the peritoneum.', why: 'The liver edge sits just below. Stay shallow.', src: 'STD', cam: 'pyl_skin', min: 3 },
-  { id: 'retr', ph: 1, type: 'place', tool: ['weit'], pts: 'retr', tol: 1.6, iff: O, req: ['muscoli'], t: 'Open the wound', how: 'Self-retainer, in the middle of the incision.', why: 'It leaves both hands free.', src: 'STD', cam: 'pyl_skin', min: 1 },
+  { id: 'muscoli', ph: 1, type: 'trace', tool: ['bovie'], path: 'cut', tol: .75, iff: O, req: ['cute'], t: 'Open the abdominal wall', how: 'Cautery. Split the three muscle layers, then open the peritoneum along the same line.', why: 'In this approach the muscles are split, one after the other, down to the peritoneum.', src: 'QAS', cam: 'pyl_skin', min: 3 },
 
   // ---- Phase 1, laparoscopic
   { id: 'porto', ph: 1, type: 'place', tool: ['trocar'], pts: 'umb', tol: .9, iff: L, req: [['esami', 'lytes'], ['stomaco', 'aspir']], t: 'Camera port at the navel', how: 'Trocar, through the navel, angled gently.', why: 'The navel hides the scar, and it is the thinnest point of the wall.', src: 'CAC', cam: 'pyl_skin', min: 2 },
-  R('gas', 1, 'Nurse', 'gas', { iff: L, req: ['porto'], opt: [['10 mmHg', 1], ['20 mmHg', 0], ['30 mmHg', 0]], badKey: 'gas_high', t: 'Fill the belly with CO₂', how: 'Tell the nurse the pressure. Range: 8 to 12 mmHg.', why: 'It lifts the wall off the bowel and makes room to work.', src: 'CAC', bad: 'That is an adult pressure or worse. Keep a baby between 8 and 12 mmHg.', min: 1 }),
+  R('gas', 1, 'Nurse', 'gas', { iff: L, req: ['porto'], opt: [['10 mmHg', 1], ['20 mmHg', 0], ['30 mmHg', 0]], badKey: 'gas_high', t: 'Fill the belly with CO₂', how: 'Tell the nurse the pressure. Range: 8 to 12 mmHg.', why: 'It lifts the wall off the bowel and makes room to work.', src: 'CAC', src2: 'QAS', bad: 'That is an adult pressure or worse. Keep a baby between 8 and 12 mmHg.', min: 1 }),
   { id: 'porti', ph: 1, type: 'place', tool: ['trocar'], pts: 'porti', tol: .9, iff: L, req: [['gas', 'blind']], t: 'Two instrument ports', how: 'Trocar, right and left upper belly. Watch each tip come in on the screen.', why: 'One hand holds the duodenum, the other one cuts.', src: 'CAC', cam: 'pyl_skin', min: 2 },
 
-  { id: 'presa', ph: 1, type: 'place', tool: ['pinza'], pts: 'presa', tol: 1.1, req: ['retr', 'porti'], t: 'Deliver the pylorus', how: 'Forceps. Find the firm, olive-shaped lump and lift it out of the wound.', why: 'Pull on the stomach, never on the duodenum: it tears.', src: 'STP', cam: 'pyl', min: 3,
+  { id: 'presa', ph: 1, type: 'place', tool: ['pinza'], pts: 'presa', tol: 1.1, req: ['muscoli', 'porti'], t: 'Deliver the pylorus', how: 'Forceps. Take the stomach just above the firm, olive-shaped lump and draw it out of the wound.', why: 'Never grab the duodenum or the lump itself: they tear and bleed.', src: 'QAS', cam: 'pyl', min: 3,
     alt: { lap: { tool: ['lgrasp'], tol: .9, t: 'Hold the duodenum', how: 'Grasper. Take the duodenum gently, just past the pylorus.', why: 'Held still, the pylorus turns its bloodless front side toward you.', src: 'CAC', cam: 'pyl_scope' } } },
 
   // ---- Phase 2
   { id: 'vena', ph: 2, type: 'place', tool: ['pinza'], pts: 'vena', tol: .7, req: ['presa'], t: 'Find the prepyloric vein', how: 'Forceps. The dark vein that crosses the front of the pylorus.', why: 'It marks the border with the duodenum. The cut stops before it.', src: 'CAC', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lgrasp'], how: 'Grasper. Point at the dark vein that crosses the front of the pylorus.', cam: 'pyl_scope_near' } } },
   { id: 'incidi', ph: 2, type: 'trace', tool: ['bisturi'], path: 'mio', tol: .5, req: [['presa', 'loose'], ['vena', 'duod']], t: 'Score the pylorus', how: 'Scalpel. From just before the vein, along the olive, up onto the stomach. Serosa and the first muscle fibers only.', why: 'The cut should be at least as long as the pylorus on ultrasound, about 1.9 cm on average. Too short leaves an incomplete release.', src: 'MEA', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lknife'], how: 'Arthrotomy knife. From just before the vein, along the olive, up onto the stomach. Shallow.', cam: 'pyl_scope_near' } } },
   { id: 'apri', ph: 2, type: 'place', tool: ['aprip'], pts: 'apri', tol: .75, req: [['incidi', 'deep']], t: 'Spread the muscle', how: 'Pyloric spreader, three times along the cut. Open it slowly, until the mucosa bulges up.', why: 'The muscle splits like a ripe fruit. The mucosa underneath stays whole if you do not rush.', src: 'MEA', cam: 'pyl_near', min: 3, alt: { lap: { tool: ['lsprd'], cam: 'pyl_scope_near' } } },
-  { id: 'mobile', ph: 2, type: 'place', tool: ['pinza'], pts: 'meta', tol: .75, req: ['apri'], t: 'Test the two halves', how: 'Forceps. Take one half, then the other: they should slide past each other.', why: 'If they still move together, some muscle ring is left.', src: 'STD', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lgrasp'], how: 'Grasper. Push one half, then the other: they should slide past each other.', cam: 'pyl_scope_near' } } },
+  { id: 'mobile', ph: 2, type: 'place', tool: ['pinza'], pts: 'meta', tol: .75, req: ['apri'], t: 'Test the two halves', how: 'Forceps. Take one edge, then the other: they should move on their own.', why: 'Two edges that move independently, with the mucosa bulging between them, mean a complete split.', src: 'HEN', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lgrasp'], how: 'Grasper. Push one edge, then the other: they should move on their own.', cam: 'pyl_scope_near' } } },
 
   // ---- Phase 3
   R('aria', 3, 'Anesthesia', 'air', { req: ['apri', ['mobile', 'half']], opt: [['30 mL of air', 1], ['300 mL of air', 0]], t: 'Air leak test', how: 'Ask for air through the stomach tube while you watch the mucosa.', why: 'Bubbles or bile mean a hole. Found now, it is a small problem.', src: 'CAC', bad: 'A baby’s stomach would burst. About 30 mL is enough.', min: 1 }),
-  { id: 'emostasi', ph: 3, type: 'place', tool: ['bovie'], pts: 'bleed', tol: .75, req: ['apri'], t: 'Check the muscle edges', how: 'Cautery, a light touch on the muscle edge only. Never on the mucosa.', why: 'Most of the oozing is venous and stops by itself once the pylorus is no longer pulled.', src: 'STD', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lhook'], how: 'Hook cautery, a light touch on the muscle edge only. Never on the mucosa.', cam: 'pyl_scope_near' } } },
-  { id: 'riponi', ph: 3, type: 'place', tool: ['mano', 'pinza'], pts: 'riponi', tol: 1.3, iff: O, req: [['aria', 'test'], ['emostasi', 'hemo']], t: 'Return the pylorus', how: 'By hand. Let it slide back under the wall.', why: 'Look at it once more as it goes: the color should be pink.', src: 'STD', cam: 'pyl', min: 1 },
+  { id: 'emostasi', ph: 3, type: 'place', tool: ['pinza'], pts: 'bleed', tol: .75, req: ['apri'], t: 'Check the muscle edges', how: 'Forceps. Look along both edges. Leave a little oozing alone.', why: 'Some bleeding here is frequent. It is usually venous, and it stops once the pylorus is back in the belly.', src: 'QAS', cam: 'pyl_near', min: 1, alt: { lap: { tool: ['lgrasp'], how: 'Grasper. Look along both edges. Leave a little oozing alone.', cam: 'pyl_scope_near' } } },
+  { id: 'riponi', ph: 3, type: 'place', tool: ['mano', 'pinza'], pts: 'riponi', tol: 1.3, iff: O, req: [['aria', 'test'], ['emostasi', 'hemo']], t: 'Return the pylorus', how: 'By hand. Let it slide back under the wall.', why: 'Going back inside also stops the last venous oozing.', src: 'QAS', cam: 'pyl', min: 1 },
 
   // ---- Phase 4
   R('conta', 4, 'Nurse', 'count', { req: ['emostasi', 'riponi'], t: 'Sponge & instrument count', how: 'Before anything is closed.', why: 'It is part of the WHO checklist.', src: 'OMS', min: 1 }),
-  R('sgonfia', 4, 'Nurse', 'desuf', { iff: L, req: [['aria', 'test'], ['emostasi', 'hemo'], ['conta', 'conta']], t: 'Let the gas out', how: 'Instruments and ports out under vision, gas off.', why: 'Omentum can slip into a port hole. Leave slowly, and look.', src: 'STD', min: 1 }),
-  { id: 'fascia', ph: 4, type: 'place', tool: ['p40'], pts: 'umb', tol: 1, iff: L, req: ['sgonfia'], t: 'Close the navel', how: '4-0 Prolene. One stitch in the fascia.', why: 'In a baby even a small hole can become a hernia.', src: 'STD', cam: 'pyl_skin', min: 2 },
-  { id: 'muscoli_c', ph: 4, type: 'trace', tool: ['p40'], path: 'cut', tol: .8, iff: O, req: [['aria', 'test'], ['conta', 'conta'], 'riponi'], t: 'Close the abdominal wall', how: '4-0 Prolene. One running suture through the fascia.', why: 'These babies were malnourished: the fascia needs the support.', src: 'STD', cam: 'pyl_skin', min: 4 },
+  R('sgonfia', 4, 'Nurse', 'desuf', { iff: L, req: [['aria', 'test'], ['emostasi', 'hemo'], ['conta', 'conta']], t: 'Let the gas out', how: 'Instruments and ports out under vision, gas off.', why: 'Omentum slipped into a port hole only after laparoscopy, and every one of those babies needed another operation.', src: 'OME', src2: 'QAS', min: 1 }),
+  { id: 'fascia', ph: 4, type: 'place', tool: ['p40'], pts: 'umb', tol: 1, iff: L, req: ['sgonfia'], t: 'Close the navel', how: '4-0 stitch in the fascia. In real life the thread is absorbable.', why: 'It closes the hole that omentum could slip through.', src: 'QAS', src2: 'OME', cam: 'pyl_skin', min: 2 },
+  { id: 'muscoli_c', ph: 4, type: 'trace', tool: ['p40'], path: 'cut', tol: .8, iff: O, req: [['aria', 'test'], ['conta', 'conta'], 'riponi'], t: 'Close the abdominal wall', how: 'One running 4-0 suture through the fascia. In real life the thread is absorbable.', why: 'A fascia that came apart was seen only after open pyloromyotomy.', src: 'QAS', src2: 'OME', cam: 'pyl_skin', min: 4 },
   { id: 'pelle', ph: 4, type: 'trace', tool: ['p50'], path: 'cut', tol: .8, req: ['muscoli_c', 'fascia'], t: 'Close the skin', how: '5-0 Prolene. A fine intradermal suture.', why: 'Feeding can start again within hours.', src: 'STP', cam: 'pyl_skin', min: 3,
     alt: { lap: { type: 'place', path: undefined, pts: 'fori', tol: 1, how: '5-0 Prolene. One stitch for each of the three small cuts.', why: 'Pooled trials could not show with certainty that babies feed sooner than after open surgery.', src: 'COC' } } },
 ];
@@ -87,8 +91,8 @@ const SAY = {
 
 const V_OPEN = [['pyl', 'Field'], ['pyl_near', 'Pylorus'], ['pyl_skin', 'Belly']];
 const V_LAP = [['pyl_scope', 'Camera'], ['pyl_scope_near', 'Pylorus'], ['pyl_skin', 'Belly']];
-const T_OPEN = [['bisturi', 'bovie', 'weit', 'pinza', 'aspira'], ['bisturi', 'bovie', 'weit', 'pinza', 'aspira'], ['pinza', 'bisturi', 'aprip', 'p50', 'aspira'], ['bovie', 'pinza', 'p50', 'aspira'], ['p40', 'p50', 'pinza', 'aspira']];
-const T_LAP = [['trocar', 'lgrasp', 'aspira'], ['trocar', 'lgrasp', 'lknife', 'aspira'], ['lgrasp', 'lknife', 'lsprd', 'p50', 'aspira'], ['lhook', 'lgrasp', 'p50', 'aspira'], ['p40', 'p50', 'lgrasp']];
+const T_OPEN = [['bisturi', 'bovie', 'pinza', 'aspira'], ['bisturi', 'bovie', 'pinza', 'aspira'], ['pinza', 'bisturi', 'aprip', 'p50', 'aspira'], ['pinza', 'p50', 'aspira'], ['p40', 'p50', 'pinza', 'aspira']];
+const T_LAP = [['trocar', 'lgrasp', 'aspira'], ['trocar', 'lgrasp', 'lknife', 'aspira'], ['lgrasp', 'lknife', 'lsprd', 'p50', 'aspira'], ['lgrasp', 'p50', 'aspira'], ['p40', 'p50', 'lgrasp']];
 
 export const PYLOROMYOTOMY = {
   id: 'pyloromyotomy',
@@ -122,8 +126,8 @@ export const PYLOROMYOTOMY = {
       return v;
     },
   },
-  homeCam: D => (D('retr') && !D('riponi') ? 'pyl' : 'pyl_skin'),
-  viewsOpen: D => D('retr') && !D('muscoli_c'),
+  homeCam: D => (D('muscoli') && !D('riponi') ? 'pyl' : 'pyl_skin'),
+  viewsOpen: D => D('muscoli') && !D('muscoli_c'),
   gloves: [['cute', .05], ['muscoli', .10], ['apri', .14]],
   CUES: {
     presa: ['First assistant', 'That is the olive. Hard as cartilage.'],

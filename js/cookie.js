@@ -21,6 +21,7 @@ export function mountCookieBanner({ hideWhenOperating = false } = {}) {
       .om-ck-h b{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#111418}
       .om-ck-h span{font-size:10.5px;font-weight:700;color:#55606d}
       .om-ck p{margin:0;font-size:12.5px;line-height:1.45;color:#374151}
+      .om-ck a{color:inherit;text-underline-offset:2px}
       .om-ck-row{display:flex;justify-content:flex-end;gap:6px}
       .om-ck button{min-height:30px;padding:4px 11px;border-radius:7px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:none;transition:background .12s,border-color .12s}
       .om-ck .ck-no{background:transparent;border:1px solid rgba(17,20,24,0.15);color:#55606d}
@@ -41,7 +42,7 @@ export function mountCookieBanner({ hideWhenOperating = false } = {}) {
   el.setAttribute('aria-label', 'Cookie and storage notice');
   el.innerHTML = `
     <div class="om-ck-h"><b>Cookies &amp; Storage</b><span>Essential only</span></div>
-    <p>No ads or tracking cookies. Opus Med only stores your progress, audio and graphics preferences, and your forum sign-in if you join.</p>
+    <p>No ads or tracking cookies. This browser keeps your progress, your settings and, if you join, your forum sign-in. <a href="/privacy">What happens to the rest</a></p>
     <div class="om-ck-row">
       <button type="button" class="ck-no">Decline</button>
       <button type="button" class="ck-ok">Accept</button>
