@@ -101,7 +101,7 @@ function hubCard() {
                       marginBottom: '34px',
                       maxWidth: '560px',
                     },
-                    children: 'Release alerts, source-available repository, and peer review from clinicians & medical students.',
+                    children: 'Release alerts, source-available repository, and feedback from clinicians & medical students.',
                   },
                 },
                 {
@@ -456,7 +456,7 @@ export default function handler(req) {
                   type: 'div',
                   props: {
                     style: { fontSize: '16px', color: '#55606d', letterSpacing: '0.02em' },
-                    children: 'Peer-reviewed protocols · Real physiology · WebGL 2',
+                    children: 'Published clinical sources · Free · No account',
                   },
                 },
               ],
