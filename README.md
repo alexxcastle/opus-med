@@ -92,7 +92,7 @@ The demo panel on `/hub` plays `assets/gameplay.mp4` with `assets/gameplay-poste
 
 **Free to use and study for non-commercial purposes. For commercial use, contact me.**
 
-This project is **source-available (free for non-commercial use)**. Its source code is licensed under the **PolyForm Noncommercial License 1.0.0** — see [LICENSE](./LICENSE) for the complete unmodified license text.
+This project is **source-available**: free for non-commercial use under [PolyForm Noncommercial 1.0.0](./LICENSE), with one extra condition: any public version or derivative must visibly show 'Based on OpusMed by Alex Castle' with a link to [opusmed.app](https://opusmed.app) (see [ATTRIBUTION.md](./ATTRIBUTION.md)).
 
 - **Copyright:** Copyright (c) 2026 Alex Castle
 - **Commercial inquiries & institutional licensing:** Reach out via [X (@Alexxcastlee)](https://x.com/Alexxcastlee) or the [Opus Med Hub](https://opusmed.app/hub).
