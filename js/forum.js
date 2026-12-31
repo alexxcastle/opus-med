@@ -80,7 +80,7 @@ export function mountForum({ root, teaser, setHash }) {
     f.append(field(thread ? 'Your reply' : 'Message', body));
     const row = el('div', 'fo-send'), btn = el('button', 'submit', user ? (thread ? 'Reply' : 'Post topic') : (thread ? 'Sign in to reply' : 'Sign in to post')), msg = el('div', 'status');
     btn.type = 'submit'; msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
-    row.append(btn, msg); f.append(row, el('p', 'fo-rule', 'Posts are public. Do not share patient data. Posts with links are checked first.')); if (user) f.append(account());
+    row.append(btn, msg); f.append(row, el('p', 'fo-rule', 'Posts are public. Do not share patient data. An AI moderator checks each post before it appears.')); if (user) f.append(account());
     const say = (ok, t) => { msg.className = 'status ' + (ok ? 'ok' : 'err'); msg.textContent = t; };
     f.addEventListener('submit', async e => {
       e.preventDefault(); if (btn.disabled) return;
@@ -88,10 +88,11 @@ export function mountForum({ root, teaser, setHash }) {
       const v = Object.fromEntries(new FormData(f)); if (thread) v.thread = thread.id;
       if (!thread && v.title.trim().length < 4) { sfx.error(); return say(false, 'Please write a title of at least 4 characters.'); }
       if (v.body.trim().length < 2) { sfx.error(); return say(false, 'Please write a message.'); }
-      const label = btn.textContent; btn.disabled = true; btn.textContent = 'Posting…';
+      const label = btn.textContent; btn.disabled = true; btn.textContent = 'Checking…';
       try {
         const r = await fetch('/api/forum', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
         const d = await r.json().catch(() => ({})); if (r.status === 401) { setUser(null); return join('Please sign in again'); } if (!r.ok) throw new Error(d.error || 'Your post could not be sent. Please try again.');
+        if (d.blocked) { sfx.error(); return say(false, d.blocked); }   // il testo resta, per correggerlo
         delete drafts[dk];
         sfx.success(); body.value = '';
         if (d.pending || !d.thread) { if (f.elements.title) f.elements.title.value = ''; return say(true, 'Thank you. Your post will appear once it has been checked.'); }

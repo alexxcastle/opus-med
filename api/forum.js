@@ -1,10 +1,11 @@
 // Mini forum di /hub: argomenti e risposte in un solo JSON privato su Vercel Blob.
 // Le scritture sono condizionate all'etag, quindi due messaggi contemporanei non si cancellano.
-// Moderazione: ogni messaggio arriva via email con un link firmato per nasconderlo o pubblicarlo.
-// Chi inserisce un link resta in attesa di approvazione; gli altri messaggi escono subito.
+// Moderazione: decide l'AI (vedi _forum-ai.js) prima della pubblicazione. Ogni messaggio arriva comunque via email
+// con la decisione e un link firmato per cambiarla. Senza AI: chi inserisce un link resta in attesa, gli altri escono subito.
 // Per scrivere serve un account (vedi forum-auth.js): nome e qualifica arrivano da li', mai dal modulo.
 import crypto from 'node:crypto';
 import { LINK, currentUser, fail, hmac, line, read, same, sameSite, text, update } from './_forum-store.js';
+import { REASONS, URGENT, judge } from './_forum-ai.js';
 import { NOTIFY_TO } from './hub.js';
 
 const KEY = 'forum/forum.json';
@@ -24,17 +25,22 @@ const view = d => d.threads.filter(t => !t.hidden).map(t => {
 const find = (d, id) => { for (const t of d.threads) { if (t.id === id) return t; const r = t.replies.find(x => x.id === id); if (r) return r; } return null; };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-async function mail(p, title, isReply) {
+async function mail(p, title, isReply, ai) {
   if (!process.env.RESEND_API_KEY) return;
   const act = p.hidden ? 'show' : 'hide', url = `https://opusmed.app/api/forum?mod=${act}&id=${p.id}&sig=${hmac(`${act}:${p.id}`)}`;
+  const why = ai?.decision === 'block' ? `The AI moderator blocked this post (${ai.reason.replace('_', ' ')}). Publish it anyway`
+    : ai?.decision === 'urgent' ? 'The AI moderator thinks someone may be in danger. The post is not public and the writer was told to call emergency services. Publish it'
+    : ai?.decision === 'review' ? 'The AI moderator is not sure about this post, so it is not public yet. Publish it'
+    : p.hidden ? 'The AI moderator did not answer and this post contains a link, so it is not public yet. Publish it'
+    : ai ? 'The AI moderator approved this post and it is public. Hide it' : 'The AI moderator did not answer. This post is public. Hide it';
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(5000),
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>', to: [NOTIFY_TO],
-        subject: `[Opus Med Forum] ${p.hidden ? 'Needs approval: ' : ''}${isReply ? 'Reply in ' : ''}${title}`,
-        text: `${p.name}${p.role ? ` (${p.role})` : ''} wrote:\n\n${p.body}\n\n${p.hidden ? 'This post contains a link, so it is not public yet. Publish it' : 'This post is public. Hide it'}:\n${url}\n`,
+        subject: `[Opus Med Forum] ${ai?.decision === 'urgent' ? 'URGENT, someone may need help: ' : ai?.decision === 'block' ? 'Blocked by AI: ' : p.hidden ? 'Needs approval: ' : ''}${isReply ? 'Reply in ' : ''}${title}`,
+        text: `${p.name}${p.role ? ` (${p.role})` : ''} wrote:\n\n${p.body}\n\n${why}:\n${url}\n`,
       }),
     });
     if (!r.ok) console.warn('[opus-med/api/forum] Resend HTTP', r.status);
@@ -81,12 +87,20 @@ export default async function handler(req, res) {
     const title = line(b.title, 120);
     if (!isReply && title.length < 4) throw fail(400, 'Please write a title of at least 4 characters.');
     if (p.body.length < 2) throw fail(400, 'Please write a message.');
-    if (LINK.test(`${title} ${p.body}`)) p.hidden = true;
 
-    const where = await change(d => {
+    // il posto nel limite di frequenza si prenota prima di chiamare l'AI, cosi' nessuno ne consuma la quota
+    const about = await change(d => {
       d.recent = (d.recent || []).filter(r => now - r[1] < WINDOW);
       if (d.recent.filter(r => r[0] === user.id).length >= PER_WINDOW) throw fail(429, 'You are posting too fast. Please try again in a few minutes.');
+      const t = isReply ? d.threads.find(x => x.id === b.thread && !x.hidden) : null;
+      if (isReply && !t) throw fail(404, 'This topic is no longer available.');
       d.recent.push([user.id, now]);
+      return t?.title || title;
+    });
+    const ai = await judge({ author: p.name, topic: about, kind: isReply ? 'reply' : 'new topic', text: p.body });
+    if (ai ? ai.decision !== 'allow' : LINK.test(`${title} ${p.body}`)) p.hidden = true;
+
+    const where = await change(d => {
       if (isReply) {
         const t = d.threads.find(x => x.id === b.thread && !x.hidden);
         if (!t) throw fail(404, 'This topic is no longer available.');
@@ -99,8 +113,8 @@ export default async function handler(req, res) {
       d.threads.push(t);
       return t;
     });
-    await mail(p, where.title, isReply);
-    return res.status(200).json({ ok: true, pending: !!p.hidden, thread: p.hidden ? null : view({ threads: [where] })[0] });
+    await mail(p, where.title, isReply, ai);
+    return res.status(200).json({ ok: true, pending: !!p.hidden, blocked: ai?.decision === 'block' ? `Your post was not published because ${REASONS[ai.reason]}` : ai?.decision === 'urgent' ? URGENT : undefined, thread: p.hidden ? null : view({ threads: [where] })[0] });
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
     console.error('[opus-med/api/forum]', e);
