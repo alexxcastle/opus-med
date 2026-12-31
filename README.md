@@ -63,7 +63,7 @@ Then open:
 - Community Hub: `http://localhost:8765/hub.html`
 
 ### Adding or Replacing the Hub Demo Video
-Drop an MP4 clip at `assets/demo.mp4` (or set `VIDEO_EMBED_URL` near the bottom of `hub.html` to a YouTube/Vimeo embed URL) — the hero player on `/hub` will automatically render it with `/thumb.jpg` as its poster frame.
+The demo panel on `/hub` plays `assets/gameplay.mp4` with `assets/gameplay-poster.jpg` as its poster. Files in `assets/` are cached for a day, so give a replacement a new name and update it in `hub.html`.
 
 ---
 
