@@ -81,7 +81,7 @@ The demo panel on `/hub` plays `assets/gameplay.mp4` with `assets/gameplay-poste
 
 ## Clinical Sources & Attributions
 
-- **Anatomical 3D models:** Derived from [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, licensed under [CC Attribution-Share Alike 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified meshes (`assets/anatomy-3d.json`) are shared under the same license.
+- **Anatomical 3D models:** Derived from [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, licensed under [CC Attribution-Share Alike 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified meshes and derived data (`assets/anatomy-3d.json` and `assets/anatomy.json`) are shared under the same license.
 - **Hand skeleton:** WebXR Input Profiles (Amazon, MIT License).
 - **Rendering:** Three.js & N8AO.
 - **Clinical references:** Cited per step inside the simulator and in the in-app *Sources and credits* dialog (ACC/AHA, EACTS/MMCTS, ISHLT, ESVS, SVS, BJA Education, WHO). Steps with no single guideline behind them are labeled as standard operative practice.
