@@ -46,6 +46,7 @@ Perform real cardiac and vascular procedures step by step in WebGL 2 — followi
 - **Serverless backend (Vercel):**
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
   - `api/hub.js` — private Vercel Blob persistence for email updates and clinician/student feedback submitted from `/hub`
+  - `api/forum.js` — public mini forum on `/hub`: topics and replies in one private Blob JSON, conditional writes, rate limit, signed hide/publish links by email
 
 ---
 

@@ -12,6 +12,7 @@ const ALLOWED_ROLES = new Set([
 ]);
 
 const ALLOWED_KINDS = new Set(['new_procedure', 'clinical_correction']);
+export const NOTIFY_TO = process.env.NOTIFY_EMAIL || 'castellani.alessandro99@gmail.com';
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function clean(v, max) {
@@ -38,7 +39,7 @@ async function sendResendNotification(record, blobKey) {
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return { sent: false, reason: 'no_key' };
 
-  const notifyTo = process.env.NOTIFY_EMAIL || 'castellani.alessandro99@gmail.com';
+  const notifyTo = NOTIFY_TO;
   const fromAddr = process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>';
 
   let subject, text, html, replyTo;
