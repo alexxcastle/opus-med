@@ -47,6 +47,7 @@ Perform real cardiac and vascular procedures step by step in WebGL 2 — followi
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
   - `api/hub.js` — private Vercel Blob persistence for email updates and clinician/student feedback submitted from `/hub`
   - `api/forum.js` — public mini forum on `/hub`: topics and replies in one private Blob JSON, conditional writes, rate limit, signed hide/publish links by email
+  - `api/forum-auth.js` — forum sign-up with an emailed 6-digit code or a passkey, no passwords; emails are kept only as salted hashes. Codes are sent from `forum@opusmed.app` (override with `RESEND_FROM_EMAIL`), so the domain must be verified in Resend. Passkeys work only on `opusmed.app`
 
 ---
 

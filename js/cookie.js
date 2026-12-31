@@ -41,7 +41,7 @@ export function mountCookieBanner({ hideWhenOperating = false } = {}) {
   el.setAttribute('aria-label', 'Cookie and storage notice');
   el.innerHTML = `
     <div class="om-ck-h"><b>Cookies &amp; Storage</b><span>Essential only</span></div>
-    <p>No ads or tracking cookies. Opus Med only uses local browser storage to save your progress, audio, and graphics preferences.</p>
+    <p>No ads or tracking cookies. Opus Med only stores your progress, audio and graphics preferences, and your forum sign-in if you join.</p>
     <div class="om-ck-row">
       <button type="button" class="ck-no">Decline</button>
       <button type="button" class="ck-ok">Accept</button>

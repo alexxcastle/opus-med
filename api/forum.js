@@ -2,51 +2,18 @@
 // Le scritture sono condizionate all'etag, quindi due messaggi contemporanei non si cancellano.
 // Moderazione: ogni messaggio arriva via email con un link firmato per nasconderlo o pubblicarlo.
 // Chi inserisce un link resta in attesa di approvazione; gli altri messaggi escono subito.
-import { get, put } from '@vercel/blob';
+// Per scrivere serve un account (vedi forum-auth.js): nome e qualifica arrivano da li', mai dal modulo.
 import crypto from 'node:crypto';
+import { LINK, currentUser, fail, hmac, line, read, same, sameSite, text, update } from './_forum-store.js';
 import { NOTIFY_TO } from './hub.js';
 
 const KEY = 'forum/forum.json';
 const CATS = new Set(['general', 'clinical', 'ideas', 'help']);
-const ROLES = new Set(['', 'Surgeon', 'Resident', 'Anesthesia / Nursing', 'Student', 'Educator', 'Curious learner']);
 const MAX_THREADS = 500, MAX_REPLIES = 200, WINDOW = 10 * 60e3, PER_WINDOW = 5;
-const LINK = /(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|ru|cn|xyz|top|info|app|shop|site|online|link|me|co)\b)/i;
-const STAFF = /opus\s*med|alex\s*castle|\b(admin|moderator|staff)\b/i;
 
-const line = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, max);
-const text = (v, max) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
-const secret = () => process.env.FORUM_SECRET || process.env.BLOB_READ_WRITE_TOKEN || '';
-const hmac = (s) => crypto.createHmac('sha256', secret()).update('opus-forum:' + s).digest('hex');
-const okSig = (act, id, sig) => {
-  const a = Buffer.from(hmac(`${act}:${id}`)), b = Buffer.from(String(sig || ''));
-  return !!secret() && a.length === b.length && crypto.timingSafeEqual(a, b);
-};
-const fail = (status, message) => Object.assign(new Error(message), { status });
-
-async function load() {
-  const r = await get(KEY, { access: 'private', useCache: false });
-  if (!r) return { data: { threads: [] }, etag: null };
-  return { data: JSON.parse(await new Response(r.stream).text()), etag: r.blob.etag?.replace(/^W\//, '') };
-}
-
-// legge, applica la modifica e riscrive; se nel frattempo ha scritto qualcun altro, ricomincia
-async function change(fn) {
-  for (let i = 0; ; i++) {
-    const { data, etag } = await load();
-    const out = fn(data);
-    try {
-      await put(KEY, JSON.stringify(data), {
-        access: 'private', contentType: 'application/json', addRandomSuffix: false,
-        ...(etag ? { allowOverwrite: true, ifMatch: etag } : {}),
-      });
-      return out;
-    } catch (e) {
-      const clash = e?.constructor?.name === 'BlobPreconditionFailedError' || /precondition|already exists|etag/i.test(e?.message || '');
-      if (!clash || i >= 5) throw e;
-      await new Promise(r => setTimeout(r, 40 + Math.random() * 160 * (i + 1)));
-    }
-  }
-}
+const okSig = (act, id, sig) => same(hmac(`${act}:${id}`), sig);
+const load = () => read(KEY, { threads: [] });
+const change = fn => update(KEY, { threads: [] }, fn);
 
 const post = p => ({ id: p.id, name: p.name, role: p.role, body: p.body, at: p.at });
 const view = d => d.threads.filter(t => !t.hidden).map(t => {
@@ -105,21 +72,21 @@ export default async function handler(req, res) {
     if (!b || typeof b !== 'object') throw fail(400, 'Invalid request.');
     if (line(b.website, 100)) return res.status(200).json({ ok: true, pending: true });
 
+    if (!sameSite(req)) throw fail(403, 'Request not allowed.');
+    const user = await currentUser(req);
+    if (!user) throw fail(401, 'Please sign in to post.');
+
     const isReply = !!b.thread, now = Date.now();
-    const p = { id: crypto.randomBytes(6).toString('hex'), name: line(b.name, 40), role: ROLES.has(b.role) ? b.role : '', body: text(b.body, 4000), at: now };
+    const p = { id: crypto.randomBytes(6).toString('hex'), u: user.id, name: user.name, role: user.role, body: text(b.body, 4000), at: now };
     const title = line(b.title, 120);
-    if (p.name.length < 2) throw fail(400, 'Please enter a name of at least 2 characters.');
-    if (STAFF.test(p.name)) throw fail(400, 'That name is reserved. Please choose another one.');
     if (!isReply && title.length < 4) throw fail(400, 'Please write a title of at least 4 characters.');
     if (p.body.length < 2) throw fail(400, 'Please write a message.');
-    if (LINK.test(`${p.name} ${title} ${p.body}`)) p.hidden = true;
-    // impronta anonima dell'indirizzo, solo per il limite di frequenza: non esce mai dall'API
-    const from = hmac('ip:' + String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]).slice(0, 16);
+    if (LINK.test(`${title} ${p.body}`)) p.hidden = true;
 
     const where = await change(d => {
       d.recent = (d.recent || []).filter(r => now - r[1] < WINDOW);
-      if (d.recent.filter(r => r[0] === from).length >= PER_WINDOW) throw fail(429, 'You are posting too fast. Please try again in a few minutes.');
-      d.recent.push([from, now]);
+      if (d.recent.filter(r => r[0] === user.id).length >= PER_WINDOW) throw fail(429, 'You are posting too fast. Please try again in a few minutes.');
+      d.recent.push([user.id, now]);
       if (isReply) {
         const t = d.threads.find(x => x.id === b.thread && !x.hidden);
         if (!t) throw fail(404, 'This topic is no longer available.');

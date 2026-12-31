@@ -291,6 +291,11 @@
   .fo-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .fo-two.wide { grid-template-columns: 2fr 1fr; }
   .fo-send { display: flex; align-items: center; gap: 14px; } .fo-send .status { flex: 1; }
   .fo-rule { font-size: 13px; color: var(--muted); }
+  .fo-me { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; } .fo-me .txt { font-size: 13.5px; min-height: 32px; } .fo-me-msg:empty { display: none; } .fo-me-msg { color: #991b1b; }
+  .fo-join { margin-top: 18px; display: grid; gap: 6px; } .fo-join h4 { font-size: 18px; font-weight: 800; letter-spacing: -.02em; } .fo-join form { display: grid; gap: 14px; margin-top: 8px; }
+  .fo-inline { display: grid; grid-template-columns: minmax(0, 320px) auto; justify-content: start; align-items: end; gap: 10px; }
+  .fo-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; color: var(--muted); } .fo-alt .btn { color: var(--ink); } .fo-alt .txt { min-height: 36px; font-size: 14px; }
+  .fo-code { font-variant-numeric: tabular-nums; letter-spacing: .22em; } .fo-join .txt { justify-self: start; }
 
   /* Schermi bassi: si stringe prima di arrivare allo scroll */
   @media (min-width: 901px) and (max-height: 700px) {
@@ -313,7 +318,7 @@
   @media (max-width: 560px) {
     .btns { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-top: 2px; } .btn { justify-content: center; padding: 8px 10px; font-size: 13.5px; }
     .hub { padding-top: 62px; padding-bottom: 12px; } .lead, .talk > span:nth-of-type(1), .tz:nth-child(2) { display: none; }
-    .fo-two, .fo-two.wide { grid-template-columns: minmax(0, 1fr); } .fo-send { display: grid; } .fo-send .submit { justify-self: start; }
+    .fo-two, .fo-two.wide { grid-template-columns: minmax(0, 1fr); } .fo-send { display: grid; } .fo-send .submit { justify-self: start; } .fo-inline { grid-template-columns: minmax(0, 1fr) auto; }
     .box { padding: 12px 14px; } .guides { gap: 6px; } .guides ul { gap: 0 14px; } .guides a { font-size: 13.5px; line-height: 1.2; }
     .alerts { grid-template-columns: minmax(0, 1fr); } .alerts p { display: none; }
     .open b, .box h2 { font-size: 15.5px; } .open span { font-size: 12.5px; }

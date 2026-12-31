@@ -82,8 +82,8 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
     },
     {
       kicker: 'COMMUNITY & UPDATES',
-      title: 'Hub, source code & feedback',
-      body: 'Open the <strong>Updates &amp; Feedback Hub</strong> to get notified on new surgeries, star the repo on GitHub, or propose clinical corrections.',
+      title: 'Forum, source code & feedback',
+      body: 'Open the <strong>Community Hub &amp; Forum</strong> to discuss the operations, get notified on new surgeries, or propose clinical corrections. You can also star the repo on GitHub.',
       selector: '#start .bmc-row',
       prefer: 'top',
       pad: 8,
