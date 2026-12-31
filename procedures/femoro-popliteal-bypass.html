@@ -297,6 +297,9 @@
   .comp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .comp-card h3 { font-size: 15px; font-weight: 750; line-height: 1.25; }
   .comp-card p { font-size: 13.5px; color: var(--muted); line-height: 1.48; }
+  .comp-card .comp-src { font-size: 12px; margin-top: 6px; }
+  .comp-src a { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+  .comp-top .badge { white-space: normal; text-align: right; flex-shrink: 1; max-width: 55%; }
   .badge {
     flex: none; padding: 3px 8px; border-radius: 999px;
     font-size: 11px; font-weight: 700; background: #ffffff;
@@ -617,35 +620,39 @@
     <section class="card" aria-labelledby="comp-h">
       <div class="sec-kicker">Advanced &amp; Custom Scenarios</div>
       <h2 class="sec-h2" id="comp-h">Intraoperative Complications Modeled</h2>
-      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode.</p>
+      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode. Percentages are published rates; where no study reports one, the card says so.</p>
       <div class="comp-grid">
       <article class="comp-card">
         <div class="comp-top">
           <h3>Popliteal vein bleeding</h3>
-          <span class="badge">15% sim</span>
+          <span class="badge">rate not published</span>
         </div>
         <p>Dark blood fills the popliteal space during exposure: finger pressure, suction, and a 6-0 lateral repair.</p>
+        <p class="comp-src">Known hazard of the exposure, but no study found reports how often.</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Proximal anastomosis leak</h3>
-          <span class="badge">12% sim</span>
+          <span class="badge">1.5%</span>
         </div>
         <p>The vein hood sprays when the clamps come off: clamp the common femoral briefly and place a 6-0 rescue stitch.</p>
+        <p class="comp-src">Bleeding from any site that needed a return to theatre, 2,336 leg bypasses with cryopreserved vein (<a href="https://doi.org/10.1016/j.jvs.2025.04.001" target="_blank" rel="noopener">Cheng et al., J Vasc Surg 2025</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Graft twisted in the tunnel</h3>
-          <span class="badge">10% sim</span>
+          <span class="badge">0.9%</span>
         </div>
         <p>Weak Doppler and an ink line that spirals around the vein: turn the graft back and check it again.</p>
+        <p class="comp-src">Graft kinked or twisted in 2 of 214 leg vein bypasses, 209 of them reversed vein (<a href="https://doi.org/10.1016/s0002-9610(05)81190-0" target="_blank" rel="noopener">Mills et al., Am J Surg 1992</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Stuck valve &amp; missed branch</h3>
-          <span class="badge">12% sim</span>
+          <span class="badge">1.9%</span>
         </div>
         <p>A scarred leaflet narrows the vein and an open branch steals flow: valvulotome, 2-0 silk, repeat Doppler.</p>
+        <p class="comp-src">Mid-graft stenosis at a valve or a tied branch in 4 of 214 leg vein bypasses (<a href="https://doi.org/10.1016/s0002-9610(05)81190-0" target="_blank" rel="noopener">Mills et al., Am J Surg 1992</a>).</p>
       </article>
       </div>
     </section>

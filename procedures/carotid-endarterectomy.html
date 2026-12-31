@@ -294,6 +294,9 @@
   .comp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .comp-card h3 { font-size: 15px; font-weight: 750; line-height: 1.25; }
   .comp-card p { font-size: 13.5px; color: var(--muted); line-height: 1.48; }
+  .comp-card .comp-src { font-size: 12px; margin-top: 6px; }
+  .comp-src a { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+  .comp-top .badge { white-space: normal; text-align: right; flex-shrink: 1; max-width: 55%; }
   .badge {
     flex: none; padding: 3px 8px; border-radius: 999px;
     font-size: 11px; font-weight: 700; background: #ffffff;
@@ -626,35 +629,39 @@
     <section class="card" aria-labelledby="comp-h">
       <div class="sec-kicker">Advanced &amp; Custom Scenarios</div>
       <h2 class="sec-h2" id="comp-h">Intraoperative Complications Modeled</h2>
-      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode.</p>
+      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode. Percentages are published rates; where no study reports one, the card says so.</p>
       <div class="comp-grid">
       <article class="comp-card">
         <div class="comp-top">
           <h3>Carotid sinus reflex (heart rate 38)</h3>
-          <span class="badge">18% sim</span>
+          <span class="badge">3.9%</span>
         </div>
         <p>Sudden bradycardia and hypotension while dissecting the bifurcation: stop the traction, then atropine and a vasopressor.</p>
+        <p class="comp-src">Atropine needed during surgery (heart rate below 50) in 5 of 129 patients (<a href="https://doi.org/10.1097/MD.0000000000041353" target="_blank" rel="noopener">Çetinkaya et al., Medicine 2025</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>EEG drop after clamping</h3>
-          <span class="badge">14% sim</span>
+          <span class="badge">16%</span>
         </div>
         <p>The hemisphere does not tolerate the clamp: raise the pressure at once and insert a carotid shunt.</p>
+        <p class="comp-src">Ischemic EEG changes at clamping, 219 endarterectomies under general anesthesia (<a href="https://doi.org/10.1097/00000658-198306000-00009" target="_blank" rel="noopener">Whittemore et al., Ann Surg 1983</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Loose distal intimal flap</h3>
-          <span class="badge">10% sim</span>
+          <span class="badge">2.1%</span>
         </div>
         <p>The step at the end of the plaque lifts with flow and has to be tacked with 7-0 Prolene before closing.</p>
+        <p class="comp-src">Distal intimal flap found and repaired before closure, series of 1,600 endarterectomies (<a href="https://doi.org/10.1016/j.ejvs.2011.09.011" target="_blank" rel="noopener">Sharpe et al., Eur J Vasc Endovasc Surg 2012</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Suture line leak after declamping</h3>
-          <span class="badge">10% sim</span>
+          <span class="badge">0.47%</span>
         </div>
         <p>Arterial jet from the patch or from the reimplanted artery: ease the pressure down and place a 6-0 rescue stitch.</p>
+        <p class="comp-src">Suture line bleeding that needed urgent revision, 41 of 8,743 endarterectomies (75% eversion) (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3484556/" target="_blank" rel="noopener">Chiesa et al., HSR Proc Intensive Care Cardiovasc Anesth 2009</a>).</p>
       </article>
       </div>
     </section>

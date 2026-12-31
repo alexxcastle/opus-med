@@ -4,7 +4,7 @@
 // Clicking any live procedure flips forward onto its Operative Launch Sheet inside the notebook!
 
 import { sfx } from './sfx.js';
-import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario } from './scenarios.js';
+import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario, badgeOf, sourceOf } from './scenarios.js';
 import { resolveTechnique } from './procedures/index.js';
 
 export function mountNotebook({
@@ -130,15 +130,15 @@ export function mountNotebook({
     if (sc.preset === 'basic') {
       body = `<div class="nb-scen-note">Standard canonical sequence. No randomized intraoperative crises.</div>`;
     } else if (sc.preset === 'advanced') {
-      const pills = comps.map(c => `<span class="nb-pill">${c.short} <b>${c.badge}</b></span>`).join('');
+      const pills = comps.map(c => `<span class="nb-pill" title="${sourceOf(c, proc.id)}">${c.short} <b>${badgeOf(c, proc.id)}</b></span>`).join('');
       body = `
-        <div class="nb-scen-note">Randomized emergencies ${proc.region ? 'weighted by frequency (a badly sewn suture line also leaks)' : 'weighted by clinical incidence (poor aortic sutures also trigger leaks)'}:</div>
+        <div class="nb-scen-note">Emergencies drawn by their published incidence, at least one per case (a badly sewn suture line also leaks):</div>
         <div class="nb-pills">${pills}</div>`;
     } else {
       const rows = comps.map(c => `
-        <label class="nb-chk">
+        <label class="nb-chk" title="${sourceOf(c, proc.id)}">
           <input type="checkbox" data-sc-flag="${c.id}"${sc.flags[c.id] ? ' checked' : ''}>
-          <span><strong>${labelOf(c)}</strong><em>${c.badge}</em></span>
+          <span><strong>${labelOf(c)}</strong><em>${badgeOf(c, proc.id)}</em></span>
         </label>`).join('');
       const pfoRow = proc.hasPFO ? `
         <div class="nb-sc-sub">
@@ -157,6 +157,7 @@ export function mountNotebook({
             <button type="button" data-sc-trig="incidence" aria-pressed="${sc.trigger === 'incidence'}">Weighted %</button>
           </div>
         </div>
+        ${sc.trigger === 'incidence' ? '<div class="nb-scen-note">Drawn at the real rates: many cases will run without an emergency.</div>' : ''}
         <div class="nb-chks">${rows}</div>
         ${pfoRow}`;
     }

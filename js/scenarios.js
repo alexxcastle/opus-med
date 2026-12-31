@@ -5,13 +5,26 @@
 //   - 'custom'   : Full user control over individual complications and trigger probability
 import { carotidPack, fempopPack } from './procedures/vascular-crises.js';
 
+// Incidenze reali. `p` e' la probabilita' usata nei sorteggi, `txt` cio' che si legge a schermo,
+// `what` che cosa ha contato lo studio, `by`/`url` la fonte. Ogni intervento ha il suo valore.
+// Criterio unico: si contano i casi che hanno richiesto un trattamento, non il semplice riscontro.
+//   est  : stima ricavata da due dati pubblicati (il calcolo e' scritto in `what`)
+//   none : nessuno studio trovato che riporti la frequenza; si usa NO_RATE e lo si dichiara
+export const NO_RATE = 0.01;
+const none = (what, o = {}) => ({ p: NO_RATE, txt: 'rate not published', none: true, what, ...o });
+const DISSECTION = {
+  p: 0.0006, txt: '0.06%',
+  what: '1,294 iatrogenic dissections in 2,219,991 cardiac operations',
+  by: 'Williams et al., Ann Thorac Surg 2010', url: 'https://doi.org/10.1016/j.athoracsur.2010.05.023',
+};
+const SUCKDOWN = none('Described as frequent during bypass, but no study found reports how often');
+
 export const COMPLICATIONS = [
   {
     id: 'suckdown',
     title: 'Venous suck-down & cannula chatter',
     short: 'Venous suck-down',
-    badge: '~18% CPB',
-    incidence: 0.28,
+    rates: { 'heart-transplant': [SUCKDOWN], cabg: [SUCKDOWN] },
     cases: ['heart-transplant', 'cabg'],
     desc: 'Negative venous pressure, violent line chatter, and falling CPB flow requiring reservoir volume and cannula repositioning.',
   },
@@ -20,8 +33,7 @@ export const COMPLICATIONS = [
     title: 'Iatrogenic aortic dissection',
     titleCabg: 'Iatrogenic aortic dissection (calcified plaque)',
     short: 'Aortic dissection',
-    badge: '~0.2% real · 16% sim',
-    incidence: 0.16,
+    rates: { 'heart-transplant': [DISSECTION], cabg: [DISSECTION] },
     cases: ['heart-transplant', 'cabg'],
     desc: 'Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.',
   },
@@ -30,8 +42,18 @@ export const COMPLICATIONS = [
     title: 'Post-unclamp aortic anastomotic leak',
     titleCabg: 'Proximal SVG–aortic anastomotic leak',
     short: 'Anastomotic leak',
-    badge: '~15% post-unclamp',
-    incidence: 0.28,
+    rates: {
+      'heart-transplant': [{
+        p: 0.013, txt: '~1.3%', est: true,
+        what: 'Estimate: 7.6% re-explored for bleeding (62 of 813 transplants) × 17% of bleeding sources at an anastomosis, a share measured in coronary surgery',
+        by: 'Kim et al., Korean Circ J 2026', url: 'https://doi.org/10.4070/kcj.2025.0405',
+      }],
+      cabg: [{
+        p: 0.0065, txt: '~0.65%', est: true,
+        what: 'Estimate: 3.8% re-explored for bleeding (1,071 of 27,957) × 17% of bleeding sources at an anastomosis',
+        by: 'Dimberg et al., Interact Cardiovasc Thorac Surg 2019', url: 'https://doi.org/10.1093/icvts/ivy245',
+      }],
+    },
     cases: ['heart-transplant', 'cabg'],
     desc: 'Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.',
   },
@@ -40,8 +62,28 @@ export const COMPLICATIONS = [
     title: 'Dynamic TEE finding (LV air / RV failure)',
     titleCabg: 'Dynamic TEE finding (LIMA spasm / RCA air)',
     short: 'Dynamic TEE crisis',
-    badge: '~15% pre-wean',
-    incidence: 0.26,
+    rates: {
+      'heart-transplant': [
+        {
+          k: 'tee_air', label: 'LV air', p: 0.077, txt: '7.7%',
+          what: 'Air pocket aspirated from the LV apex in 1 of 13 open-heart operations; TEE showed some air there in 9 of 13',
+          by: 'Orihashi et al., Ann Thorac Surg 1993', url: 'https://doi.org/10.1016/0003-4975(93)91089-6',
+        },
+        {
+          k: 'tee_rv', label: 'RV failure', p: 0.016, txt: '1.6%',
+          what: 'Isolated right ventricular graft dysfunction, pooled from 36 studies',
+          by: 'Buchan et al., J Heart Lung Transplant 2021', url: 'https://doi.org/10.1016/j.healun.2021.03.015',
+        },
+      ],
+      cabg: [
+        {
+          k: 'tee_rv', label: 'LIMA spasm', p: 0.0043, txt: '0.43%',
+          what: 'Perioperative spasm of grafts or coronary arteries, all CABG (figure quoted by a case report)',
+          by: 'Vyas et al., Cureus 2020', url: 'https://doi.org/10.7759/cureus.7045',
+        },
+        none('Air is often seen on TEE after CABG, but no study found reports how often it blocks the right coronary', { k: 'tee_air', label: 'RCA air' }),
+      ],
+    },
     cases: ['heart-transplant', 'cabg'],
     desc: 'Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.',
   },
@@ -50,8 +92,11 @@ export const COMPLICATIONS = [
     id: 'cea_brady',
     title: 'Carotid sinus reflex (heart rate 38)',
     short: 'Carotid sinus reflex',
-    badge: '18% sim',
-    incidence: 0.18,
+    rates: { 'carotid-cea': [{
+      p: 0.039, txt: '3.9%',
+      what: 'Atropine needed during surgery (heart rate below 50) in 5 of 129 patients',
+      by: 'Çetinkaya et al., Medicine 2025', url: 'https://doi.org/10.1097/MD.0000000000041353',
+    }] },
     cases: ['carotid-cea'],
     last: 0,
     desc: 'Sudden bradycardia and hypotension while dissecting the bifurcation: stop the traction, then atropine and a vasopressor.',
@@ -60,8 +105,11 @@ export const COMPLICATIONS = [
     id: 'cea_eeg_drop',
     title: 'EEG drop after clamping',
     short: 'EEG drop',
-    badge: '14% sim',
-    incidence: 0.14,
+    rates: { 'carotid-cea': [{
+      p: 0.16, txt: '16%',
+      what: 'Ischemic EEG changes at clamping, 219 endarterectomies under general anesthesia',
+      by: 'Whittemore et al., Ann Surg 1983', url: 'https://doi.org/10.1097/00000658-198306000-00009',
+    }] },
     cases: ['carotid-cea'],
     last: 2,
     desc: 'The hemisphere does not tolerate the clamp: raise the pressure at once and insert a carotid shunt.',
@@ -70,8 +118,11 @@ export const COMPLICATIONS = [
     id: 'cea_flap',
     title: 'Loose distal intimal flap',
     short: 'Intimal flap',
-    badge: '10% sim',
-    incidence: 0.10,
+    rates: { 'carotid-cea': [{
+      p: 0.021, txt: '2.1%',
+      what: 'Distal intimal flap found and repaired before closure, series of 1,600 endarterectomies',
+      by: 'Sharpe et al., Eur J Vasc Endovasc Surg 2012', url: 'https://doi.org/10.1016/j.ejvs.2011.09.011',
+    }] },
     cases: ['carotid-cea'],
     last: 3,
     desc: 'The step at the end of the plaque lifts with flow and has to be tacked with 7-0 Prolene before closing.',
@@ -80,8 +131,11 @@ export const COMPLICATIONS = [
     id: 'cea_patch_leak',
     title: 'Suture line leak after declamping',
     short: 'Suture line leak',
-    badge: '10% sim',
-    incidence: 0.10,
+    rates: { 'carotid-cea': [{
+      p: 0.0047, txt: '0.47%',
+      what: 'Suture line bleeding that needed urgent revision, 41 of 8,743 endarterectomies (75% eversion)',
+      by: 'Chiesa et al., HSR Proc Intensive Care Cardiovasc Anesth 2009', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3484556/',
+    }] },
     cases: ['carotid-cea'],
     last: 4,
     desc: 'Arterial jet from the patch or from the reimplanted artery: ease the pressure down and place a 6-0 rescue stitch.',
@@ -90,8 +144,7 @@ export const COMPLICATIONS = [
     id: 'fp_pop_bleed',
     title: 'Popliteal vein bleeding',
     short: 'Popliteal vein bleeding',
-    badge: '15% sim',
-    incidence: 0.15,
+    rates: { 'fempop-bypass': [none('Known hazard of the exposure, but no study found reports how often')] },
     cases: ['fempop-bypass'],
     last: 2,
     desc: 'Dark blood fills the popliteal space during exposure: finger pressure, suction, and a 6-0 lateral repair.',
@@ -100,8 +153,11 @@ export const COMPLICATIONS = [
     id: 'fp_anast_leak',
     title: 'Proximal anastomosis leak',
     short: 'Anastomosis leak',
-    badge: '12% sim',
-    incidence: 0.12,
+    rates: { 'fempop-bypass': [{
+      p: 0.015, txt: '1.5%',
+      what: 'Bleeding from any site that needed a return to theatre, 2,336 leg bypasses with cryopreserved vein',
+      by: 'Cheng et al., J Vasc Surg 2025', url: 'https://doi.org/10.1016/j.jvs.2025.04.001',
+    }] },
     cases: ['fempop-bypass'],
     last: 4,
     desc: 'The vein hood sprays when the clamps come off: clamp the common femoral briefly and place a 6-0 rescue stitch.',
@@ -110,8 +166,11 @@ export const COMPLICATIONS = [
     id: 'fp_twist',
     title: 'Graft twisted in the tunnel',
     short: 'Twisted graft',
-    badge: '10% sim',
-    incidence: 0.10,
+    rates: { 'fempop-bypass': [{
+      p: 0.009, txt: '0.9%',
+      what: 'Graft kinked or twisted in 2 of 214 leg vein bypasses, 209 of them reversed vein',
+      by: 'Mills et al., Am J Surg 1992', url: 'https://doi.org/10.1016/s0002-9610(05)81190-0',
+    }] },
     cases: ['fempop-bypass'],
     last: 4,
     desc: 'Weak Doppler and an ink line that spirals around the vein: turn the graft back and check it again.',
@@ -120,13 +179,22 @@ export const COMPLICATIONS = [
     id: 'fp_valve',
     title: 'Stuck valve & missed branch',
     short: 'Stuck valve',
-    badge: '12% sim',
-    incidence: 0.12,
+    rates: { 'fempop-bypass': [{
+      p: 0.019, txt: '1.9%',
+      what: 'Mid-graft stenosis at a valve or a tied branch in 4 of 214 leg vein bypasses',
+      by: 'Mills et al., Am J Surg 1992', url: 'https://doi.org/10.1016/s0002-9610(05)81190-0',
+    }] },
     cases: ['fempop-bypass'],
     last: 4,
     desc: 'A scarred leaflet narrows the vein and an open branch steals flow: valvulotome, 2-0 silk, repeat Doppler.',
   },
 ];
+
+// Probabilita' che l'emergenza capiti in questo intervento (almeno una delle sue varianti)
+export const rateOf = (c, procId) => 1 - (c.rates[procId] || []).reduce((q, r) => q * (1 - r.p), 1);
+// Testo breve per il quaderno, e testo lungo con la fonte
+export const badgeOf = (c, procId) => (c.rates[procId] || []).map(r => (r.label ? r.label + ' ' : '') + r.txt).join(' · ');
+export const sourceOf = (c, procId) => (c.rates[procId] || []).map(r => `${r.label ? r.label + ': ' : ''}${r.what}${r.by ? ` (${r.by})` : ''}.`).join(' ');
 
 export const DEFAULT_SCENARIO = () => ({
   preset: 'basic',        // 'basic' | 'advanced' | 'custom'
@@ -169,7 +237,7 @@ export function normalizeScenario(raw) {
 }
 
 /**
- * Resolves which complications are armed for a given run based on preset, incidence weights,
+ * Resolves which complications are armed for a given run based on preset, published incidence,
  * and starting phase.
  * Returns { pfo: 0|1, armed: { suckdown, dissection, leak, tee_air, tee_rv } } for cardiac cases,
  * and { armed: { <complication id>: bool } } for cases whose crises are declared in CRISES.
@@ -178,7 +246,8 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   const sc = normalizeScenario(scenarioInput);
   const isCabg = proc.id === 'cabg';
 
-  // PFO resolution (Heart Transplant only)
+  // PFO resolution (Heart Transplant only). 25%: 25.4% of 965 autopsied hearts between the 4th and
+  // 8th decade (Hagen et al., Mayo Clin Proc 1984, doi 10.1016/s0025-6196(12)60336-x)
   let pfo = 0;
   if (proc.hasPFO) {
     if (sc.preset === 'custom') {
@@ -207,23 +276,24 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
     if (!eligible(c.id)) return false;
     if (sc.preset === 'custom') {
       if (!sc.flags[c.id]) return false;
-      return sc.trigger === 'always' ? true : Math.random() < c.incidence;
+      return sc.trigger === 'always' ? true : Math.random() < rateOf(c, proc.id);
     }
-    // Advanced preset: roll by weighted clinical incidence
-    return Math.random() < c.incidence;
+    // Advanced preset: roll by published incidence
+    return Math.random() < rateOf(c, proc.id);
   };
 
   const chosen = {};
   for (const c of COMPLICATIONS) chosen[c.id] = rollOne(c);
 
-  // In Advanced mode, ensure at least 1 realistic weighted crisis occurs if any are eligible
+  // In Advanced mode at least 1 crisis always occurs if any are eligible. The real rates are low,
+  // so this is what makes most runs eventful: the pick keeps the real proportions between crises.
   if (sc.preset === 'advanced' && !Object.values(chosen).some(Boolean)) {
     const pool = COMPLICATIONS.filter(c => eligible(c.id));
     if (pool.length) {
-      const total = pool.reduce((s, c) => s + c.incidence, 0);
+      const total = pool.reduce((s, c) => s + rateOf(c, proc.id), 0);
       let r = Math.random() * total;
       let pick = pool[0];
-      for (const c of pool) { r -= c.incidence; if (r <= 0) { pick = c; break; } }
+      for (const c of pool) { r -= rateOf(c, proc.id); if (r <= 0) { pick = c; break; } }
       chosen[pick.id] = true;
     }
   }
@@ -237,8 +307,11 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   armed.dissection = !!chosen.dissection;
   armed.leak = !!chosen.leak;
   if (chosen.tee_crisis) {
-    // 50/50 between retained LV apex air pocket and acute dynamic RV failure on TEE
-    if (Math.random() < 0.5) armed.tee_air = true;
+    // One of the two TEE findings: by their real rates, or 50/50 when the user drills it at 100%
+    const parts = COMPLICATIONS.find(c => c.id === 'tee_crisis').rates[proc.id];
+    const air = parts.find(r => r.k === 'tee_air').p, rv = parts.find(r => r.k === 'tee_rv').p;
+    const drill = sc.preset === 'custom' && sc.trigger === 'always';
+    if (Math.random() < (drill ? 0.5 : air / (air + rv))) armed.tee_air = true;
     else armed.tee_rv = true;
   }
 

@@ -179,7 +179,7 @@ body.menu::before,body.boot::before{content:"";position:fixed;inset:0;z-index:2;
 .nb-chk input{margin:2px 0 0;accent-color:#b91c1c;flex:none}
 .nb-chk span{display:flex;justify-content:space-between;align-items:baseline;gap:6px;width:100%;font-size:11.5px;line-height:1.25}
 .nb-chk strong{font-weight:700;color:#111418}
-.nb-chk em{font-style:normal;font-size:10px;font-weight:700;color:#b91c1c;white-space:nowrap}
+.nb-chk em{font-style:normal;font-size:10px;font-weight:700;color:#b91c1c;text-align:right;min-width:min-content;max-width:50%}
 .nb-launch-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
 .nb-m-res,.nb-m-chief{min-height:0;padding:11px 12px;border-radius:8px;text-align:left;backdrop-filter:none;display:grid;gap:3px}
 .nb-m-res{background:#ffffff;border:1.5px solid #111418;color:#111418}

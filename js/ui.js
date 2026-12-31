@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CASES } from './procedures/index.js';
 import { TOOLS } from './tools.js';
+import { COMPLICATIONS } from './scenarios.js';
 import { hm, low } from './game.js';
 import { sfx } from './sfx.js';
 const $ = i => document.getElementById(i), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
@@ -46,6 +47,13 @@ export class UI {
     for (const k in proc.SRC) {
       const li = el('li'), a = el('a', proc.SRC[k].n); a.href = proc.SRC[k].u; a.target = '_blank'; a.rel = 'noopener';
       li.append(a); $('s_l').append(li);
+    }
+    // Quanto spesso capitano davvero le emergenze di questo caso, con la fonte di ogni numero
+    $('s_inc').replaceChildren();
+    for (const c of COMPLICATIONS) for (const r of c.rates[proc.id] || []) {
+      const li = el('li', `${r.label || c.short}, ${r.txt}. ${r.what}. `);
+      if (r.url) { const a = el('a', r.by); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
+      $('s_inc').append(li);
     }
     const cv = $('l_cvp'); if (cv) cv.textContent = proc.chan?.label || 'CVP';
     const st = $('s_case');

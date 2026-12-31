@@ -297,6 +297,9 @@
   .comp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .comp-card h3 { font-size: 15px; font-weight: 750; line-height: 1.25; }
   .comp-card p { font-size: 13.5px; color: var(--muted); line-height: 1.48; }
+  .comp-card .comp-src { font-size: 12px; margin-top: 6px; }
+  .comp-src a { color: var(--ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border-strong); }
+  .comp-top .badge { white-space: normal; text-align: right; flex-shrink: 1; max-width: 55%; }
   .badge {
     flex: none; padding: 3px 8px; border-radius: 999px;
     font-size: 11px; font-weight: 700; background: #ffffff;
@@ -619,35 +622,39 @@
     <section class="card" aria-labelledby="comp-h">
       <div class="sec-kicker">Advanced &amp; Custom Scenarios</div>
       <h2 class="sec-h2" id="comp-h">Intraoperative Complications Modeled</h2>
-      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode.</p>
+      <p class="sec-sub">Run the canonical sequence in Basic mode, encounter incidence-weighted crises in Advanced mode, or toggle individual emergencies in Custom mode. Percentages are published rates; where no study reports one, the card says so.</p>
       <div class="comp-grid">
       <article class="comp-card">
         <div class="comp-top">
           <h3>Venous suck-down &amp; cannula chatter</h3>
-          <span class="badge">~18% CPB</span>
+          <span class="badge">rate not published</span>
         </div>
         <p>Negative venous pressure, violent line chatter, and falling CPB flow requiring reservoir volume and cannula repositioning.</p>
+        <p class="comp-src">Described as frequent during bypass, but no study found reports how often.</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Iatrogenic aortic dissection (calcified plaque)</h3>
-          <span class="badge">~0.2% real · 16% sim</span>
+          <span class="badge">0.06%</span>
         </div>
         <p>Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.</p>
+        <p class="comp-src">1,294 iatrogenic dissections in 2,219,991 cardiac operations (<a href="https://doi.org/10.1016/j.athoracsur.2010.05.023" target="_blank" rel="noopener">Williams et al., Ann Thorac Surg 2010</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Proximal SVG–aortic anastomotic leak</h3>
-          <span class="badge">~15% post-unclamp</span>
+          <span class="badge">~0.65%</span>
         </div>
         <p>Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.</p>
+        <p class="comp-src">Estimate: 3.8% re-explored for bleeding (1,071 of 27,957) × 17% of bleeding sources at an anastomosis (<a href="https://doi.org/10.1093/icvts/ivy245" target="_blank" rel="noopener">Dimberg et al., Interact Cardiovasc Thorac Surg 2019</a>).</p>
       </article>
       <article class="comp-card">
         <div class="comp-top">
           <h3>Dynamic TEE finding (LIMA spasm / RCA air)</h3>
-          <span class="badge">~15% pre-wean</span>
+          <span class="badge">LIMA spasm 0.43% · RCA air rate not published</span>
         </div>
         <p>Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.</p>
+        <p class="comp-src"><b>LIMA spasm:</b> Perioperative spasm of grafts or coronary arteries, all CABG (figure quoted by a case report) (<a href="https://doi.org/10.7759/cureus.7045" target="_blank" rel="noopener">Vyas et al., Cureus 2020</a>).<br><b>RCA air:</b> Air is often seen on TEE after CABG, but no study found reports how often it blocks the right coronary.</p>
       </article>
       </div>
     </section>
