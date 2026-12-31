@@ -292,10 +292,16 @@
   .fo-send { display: flex; align-items: center; gap: 14px; } .fo-send .status { flex: 1; }
   .fo-rule { font-size: 13px; color: var(--muted); }
   .fo-me { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; } .fo-me .txt { font-size: 13.5px; min-height: 32px; } .fo-me-msg:empty { display: none; } .fo-me-msg { color: #991b1b; }
-  .fo-join { margin-top: 18px; display: grid; gap: 6px; } .fo-join h4 { font-size: 18px; font-weight: 800; letter-spacing: -.02em; } .fo-join form { display: grid; gap: 14px; margin-top: 8px; }
-  .fo-inline { display: grid; grid-template-columns: minmax(0, 320px) auto; justify-content: start; align-items: end; gap: 10px; }
   .fo-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; color: var(--muted); } .fo-alt .btn { color: var(--ink); } .fo-alt .txt { min-height: 36px; font-size: 14px; }
-  .fo-code { font-variant-numeric: tabular-nums; letter-spacing: .22em; } .fo-join .txt { justify-self: start; }
+  dialog.join { inset: 0; margin: auto; width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); border-radius: 14px; box-shadow: 0 24px 60px rgba(13, 17, 23, .22); }
+  dialog.join[open] { display: block; animation: pop .2s var(--ease); }
+  dialog.join::backdrop { background: rgba(13, 17, 23, .32); animation: dim .2s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } } @keyframes dim { from { opacity: 0; } }
+  .join-in { padding: 24px; display: grid; gap: 6px; } .join-in h2 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; line-height: 1.2; padding-right: 36px; }
+  .join-in form { display: grid; gap: 13px; margin-top: 10px; } .join-in .submit, .join-in .btn { width: 100%; justify-content: center; }
+  .join-x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; } .join-x:hover { color: var(--ink); background: var(--surface-subtle); }
+  .join-pk { display: grid; gap: 8px; justify-items: center; } .join-pk > span { width: 100%; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); } .join-pk > span::before, .join-pk > span::after { content: ''; flex: 1; border-top: 1px solid var(--border); } .join-pk .txt { min-height: 36px; font-size: 14px; }
+  .fo-code { font-variant-numeric: tabular-nums; letter-spacing: .22em; }
 
   /* Schermi bassi: si stringe prima di arrivare allo scroll */
   @media (min-width: 901px) and (max-height: 700px) {
@@ -318,7 +324,7 @@
   @media (max-width: 560px) {
     .btns { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-top: 2px; } .btn { justify-content: center; padding: 8px 10px; font-size: 13.5px; }
     .hub { padding-top: 62px; padding-bottom: 12px; } .lead, .talk > span:nth-of-type(1), .tz:nth-child(2) { display: none; }
-    .fo-two, .fo-two.wide { grid-template-columns: minmax(0, 1fr); } .fo-send { display: grid; } .fo-send .submit { justify-self: start; } .fo-inline { grid-template-columns: minmax(0, 1fr) auto; }
+    .fo-two, .fo-two.wide { grid-template-columns: minmax(0, 1fr); } .fo-send { display: grid; } .fo-send .submit { justify-self: start; }
     .box { padding: 12px 14px; } .guides { gap: 6px; } .guides ul { gap: 0 14px; } .guides a { font-size: 13.5px; line-height: 1.2; }
     .alerts { grid-template-columns: minmax(0, 1fr); } .alerts p { display: none; }
     .open b, .box h2 { font-size: 15.5px; } .open span { font-size: 12.5px; }
@@ -328,7 +334,7 @@
     .seg label { padding: 10px 6px; font-size: 13px; text-align: center; }
     .send { display: grid; } .send .status { grid-row: 1; }
   }
-  @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { dialog[open], dialog.join[open], dialog.join::backdrop { animation: none; } * { transition: none !important; } }
 </style>
 </head>
 <body>

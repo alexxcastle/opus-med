@@ -1,7 +1,7 @@
 // Mini forum dell'hub: elenco degli argomenti a sinistra, discussione o nuovo argomento a destra.
 // Tutto il testo degli utenti entra con textContent, mai come HTML.
 import { sfx } from './sfx.js';
-import { auth, canPasskey, el, field, joinBox, newPasskey, select } from './forum-join.js';
+import { auth, canPasskey, el, field, openJoin, newPasskey, select } from './forum-join.js';
 
 const CATS = { general: 'General', clinical: 'Clinical', ideas: 'Ideas', help: 'Help' };
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -15,9 +15,10 @@ const count = n => n === 1 ? '1 reply' : `${n} replies`;
 export function mountForum({ root, teaser, setHash }) {
   const list = root.querySelector('.fo-list'), main = root.querySelector('.fo-main'), filters = root.querySelector('.fo-filters');
   let threads = null, error = false, cat = 'all', cur = null, seq = 0;
-  let user, passkeys = false, linking = false;      // user: undefined finche' non si sa, null se non iscritto
+  let user, passkeys = false;      // user: undefined finche' non si sa, null se non iscritto
   const drafts = {};                                // cio' che si stava scrivendo sopravvive all'accesso
-  const setUser = u => { user = u; linking = false; paint(); };
+  const setUser = u => { user = u; paint(); };
+  const join = title => openJoin({ title, passkeys, onUser(u) { setUser(u); main.querySelector('textarea')?.focus(); } });
   auth().then(d => { passkeys = d.passkeys; setUser(d.user); }, () => setUser(null));
 
   async function load() {
@@ -77,19 +78,20 @@ export function mountForum({ root, teaser, setHash }) {
       f.append(top);
     }
     f.append(field(thread ? 'Your reply' : 'Message', body));
-    const row = el('div', 'fo-send'), btn = el('button', 'submit', thread ? 'Reply' : 'Post topic'), msg = el('div', 'status');
+    const row = el('div', 'fo-send'), btn = el('button', 'submit', user ? (thread ? 'Reply' : 'Post topic') : (thread ? 'Sign in to reply' : 'Sign in to post')), msg = el('div', 'status');
     btn.type = 'submit'; msg.setAttribute('role', 'status'); msg.setAttribute('aria-live', 'polite');
-    row.append(btn, msg); f.append(row, el('p', 'fo-rule', 'Posts are public. Do not share patient data. Posts with links are checked first.'), account());
+    row.append(btn, msg); f.append(row, el('p', 'fo-rule', 'Posts are public. Do not share patient data. Posts with links are checked first.')); if (user) f.append(account());
     const say = (ok, t) => { msg.className = 'status ' + (ok ? 'ok' : 'err'); msg.textContent = t; };
     f.addEventListener('submit', async e => {
       e.preventDefault(); if (btn.disabled) return;
+      if (!user) { sfx.click(); return join('Join the forum'); }
       const v = Object.fromEntries(new FormData(f)); if (thread) v.thread = thread.id;
       if (!thread && v.title.trim().length < 4) { sfx.error(); return say(false, 'Please write a title of at least 4 characters.'); }
       if (v.body.trim().length < 2) { sfx.error(); return say(false, 'Please write a message.'); }
       const label = btn.textContent; btn.disabled = true; btn.textContent = 'Posting…';
       try {
         const r = await fetch('/api/forum', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) });
-        const d = await r.json().catch(() => ({})); if (r.status === 401) { setUser(null); return; } if (!r.ok) throw new Error(d.error || 'Your post could not be sent. Please try again.');
+        const d = await r.json().catch(() => ({})); if (r.status === 401) { setUser(null); return join('Please sign in again'); } if (!r.ok) throw new Error(d.error || 'Your post could not be sent. Please try again.');
         delete drafts[dk];
         sfx.success(); body.value = '';
         if (d.pending || !d.thread) { if (f.elements.title) f.elements.title.value = ''; return say(true, 'Thank you. Your post will appear once it has been checked.'); }
@@ -106,30 +108,22 @@ export function mountForum({ root, teaser, setHash }) {
     const a = el('div', 'fo-me'), msg = el('span', 'fo-me-msg'); msg.setAttribute('role', 'status');
     const act = (label, fn) => { const b = el('button', 'txt', label); b.type = 'button'; b.onclick = async () => { sfx.click(); b.disabled = true; try { await fn(); } catch (e) { sfx.error(); msg.textContent = e.message; } finally { b.disabled = false; } }; a.append(b); };
     const who = el('span', '', 'Posting as '); who.append(el('b', '', user.name)); if (user.role) who.append(`, ${user.role}`); a.append(who);
-    if (!user.email) act('Add an email', () => { linking = true; paint(); });
+    if (!user.email) act('Add an email', () => openJoin({ title: 'Add an email', link: true, onUser: setUser }));
     if (passkeys && canPasskey() && !user.passkeys) act('Add a passkey', async () => { const d = await newPasskey({}); sfx.success(); setUser(d.user); });
     act('Sign out', async () => { await auth('out'); setUser(null); });
     a.append(msg); return a;
   }
-  // il modulo per chi e' iscritto, altrimenti l'iscrizione
-  function write(thread) {
-    if (user === undefined) return el('p', 'fo-empty', 'One moment…');
-    if (!user) return joinBox({ title: thread ? 'Join to reply' : 'Join to start a topic', passkeys, onUser: setUser });
-    if (linking) return joinBox({ title: 'Add an email', link: true, onUser: setUser, onCancel: () => { linking = false; paint(); } });
-    return form(thread);
-  }
-
   function paintMain() {
     root.querySelector('.fo').dataset.view = cur ? 'main' : 'list';
     const key = cur || ''; const t = threads?.find(x => x.id === cur);
-    const sign = key + ':' + (t ? t.replies.length : threads ? 'x' : '-') + ':' + (user ? user.name + user.email + user.passkeys + linking : user);
+    const sign = key + ':' + (t ? t.replies.length : threads ? 'x' : '-') + ':' + (user ? user.name + user.email + user.passkeys : '');
     if (main.dataset.sign === sign) return;               // non cancella ciò che si sta scrivendo
     const top = main.dataset.key === key ? main.scrollTop : 0;
     main.dataset.sign = sign; main.dataset.key = key; main.replaceChildren(); main.scrollTop = 0;
     if (top) requestAnimationFrame(() => { main.scrollTop = top; });
     const back = el('button', 'txt fo-back', 'All topics'); back.type = 'button'; back.onclick = () => { sfx.tab(); go(null); };
-    if (cur === 'new') { main.append(back, el('h3', '', 'New topic'), write(null)); return; }
-    if (cur && t) { main.append(back, el('h3', '', t.title), message(t), ...t.replies.map(message), write(t)); return; }
+    if (cur === 'new') { main.append(back, el('h3', '', 'New topic'), form(null)); return; }
+    if (cur && t) { main.append(back, el('h3', '', t.title), message(t), ...t.replies.map(message), form(t)); return; }
     if (cur && threads) { main.append(back, el('p', 'fo-empty', 'This topic is no longer available.')); return; }
     main.append(el('p', 'fo-empty', cur ? 'Loading topic…' : 'Choose a topic, or start a new one.'));
   }

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { LINK, NO_USERS, USERS, currentUser, fail, hmac, line, open, read, same, sameSite, seal, signIn, signOut, update } from './_forum-store.js';
+import { NOTIFY_TO } from './hub.js';
 
 const ROLES = new Set(['', 'Surgeon', 'Resident', 'Anesthesia / Nursing', 'Student', 'Educator', 'Curious learner']);
 const STAFF = /opus\s*med|alex\s*castle|\b(admin|administrator|moderator|staff)\b/i;
@@ -31,15 +32,16 @@ function limit(d, key, max, windowMs = HOUR) {
 }
 const ipKey = (kind, req) => hmac(`${kind}:${String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]}`).slice(0, 16);
 
-function checkName(d, raw) {
+// I nomi riservati (Opus Med, Alex Castle, admin...) li puo' usare solo chi ha confermato la casella delle notifiche.
+function checkName(d, raw, owner = false) {
   const name = line(raw, 30).replace(/\s+/g, ' '), key = nameKey(name);
   if (key.length < 2) throw fail(400, 'Please choose a nickname of at least 2 letters or numbers.');
   if (LINK.test(name) || name.includes('@')) throw fail(400, 'A nickname cannot contain a link or an email address.');
-  if (STAFF.test(name) || /^(opusmed|admin|moderator)/.test(key)) throw fail(400, 'That nickname is reserved. Please choose another one.');
+  if (!owner && (STAFF.test(name) || /^(opusmed|alexcastle|admin|moderator)/.test(key))) throw fail(400, 'That nickname is reserved. Please choose another one.');
   if (d.users.some(u => nameKey(u.name) === key)) throw fail(409, 'That nickname is taken. Please choose another one.');
   return name;
 }
-const newUser = (d, id, name, role, extra) => { const u = { id, name: checkName(d, name), role: ROLES.has(role) ? role : '', at: Date.now(), mail: null, keys: [], ...extra }; d.users.push(u); return u; };
+const newUser = (d, id, name, role, extra) => { const u = { id, name: checkName(d, name, !!extra.mail && extra.mail === mailHash(d, NOTIFY_TO.trim().toLowerCase())), role: ROLES.has(role) ? role : '', at: Date.now(), mail: null, keys: [], ...extra }; d.users.push(u); return u; };
 
 // un biglietto della passkey si usa una volta sola
 function once(d, challenge) {
