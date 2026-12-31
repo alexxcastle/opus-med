@@ -235,7 +235,7 @@ export function mountNotebook({
             <div class="nb-cover-sub">Surgical Casebook &amp; Operative Index</div>
           </div>
           <div class="nb-cover-bottom">
-            <span>${cases.length} live · ${upcoming.length} planned</span>
+            <span>New operations on the way</span>
             <b>Open notebook →</b>
           </div>
         </div>`;
@@ -267,7 +267,7 @@ export function mountNotebook({
             <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Vascular &amp; Aortic <small>(${liveIn(5)} live)</small></span><i></i><b>p. 05</b></button>
             <button type="button" class="nb-toc-row" data-goto="6"><span><em>IV</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 06</b></button>
           </div>
-          <div class="nb-sec-label">${nDone ? `Live Procedures · ${nDone} of ${cases.length} completed` : 'Live Procedures · Click to Prepare OR'}</div>
+          <div class="nb-sec-label">${nDone ? `Live Procedures · ${nDone} completed` : 'Live Procedures · Click to Prepare OR'}</div>
           <div class="nb-toc-cases">
             ${cases.map((c, i) => `
               <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1">
