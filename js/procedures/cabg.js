@@ -1,5 +1,6 @@
 // Case 02: Coronary Artery Bypass Graft (CABG — LIMA to LAD & SVG to RCA)
-// Standard on-pump arrested-heart double-vessel CABG with real clinical prerequisites & references.
+// Two techniques: 'on' = cardiopulmonary bypass and arrested heart (default), 'off' = beating heart (cabg-offpump.js).
+import { OFF_ACTIONS, OFF_FAIL, OFF_OVER, OFF_SAY, OFF_SRC } from './cabg-offpump.js';
 const R = (id, ph, who, order, o) => ({ id, ph, type: 'request', who, order, ...o });
 
 const SRC = {
@@ -58,7 +59,7 @@ const FAIL = {
   wires: { sev: 1, t: "Unstable sternum", m: "Six steel wires are required for stable sternal approximation." },
 };
 
-const ACTIONS = [
+const STEPS = [
   // ---- Phase 0: Opening & Conduit Harvest
   { id: 'cute', ph: 0, type: 'trace', tool: ['bisturi'], path: 'midline', tol: .55, t: "Incise the skin", how: "Scalpel. Straight down the midline from the suprasternal notch to the xiphoid.", why: "A true midline sternotomy keeps both sternal halves symmetric for healing.", src: 'MMS', cam: 'chest', min: 2 },
   { id: 'fascia', ph: 0, type: 'trace', tool: ['bovie'], path: 'midline', tol: .5, req: ['cute'], t: "Divide presternal fascia", how: "Cautery. Carry the dissection down to the sternum and score the periosteum.", why: "Controls presternal bleeding and marks the exact saw line.", src: 'MMS', cam: 'chest', min: 4 },
@@ -107,11 +108,19 @@ const ACTIONS = [
   { id: 'dec_ao', ph: 4, type: 'place', tool: ['mano'], pts: 'decAo', tol: 1.6, req: [['svezza', 'off'], ['protamina', 'protamina']], t: "Remove the aortic cannula", how: "By hand. Tie down the aortic purse-string once protamine is tolerated.", why: "Kept in place until protamine is safely in, as your last lifeline back to bypass.", src: 'DEC', cam: 'vessels', min: 2 },
 
   // ---- Phase 5: Closure
-  { id: 'drenaggi', ph: 5, type: 'place', tool: ['drenaggio'], pts: 'drains', tol: 1.6, req: [['dec_ao', 'aortica']], t: "Two mediastinal drains", how: "Drain. Place substernal tubes on both sides of the mediastinum.", why: "Prevents postoperative pericardial effusion and cardiac tamponade.", src: 'DEC', cam: 'main', min: 3 },
+  { id: 'drenaggi', ph: 5, type: 'place', tool: ['drenaggio'], pts: 'drains', tol: 1.6, req: [['dec_ao', 'aortica']], alt: { off: { req: [['emostasi', 'off_hemo']] } }, t: "Two mediastinal drains", how: "Drain. Place substernal tubes on both sides of the mediastinum.", why: "Prevents postoperative pericardial effusion and cardiac tamponade.", src: 'DEC', cam: 'main', min: 3 },
   R('conta', 5, 'Nurse', 'count', { req: [['drenaggi', 'drenaggi']], t: "Sponge & instrument count", how: "Confirm all sponges, needles and instruments are accounted for.", why: "Mandatory WHO surgical safety check prior to sternal closure.", src: 'OMS', min: 2 }),
   { id: 'chiudi', ph: 5, type: 'grab', tool: ['mano'], at: [-8.8, 5.6, 9], req: [['drenaggi', 'drenaggi'], ['conta', 'conta']], t: "Remove the retractor", how: "By hand on the crank. Unwind and lift the sternal retractor.", why: "Allows the sternal edges to re-approximate cleanly.", src: 'MMS', cam: 'crank', min: 1 },
   { id: 'fili', ph: 5, type: 'place', tool: ['filo'], pts: 'wires', tol: 1.1, req: [['chiudi', 'apre']], t: "Wire the sternum", how: "Steel wire. Six sternal wires evenly spaced down the midline.", why: "Rigid sternal fixation prevents dehiscence and deep sternal wound infection.", src: 'MMS', cam: 'chest', min: 7 },
   { id: 'pelle', ph: 5, type: 'trace', tool: ['p30', 'p40', 'seta'], path: 'closing', tol: .7, req: [['fili', 'wires']], t: "Close fascia and skin", how: "Prolene. Continuous subcuticular closure along the sternotomy incision.", why: "Completes the double-vessel CABG.", src: 'MMS', cam: 'chest', min: 9 },
+];
+
+// apertura (fase 0) e chiusura (fase 5) sono comuni; tutto quello che sta in mezzo dipende dalla tecnica
+const ACTIONS = [
+  ...STEPS.filter(a => a.ph === 0),
+  ...STEPS.filter(a => a.ph > 0 && a.ph < 5).map(a => ({ ...a, iff: 'tech:on' })),
+  ...OFF_ACTIONS,
+  ...STEPS.filter(a => a.ph === 5),
 ];
 
 const ORDERS = [
@@ -181,17 +190,20 @@ export const CABG = {
   shortTitle: 'CABG (LIMA–LAD & SVG–RCA)',
   aka: 'Double-Vessel Bypass',
   specialty: 'Cardiac Surgery',
-  stepsCount: ACTIONS.length,
   estTime: '12–18 min',
   lead: 'Severe multivessel coronary disease with critical proximal LAD and RCA stenoses. Harvest the LIMA, arrest the heart with cardioplegia, and construct both LIMA–LAD and SVG–RCA bypass grafts.',
+  techniques: [
+    { id: 'on', label: 'On-pump', short: 'on-pump', desc: 'Heart-lung machine, aorta clamped, heart stopped. A still, dry field.' },
+    { id: 'off', label: 'Off-pump', short: 'off-pump (beating heart)', desc: 'No heart-lung machine. The heart keeps beating under a stabilizer, one coronary at a time.', over: { ...OFF_OVER, SAY: { ...SAY, ...OFF_SAY } } },
+  ],
   clockMode: 'xclamp',
   clockMetricLabel: 'Cross-clamp',
   hasBench: false,
   hasPFO: false,
   coolTemp: 34,
-  SRC,
+  SRC: { ...SRC, ...OFF_SRC },
   PHASES,
-  FAIL,
+  FAIL: { ...FAIL, ...OFF_FAIL },
   ACTIONS,
   ORDERS,
   SAY,

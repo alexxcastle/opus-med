@@ -5,10 +5,11 @@ export const config = { runtime: 'edge' };
 function hubCard() {
   const rows = [
     ['01', 'Heart Transplant', '58 steps · Live', true],
-    ['02', 'CABG Bypass', '42 steps · Live', true],
+    ['02', 'CABG On / Off-Pump', '42 steps · Live', true],
     ['03', 'Carotid TEA / EEA', '38 steps · Live', true],
     ['04', 'Fem-Pop Bypass', '40 steps · Live', true],
-    ['05', 'Aortic Valve (SAVR)', 'Planned', false],
+    ['05', 'Neonatal Coarctation', '35 steps · Live', true],
+    ['06', 'Pyloromyotomy', '16 steps · Live', true],
   ];
 
   return new ImageResponse(
@@ -208,8 +209,8 @@ function hubCard() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '11px 12px',
-                            marginBottom: '8px',
+                            padding: '8px 12px',
+                            marginBottom: '6px',
                             borderRadius: '8px',
                             backgroundColor: active ? 'rgba(255,255,255,0.09)' : 'transparent',
                             borderLeft: active ? '3px solid #d92d20' : '3px solid transparent',
@@ -401,7 +402,7 @@ export default function handler(req) {
                   type: 'div',
                   props: {
                     style: {
-                      fontSize: '102px',
+                      fontSize: '96px',
                       fontWeight: 800,
                       lineHeight: 0.94,
                       letterSpacing: '-0.035em',
@@ -428,10 +429,11 @@ export default function handler(req) {
                 ...[
                   ['01  Heart Transplant', '02  CABG Bypass'],
                   ['03  Carotid TEA / EEA', '04  Fem-Pop Bypass'],
+                  ['05  Neonatal Coarctation', '06  Pyloromyotomy'],
                 ].map((row, r) => ({
                   type: 'div',
                   props: {
-                    style: { display: 'flex', gap: '12px', marginBottom: r ? '26px' : '12px' },
+                    style: { display: 'flex', gap: '12px', marginBottom: r === 2 ? '24px' : '10px' },
                     children: row.map((label, c) => ({
                       type: 'div',
                       props: {

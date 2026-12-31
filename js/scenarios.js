@@ -4,6 +4,7 @@
 //   - 'advanced' : Randomized intraoperative crises weighted by real clinical incidence
 //   - 'custom'   : Full user control over individual complications and trigger probability
 import { carotidPack, fempopPack } from './procedures/vascular-crises.js';
+import { coarctPack, pyloricPack } from './procedures/pediatric-crises.js';
 
 // Incidenze reali. `p` e' la probabilita' usata nei sorteggi, `txt` cio' che si legge a schermo,
 // `what` che cosa ha contato lo studio, `by`/`url` la fonte. Ogni intervento ha il suo valore.
@@ -26,6 +27,7 @@ export const COMPLICATIONS = [
     short: 'Venous suck-down',
     rates: { 'heart-transplant': [SUCKDOWN], cabg: [SUCKDOWN] },
     cases: ['heart-transplant', 'cabg'],
+    techs: { cabg: ['on'] },
     desc: 'Negative venous pressure, violent line chatter, and falling CPB flow requiring reservoir volume and cannula repositioning.',
   },
   {
@@ -35,6 +37,7 @@ export const COMPLICATIONS = [
     short: 'Aortic dissection',
     rates: { 'heart-transplant': [DISSECTION], cabg: [DISSECTION] },
     cases: ['heart-transplant', 'cabg'],
+    techs: { cabg: ['on'] },
     desc: 'Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.',
   },
   {
@@ -55,6 +58,7 @@ export const COMPLICATIONS = [
       }],
     },
     cases: ['heart-transplant', 'cabg'],
+    techs: { cabg: ['on'] },
     desc: 'Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.',
   },
   {
@@ -85,6 +89,7 @@ export const COMPLICATIONS = [
       ],
     },
     cases: ['heart-transplant', 'cabg'],
+    techs: { cabg: ['on'] },
     desc: 'Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.',
   },
   // --- Vascular cases. `last` = latest phase you can start from and still meet the emergency.
@@ -188,31 +193,145 @@ export const COMPLICATIONS = [
     last: 4,
     desc: 'A scarred leaflet narrows the vein and an open branch steals flow: valvulotome, 2-0 silk, repeat Doppler.',
   },
+  // --- CABG off-pump
+  {
+    id: 'op_isch',
+    title: 'Ischemia when the LAD is snared',
+    short: 'LAD ischemia',
+    rates: { cabg: [none('Known to happen while the coronary is occluded, but no study found reports how often')] },
+    cases: ['cabg'], techs: { cabg: ['off'] },
+    last: 2,
+    desc: 'ST segments rise while the coronary is closed: raise the pressure and put a shunt in the artery.',
+  },
+  {
+    id: 'op_collapse',
+    title: 'Hemodynamic collapse on positioning',
+    short: 'Collapse on positioning',
+    rates: { cabg: [{
+      p: 0.025, txt: '2.5%',
+      what: 'Bleeding or hemodynamic instability severe enough to convert to bypass, 797 of 31,361 off-pump operations',
+      by: 'Ueki et al., Semin Thorac Cardiovasc Surg 2020', url: 'https://doi.org/10.1053/j.semtcvs.2020.08.019',
+    }] },
+    cases: ['cabg'], techs: { cabg: ['off'] },
+    last: 3,
+    desc: 'The pressure falls to 45 when the heart is moved: lay it back, refill it and support the pressure.',
+  },
+  {
+    id: 'op_leak',
+    title: 'Proximal SVG–aortic anastomotic leak',
+    short: 'Anastomotic leak',
+    rates: { cabg: [{
+      p: 0.0065, txt: '~0.65%', est: true,
+      what: 'Estimate, all CABG: 3.8% re-explored for bleeding (1,071 of 27,957) × 17% of bleeding sources at an anastomosis',
+      by: 'Dimberg et al., Interact Cardiovasc Thorac Surg 2019', url: 'https://doi.org/10.1093/icvts/ivy245',
+    }] },
+    cases: ['cabg'], techs: { cabg: ['off'] },
+    last: 3,
+    desc: 'The vein hood sprays when the side clamp comes off: ease the pressure and place a 6-0 rescue stitch.',
+  },
+  // --- Pediatric cases. A rate with `tech` applies only to that technique.
+  {
+    id: 'coa_chyle',
+    title: 'Chyle leak from the thoracic duct',
+    short: 'Chyle leak',
+    rates: { 'coarctation': [{
+      p: 0.028, txt: '2.8%',
+      what: 'Chylothorax after coarctation repair in children without a genetic syndrome, STS database',
+      by: 'Chew et al., Ann Thorac Surg 2019', url: 'https://doi.org/10.1016/j.athoracsur.2019.05.047',
+    }] },
+    cases: ['coarctation'],
+    last: 1,
+    desc: 'Milky fluid wells up beside the aorta: find the open lymphatic and tie it on both sides.',
+  },
+  {
+    id: 'coa_leak',
+    title: 'Suture line leak after declamping',
+    short: 'Suture line leak',
+    rates: { 'coarctation': [none('Known hazard of any aortic suture, but no study found reports how often in infants')] },
+    cases: ['coarctation'],
+    last: 4,
+    desc: 'A jet from the aortic suture in a baby with 300 mL of blood: finger, lower pressure, one 7-0 stitch.',
+  },
+  {
+    id: 'coa_grad',
+    title: 'Residual gradient across the repair',
+    short: 'Residual gradient',
+    rates: { 'coarctation': [{
+      p: 0.015, txt: '1.5%',
+      what: 'Early arch revision in 3 of 201 repairs, 2 of them during the same operation (extended end-to-end)',
+      by: 'Kaushal et al., Ann Thorac Surg 2009', url: 'https://doi.org/10.1016/j.athoracsur.2009.08.035',
+    }] },
+    cases: ['coarctation'],
+    last: 4,
+    desc: 'The leg pressure stays 28 mmHg lower than the arm: clamp again, widen the narrow corner, measure again.',
+  },
+  {
+    id: 'coa_bp',
+    title: 'Paradoxical hypertension',
+    short: 'Paradoxical hypertension',
+    rates: { 'coarctation': [{
+      p: 0.56, txt: '56%',
+      what: 'High pressure right after repair in a review of 25 patients of all ages; probably less common in newborns',
+      by: 'Fox et al., Ann Thorac Surg 1980', url: 'https://doi.org/10.1016/s0003-4975(10)61651-7',
+    }] },
+    cases: ['coarctation'],
+    last: 5,
+    desc: 'Pressure shoots up on a fresh suture line once the obstruction is gone: short-acting vasodilator or beta-blocker.',
+  },
+  {
+    id: 'py_desat',
+    title: 'Desaturation under anesthesia',
+    short: 'Desaturation',
+    rates: { 'pyloromyotomy': [{
+      p: 0.11, txt: '11%',
+      what: 'Hypoxemia during surgery in 43 of 406 infants operated on for pyloric stenosis',
+      by: 'van den Bunder et al., Eur J Pediatr Surg 2023', url: 'https://doi.org/10.1055/a-1984-9803',
+    }] },
+    cases: ['pyloromyotomy'],
+    last: 1,
+    desc: 'Saturation falls to 80%: take the pressure off the diaphragm, then let anesthesia reopen the lungs.',
+  },
+  {
+    id: 'py_perf',
+    title: 'Mucosal perforation',
+    short: 'Mucosal perforation',
+    rates: { 'pyloromyotomy': [
+      { tech: 'open', p: 0.008, txt: '0.8%', what: '8 per 1,000 open operations, seven randomized trials with 720 infants', by: 'Staerkle et al., Cochrane Database Syst Rev 2021', url: 'https://doi.org/10.1002/14651858.CD012827.pub2' },
+      { tech: 'lap', p: 0.013, txt: '1.3%', what: '13 per 1,000 laparoscopic operations, seven randomized trials with 720 infants', by: 'Staerkle et al., Cochrane Database Syst Rev 2021', url: 'https://doi.org/10.1002/14651858.CD012827.pub2' },
+    ] },
+    cases: ['pyloromyotomy'],
+    last: 2,
+    desc: 'A bubble and a drop of bile at the duodenal end: close the hole, cover it with omentum, test again.',
+  },
+  {
+    id: 'py_incomplete',
+    title: 'Incomplete myotomy',
+    short: 'Incomplete myotomy',
+    rates: { 'pyloromyotomy': [
+      { tech: 'open', p: 0.008, txt: '0.8%', what: 'Insufficient myotomy in pooled open series', by: 'Caceres & Liu, JSLS 2003 (pooled series)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3015479/' },
+      { tech: 'lap', p: 0.024, txt: '2.4%', what: 'Incomplete pyloromyotomy in 6 of 247 laparoscopic operations, four randomized trials', by: 'Staerkle et al., Cochrane Database Syst Rev 2021', url: 'https://doi.org/10.1002/14651858.CD012827.pub2' },
+    ] },
+    cases: ['pyloromyotomy'],
+    last: 2,
+    desc: 'The two halves still move together: extend the cut onto the antrum and spread again.',
+  },
 ];
 
+// La complicanza riguarda questo intervento, con questa tecnica? (senza tecnica: basta una qualsiasi)
+export const applies = (c, procId, tech) => c.cases.includes(procId) && (!tech || !c.techs?.[procId] || c.techs[procId].includes(tech));
+const rates = (c, procId, tech) => (c.rates[procId] || []).filter(r => !r.tech || !tech || r.tech === tech);
+
 // Probabilita' che l'emergenza capiti in questo intervento (almeno una delle sue varianti)
-export const rateOf = (c, procId) => 1 - (c.rates[procId] || []).reduce((q, r) => q * (1 - r.p), 1);
+export const rateOf = (c, procId, tech) => 1 - rates(c, procId, tech).reduce((q, r) => q * (1 - r.p), 1);
 // Testo breve per il quaderno, e testo lungo con la fonte
-export const badgeOf = (c, procId) => (c.rates[procId] || []).map(r => (r.label ? r.label + ' ' : '') + r.txt).join(' · ');
-export const sourceOf = (c, procId) => (c.rates[procId] || []).map(r => `${r.label ? r.label + ': ' : ''}${r.what}${r.by ? ` (${r.by})` : ''}.`).join(' ');
+export const badgeOf = (c, procId, tech) => rates(c, procId, tech).map(r => (r.label ? r.label + ' ' : '') + r.txt).join(' · ');
+export const ratesOf = rates;
+export const sourceOf = (c, procId, tech) => rates(c, procId, tech).map(r => `${r.label ? r.label + ': ' : ''}${r.what}${r.by ? ` (${r.by})` : ''}.`).join(' ');
 
 export const DEFAULT_SCENARIO = () => ({
   preset: 'basic',        // 'basic' | 'advanced' | 'custom'
   trigger: 'always',      // in custom mode: 'always' (100% drill) | 'incidence' (weighted %)
-  flags: {
-    suckdown: true,
-    dissection: true,
-    leak: true,
-    tee_crisis: true,
-    cea_brady: true,
-    cea_eeg_drop: true,
-    cea_flap: true,
-    cea_patch_leak: true,
-    fp_pop_bleed: true,
-    fp_anast_leak: true,
-    fp_twist: true,
-    fp_valve: true,
-  },
+  flags: Object.fromEntries(COMPLICATIONS.map(c => [c.id, true])),
   pfo: 'auto',            // 'auto' (25% HTx) | 'on' | 'off'
   tech: {},               // chosen technique per case, e.g. { 'carotid-cea': 'eea' }
 });
@@ -262,7 +381,7 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
 
   const eligible = (id) => {
     const def = COMPLICATIONS.find(c => c.id === id);
-    if (!def || !def.cases.includes(proc.id)) return false;
+    if (!def || !applies(def, proc.id, proc.technique)) return false;
     if (def.last !== undefined && startPhase > def.last) return false;
     // Skip crises whose trigger phase was already skipped by "Start from phase"
     if (id === 'dissection' && startPhase > 1) return false;
@@ -276,10 +395,10 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
     if (!eligible(c.id)) return false;
     if (sc.preset === 'custom') {
       if (!sc.flags[c.id]) return false;
-      return sc.trigger === 'always' ? true : Math.random() < rateOf(c, proc.id);
+      return sc.trigger === 'always' ? true : Math.random() < rateOf(c, proc.id, proc.technique);
     }
     // Advanced preset: roll by published incidence
-    return Math.random() < rateOf(c, proc.id);
+    return Math.random() < rateOf(c, proc.id, proc.technique);
   };
 
   const chosen = {};
@@ -290,10 +409,10 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   if (sc.preset === 'advanced' && !Object.values(chosen).some(Boolean)) {
     const pool = COMPLICATIONS.filter(c => eligible(c.id));
     if (pool.length) {
-      const total = pool.reduce((s, c) => s + rateOf(c, proc.id), 0);
+      const total = pool.reduce((s, c) => s + rateOf(c, proc.id, proc.technique), 0);
       let r = Math.random() * total;
       let pick = pool[0];
-      for (const c of pool) { r -= rateOf(c, proc.id); if (r <= 0) { pick = c; break; } }
+      for (const c of pool) { r -= rateOf(c, proc.id, proc.technique); if (r <= 0) { pick = c; break; } }
       chosen[pick.id] = true;
     }
   }
@@ -318,11 +437,11 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   return { pfo, armed };
 }
 
-export function scenarioSummary(raw, procId = null) {
+export function scenarioSummary(raw, procId = null, tech = null) {
   const sc = normalizeScenario(raw);
   if (sc.preset === 'basic') return 'Basic (standard protocol)';
   if (sc.preset === 'advanced') return 'Advanced (incidence-weighted crises)';
-  const active = COMPLICATIONS.filter(c => sc.flags[c.id] && (!procId || c.cases.includes(procId))).map(c => c.short);
+  const active = COMPLICATIONS.filter(c => sc.flags[c.id] && (!procId || applies(c, procId, tech))).map(c => c.short);
   const modeLbl = sc.trigger === 'always' ? 'drill' : 'weighted %';
   return active.length ? `Custom (${active.length} · ${modeLbl})` : 'Custom (no crises)';
 }
@@ -334,6 +453,8 @@ export function scenarioSummary(raw, procId = null) {
 export function buildCrisisPack(procId) {
   if (procId === 'carotid-cea') return carotidPack();
   if (procId === 'fempop-bypass') return fempopPack();
+  if (procId === 'coarctation') return coarctPack();
+  if (procId === 'pyloromyotomy') return pyloricPack();
   const isCabg = procId === 'cabg';
   const phBypass = 1;
   const phChatter = 2;

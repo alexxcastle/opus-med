@@ -8,9 +8,9 @@ export class Physio {
     this.ph = 0; this.t = 0; this.flow = 0; this.sys = 0; this.atr = 0; this.vf = 0; this.amp = .38;
     this.apnea = 0; this.dip = 0; this.beats = 0; this.fade = 1; this.rh = 'sick';
   }
-  setProc(proc) { this.procId = proc.id; this.coolTemp = proc.coolTemp ?? 32; this.region = proc.region || null; this.hepAct = proc.heparinAct ?? 528; this.clk = proc.clock || null; this.chan = proc.chan?.kind || null; }
+  setProc(proc) { this.procId = proc.id; this.coolTemp = proc.coolTemp ?? 32; this.region = proc.region || null; this.hepAct = proc.heparinAct ?? 528; this.clk = proc.clock || null; this.chan = proc.chan?.kind || null; this.off = proc.id === 'cabg' && proc.technique === 'off'; this.vit = proc.vit || null; }
   reset(st, D) {
-    const old = this.t, keep = {}; for (const k of ['procId', 'coolTemp', 'region', 'hepAct', 'clk', 'chan']) keep[k] = this[k];
+    const old = this.t, keep = {}; for (const k of ['procId', 'coolTemp', 'region', 'hepAct', 'clk', 'chan', 'off', 'vit']) keep[k] = this[k];
     Object.assign(this, new Physio());
     this.t = old; Object.assign(this, keep); const pid = this.procId, ct = this.coolTemp;
     if (D('eparina')) this.act = this.hepAct;
@@ -18,7 +18,10 @@ export class Physio {
     if (D('freddo') && !D('caldo')) this.temp = ct;
     if (D('caldo')) this.temp = 37;
     if (this.region) {
-      this.hr = 68; this.map = 86; this.cvp = 7; this.amp = .8; this.spo2 = 99; this.rh = 'sinus'; this.eeg = 1; this.graft = 0;
+      this.hr = 68; this.map = 86; this.cvp = 7; this.amp = .8; this.spo2 = 99; this.rh = 'sinus'; this.eeg = 1; this.graft = 0; this.leg = 40; this.co2 = 36;
+      if (this.vit) for (const k of ['hr', 'map', 'amp', 'cvp', 'temp', 'spo2', 'leg', 'co2']) if (k in this.vit) this[k] = this.vit[k];
+    } else if (this.off) {
+      this.hr = 74; this.map = 78; this.cvp = 9; this.amp = .7; this.spo2 = 98; this.rh = D('side_off') ? 'sinus' : 'sick';
     } else if (pid === 'cabg') {
       this.hr = D('defib') ? 82 : D('cplegia') && !D('unclamp') ? 0 : 78;
       this.map = D('defib') ? 76 : 68;
@@ -31,6 +34,18 @@ export class Physio {
       this.hr = D('inotropi') ? 112 : D('defib') ? 72 : D('espianto') ? 0 : 94;
     }
     if (st.flow) this.flow = st.flow;
+  }
+  // casi pediatrici: i valori vengono da proc.vit.at(D, on), qui solo il battito e l'inerzia
+  #infant(dt, D, x) {
+    const cr = x.crisis || {}, v = { ...this.vit, ...this.vit.at(D, k => cr[k] === 'active') }; this.rh = 'sinus'; this.fade = 1;
+    this.hr = to(this.hr, v.hr, .8, dt); this.amp = to(this.amp, v.amp, 2, dt); this.vf = to(this.vf, 0, 12, dt); this.#pulse(dt, x);
+    this.dip = to(this.dip, 0, .25, dt); this.map = to(this.map, v.map - this.dip, .7, dt); this.cvp = to(this.cvp, v.cvp, 1, dt); this.chatter = this.stElev = this.apnea = 0;
+    this.spo2 = to(this.spo2, v.spo2, v.spo2 < 92 ? .22 : .5, dt); this.temp = to(this.temp, v.temp, .16, dt); this.act = to(this.act, D('protamina') ? 126 : D('eparina') ? this.hepAct : 118, D('protamina') ? .5 : .3, dt);
+    this.leg = to(this.leg ?? 40, v.leg ?? 40, .7, dt); this.co2 = to(this.co2 ?? 36, v.co2 ?? 36, .5, dt); this.flow = 0;
+  }
+  #pulse(dt, x) {
+    this.ph += dt * this.hr / 60; if (this.ph >= 1) { this.ph -= 1; this.beats++; x.onBeat?.(this); }
+    const p = this.ph, sh = p < .16 ? 0 : p < .34 ? Math.sin((p - .16) / .18 * Math.PI / 2) : p < .58 ? Math.cos((p - .34) / .24 * Math.PI / 2) : 0; this.sys = Math.max(sh, 0) * this.amp; this.atr = G(p, .06, .05) * this.amp;
   }
   // cuore sano, niente circolazione extracorporea: pressione, riflesso vagale, sanguinamento, EEG e flusso nell'innesto
   #vascular(dt, D, x) {
@@ -50,10 +65,11 @@ export class Physio {
     this.graft = to(this.graft ?? 0, !D('unclamp') ? 0 : on('fp_twist') ? 18 : on('fp_valve') ? 45 : on('fp_anast_leak') ? (D('cr_fp_clamp') ? 0 : 60) : 140, 1.2, dt);
   }
   step(dt, D, x) {
-    if (this.region) { this.t += dt; this.#vascular(dt, D, x); return; }
+    if (this.region) { this.t += dt; this.vit ? this.#infant(dt, D, x) : this.#vascular(dt, D, x); return; }
     this.t += dt; const cpb = x.flow > .05, isCabg = this.procId === 'cabg';
     let rh;
-    if (isCabg) {
+    if (this.off) rh = D('side_off') ? 'sinus' : 'sick';
+    else if (isCabg) {
       rh = D('defib') ? 'sinus' : D('unclamp') ? 'vf' : D('cplegia') ? 'none' : D('clamp') ? 'spegne' : 'sick';
     } else {
       const bent = D('espianto');
@@ -79,6 +95,13 @@ export class Physio {
     const own = 1 - x.flow / 5;
     const cr = x.crisis || {};
     let mapT = cpb && !x.wean ? 64 : rh === 'sick' ? (isCabg ? 68 : 61) : rh === 'sinus' ? 64 + 17 * own - x.over * 45 : rh === 'spegne' ? 20 : 5;
+    // cuore battente: la pressione dipende dalla posizione del cuore e dall'anestesista
+    if (this.off) {
+      mapT = D('side_off') ? 82 : D('bp_low') ? 66 : D('press_up') ? 84 : 78;
+      if (cr.op_collapse === 'active') mapT = D('cr_op_press') ? 72 : D('cr_op_down') ? 56 : 45;
+      else if (cr.op_isch === 'active') mapT = D('cr_op_map') ? 86 : 68;
+      else if (cr.op_leak === 'active') mapT = D('cr_op_low') ? 60 : 74;
+    }
     if (cr.dissection === 'active') mapT = x.aoHalted ? 58 : 36;
     else if (cr.suckdown === 'active') mapT = Math.min(mapT, 47);
     else if (cr.leak === 'active') mapT = x.hypo ? 45 : Math.min(mapT, 54);
@@ -88,13 +111,14 @@ export class Physio {
     let cvT = cpb && !x.wean ? (D('lacci') && !D('lacci_off') ? 2 : 5) : rh === 'sinus' ? 8 + x.over * 40 : (isCabg ? 11 : 19);
     if (cr.suckdown === 'active') cvT = -4;
     else if (cr.tee_rv === 'active' || (cr.tee_air === 'active' && isCabg)) cvT = 17;
+    if (this.off) cvT = cr.op_collapse === 'active' ? 18 : 9;
     this.cvp = to(this.cvp, cvT, 1.8, dt);
     this.chatter = cr.suckdown === 'active' ? 1 : 0;
-    this.stElev = isCabg && (cr.tee_air === 'active' || cr.tee_rv === 'active') ? 1 : 0;
+    this.stElev = isCabg && (cr.tee_air === 'active' || cr.tee_rv === 'active' || cr.op_isch === 'active') ? 1 : 0;
     const ap = !x.vent && !cpb; this.apnea = ap ? this.apnea + dt : 0;
     this.spo2 = to(this.spo2, ap && this.apnea > 9 ? 70 : cpb || x.vent ? (D('ino') || cpb ? 99 : 97) : 95, ap ? .05 : .5, dt);
     this.temp = to(this.temp, D('caldo') ? 37 : D('freddo') ? this.coolTemp : 36.4, .16, dt);
-    this.act = to(this.act, D('protamina') ? 122 : D('eparina') ? 528 : 118, D('protamina') ? .5 : .34, dt);
+    this.act = to(this.act, D('protamina') ? 122 : D('eparina') ? this.hepAct : 118, D('protamina') ? .5 : .34, dt);
     this.flow = x.flow;
   }
   ecg(p) {
@@ -111,6 +135,8 @@ export class Physio {
   third(p, i, cvJit) {
     if (this.chan === 'eeg') { const t = this.t + i * .016, k = this.eeg ?? 1, f = .45 + .55 * k; return .5 + k * (.13 * Math.sin(t * 58 * f + 2 * Math.sin(t * 2.7)) + .10 * Math.sin(t * 37 * f + Math.sin(t * 1.3) * 3)) + (1 - k) * .26 * Math.sin(t * 9) + .07 * Math.sin(t * 13); }
     if (this.chan === 'flow') { const g = Math.min(1, (this.graft || 0) / 140), q = (p + .80) % 1; return .10 + g * (.72 * Math.exp(-((q - .12) ** 2) / .005) - .10 * Math.exp(-((q - .33) ** 2) / .003) + .16 * Math.exp(-((q - .5) ** 2) / .02)); }
+    if (this.chan === 'leg') { const g = Math.max(.15, Math.min(1, ((this.leg || 0) - 18) / 34)), q = (p + .74) % 1; return .12 + (this.leg || 0) / 130 + .38 * g * (q < .2 ? Math.sin(q / .2 * Math.PI / 2) : Math.exp(-(q - .2) * 3.2)); }
+    if (this.chan === 'co2') { const q = ((this.t + i * .016) * .5) % 1, k = (this.co2 || 0) / 55; return .06 + k * (q < .06 ? q / .06 * .85 : q < .5 ? .85 + .15 * (q - .06) / .44 : q < .56 ? 1 - (q - .5) / .06 : 0); }
     return (this.cvp + cvJit + (this.rh === 'none' ? 0 : 1.6 * Math.sin(p * 6.28) + 1.1 * Math.sin(p * 12.6))) / 30;
   }
   get sbp() { return Math.round(this.map + 34 * this.amp * (1 - this.flow / 5)); }

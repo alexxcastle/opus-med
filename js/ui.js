@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CASES } from './procedures/index.js';
 import { TOOLS } from './tools.js';
-import { COMPLICATIONS } from './scenarios.js';
+import { COMPLICATIONS, applies, ratesOf } from './scenarios.js';
 import { hm, low } from './game.js';
 import { sfx } from './sfx.js';
 const $ = i => document.getElementById(i), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
@@ -50,7 +50,7 @@ export class UI {
     }
     // Quanto spesso capitano davvero le emergenze di questo caso, con la fonte di ogni numero
     $('s_inc').replaceChildren();
-    for (const c of COMPLICATIONS) for (const r of c.rates[proc.id] || []) {
+    for (const c of COMPLICATIONS) if (applies(c, proc.id, proc.technique)) for (const r of ratesOf(c, proc.id, proc.technique)) {
       const li = el('li', `${r.label || c.short}, ${r.txt}. ${r.what}. `);
       if (r.url) { const a = el('a', r.by); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
       $('s_inc').append(li);
@@ -154,7 +154,7 @@ export class UI {
   doses(a) {
     const p = $('pop'), b = [...$('who').children].find(q => q.dataset.w === a.who);
     this.anc = b;
-    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro'].includes(a.id) ? 'With what?' : 'How much?';
+    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro', 'cr_op_press', 'cr_bp', 'cr_vent'].includes(a.id) ? 'With what?' : 'How much?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
       const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
@@ -189,7 +189,7 @@ export class UI {
     const p = G.ph, proc = this.proc, S = (i, v) => { if ($(i).textContent !== v) $(i).textContent = v; };
     S('v_hr', p.rh === 'vf' ? 'VF' : p.hr < 8 ? '0' : String(Math.round(p.hr)));
     S('v_bp', p.amp * (1 - p.flow / 5) > .05 ? `${p.sbp}/${p.dbp}` : String(Math.round(p.map)));
-    S('v_cvp', p.chan === 'eeg' ? Math.round((p.eeg ?? 1) * 100) + '%' : p.chan === 'flow' ? String(Math.round(p.graft || 0)) : String(Math.round(p.cvp)));
+    S('v_cvp', p.chan === 'eeg' ? Math.round((p.eeg ?? 1) * 100) + '%' : p.chan === 'flow' ? String(Math.round(p.graft || 0)) : p.chan === 'leg' || p.chan === 'co2' ? String(Math.round(p[p.chan] || 0)) : String(Math.round(p.cvp)));
     S('v_sp', String(Math.round(p.spo2)));
     S('v_t', p.temp.toFixed(1));
     S('v_act', String(Math.round(p.act)));
@@ -277,6 +277,7 @@ export class UI {
       const d = el('div'), i = el('i'), u = el('u'); u.style.width = v + '%'; if (v < 65) u.className = 'b'; i.append(u);
       d.append(el('span', n.replace(/ anastomosis$/, '')), i, el('b', v + '%')); return d;
     }));
+    $('e_u').previousElementSibling.hidden = !r.sut.length;
     $('e_w').textContent = r.worst.length ? 'To review: ' + r.worst.map(low).join(', ') + '.' : 'No serious complications.';
     this.shareTxt = `${proc.shareVerb(r.from)}\n${proc.clockMetricLabel} ${r.isch}, precision ${r.prec}%, complications ${r.comp}, patients lost ${r.dead}.\n${s} points out of 100 as ${r.mode === 'guida' ? 'a resident' : 'chief surgeon'}.`;
     $('d_end').showModal();
@@ -288,7 +289,7 @@ export function icons(stage, hand) {
   const r = stage.r, N = 136, out = {}, sc = new THREE.Scene(); sc.environment = stage.scene.environment; sc.environmentIntensity = .9; const L = new THREE.DirectionalLight(0xffffff, 1.6); L.position.set(-3, 6, 9); sc.add(L); const fl = v => { for (const k in hand.tools) hand.tools[k].traverse(o => { if (o.material?.un?.uFillT) o.material.un.uFillT.value = v; }); }; fl(1); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200), rt = new THREE.WebGLRenderTarget(N, N, { samples: 4, colorSpace: THREE.NoColorSpace }), px = new Uint8Array(N * N * 4), was = r.getClearAlpha(); r.setClearColor(0, 0);
   for (const k in TOOLS) {
     const g = new THREE.Group(); let c = new THREE.Vector3(0, 7.6, 0), h = 6.3, rot = -.72; if (k === 'mano') { hand.set('mano'); g.add(hand.root); hand.root.position.set(0, 0, 0); hand.root.quaternion.identity(); c.set(0, 6, 0); h = 9.5; rot = .1; } else if (k === 'divaricatore') { for (const n of ['l', 'r', 'bar', 'crank']) { const o = hand.src['retractor_' + n].clone(); o.position.x = n === 'l' ? -5 : n === 'r' ? 5 : n === 'crank' ? -6 : 0; if (n === 'crank') o.position.z = 12.4; g.add(o); } g.rotation.x = Math.PI / 2; c.set(0, -2.5, 0); h = 11.5; rot = 0; } else g.add(hand.tools[k]);
-    if (/can|vent|drain/.test(k)) { c.y = 4.6; h = 5; } if (k === 'sega') { c.set(0, 6.5, 0); h = 7.6; } if (k === 'piastre') { c.y = 8.6; h = 9.6; } const p = new THREE.Group(); p.add(g); if (k !== 'divaricatore') { p.rotation.z = rot; c.applyAxisAngle(new THREE.Vector3(0, 0, 1), rot); } sc.add(p); cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, 60); cam.lookAt(c.x, c.y, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); sc.remove(p); const cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { const s = ((N - 1 - y) * N + i) * 4, d = (y * N + i) * 4; for (let q = 0; q < 3; q++) im.data[d + q] = 255 * Math.pow(px[s + q] / 255, 1 / 2.2); im.data[d + 3] = px[s + 3]; } x.putImageData(im, 0, 0); out[k] = cv; if (k === 'mano') stage.scene.add(hand.root);
+    if (/can|vent|drain/.test(k)) { c.y = 4.6; h = 5; } if (k === 'sega') { c.set(0, 6.5, 0); h = 7.6; } if (/^l(grasp|knife|sprd|hook)$/.test(k)) { c.set(0, 1.25, 0); h = 1.75; } if (k === 'piastre') { c.y = 8.6; h = 9.6; } const p = new THREE.Group(); p.add(g); if (k !== 'divaricatore') { p.rotation.z = rot; c.applyAxisAngle(new THREE.Vector3(0, 0, 1), rot); } sc.add(p); cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, 60); cam.lookAt(c.x, c.y, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); sc.remove(p); const cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { const s = ((N - 1 - y) * N + i) * 4, d = (y * N + i) * 4; for (let q = 0; q < 3; q++) im.data[d + q] = 255 * Math.pow(px[s + q] / 255, 1 / 2.2); im.data[d + 3] = px[s + 3]; } x.putImageData(im, 0, 0); out[k] = cv; if (k === 'mano') stage.scene.add(hand.root);
   }
   fl(0); r.setRenderTarget(null); r.setClearColor(0, was); rt.dispose(); return out;
 }

@@ -393,7 +393,13 @@
         <a class="cta cta-lg" href="/?case=cabg">Launch 3D Simulation →</a>
         <a class="nav-link" style="display:inline-flex" href="/hub">Suggest a clinical correction</a>
       </div>
-      
+      <div class="tech-box">
+        <div class="sec-kicker">Supported Operative Variants</div>
+        <div class="tech-grid">
+          <div class="tech-item"><strong>On-pump</strong><span>Heart-lung machine, aorta clamped, heart stopped. A still, dry field.</span></div>
+          <div class="tech-item"><strong>Off-pump</strong><span>No heart-lung machine. The heart keeps beating under a stabilizer, one coronary at a time.</span></div>
+        </div>
+      </div>
     </article>
 
     <section class="card" aria-labelledby="seq-h">
@@ -454,32 +460,52 @@
         </div>
         <ol class="step-list">
         <li>
-          <div class="step-head"><strong>Give IV heparin</strong></div>
+          <div class="step-head"><strong>Give IV heparin</strong> <span class="tech-tag">On-pump</span></div>
           <p>Full systemic anticoagulation prevents catastrophic thrombosis in the bypass circuit.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Check the ACT</strong></div>
+          <div class="step-head"><strong>Check the ACT</strong> <span class="tech-tag">On-pump</span></div>
           <p>An ACT &gt;480 s is the safety threshold for safe cardiopulmonary bypass.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Cannulate the aorta</strong></div>
+          <div class="step-head"><strong>Cannulate the aorta</strong> <span class="tech-tag">On-pump</span></div>
           <p>Leaves room below for both the cross-clamp and the proximal saphenous vein anastomosis.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Two-stage venous cannula</strong></div>
+          <div class="step-head"><strong>Two-stage venous cannula</strong> <span class="tech-tag">On-pump</span></div>
           <p>Unlike heart transplantation, routine CABG uses a single two-stage atrial cannula rather than bicaval snares.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Antegrade cardioplegia cannula</strong></div>
+          <div class="step-head"><strong>Antegrade cardioplegia cannula</strong> <span class="tech-tag">On-pump</span></div>
           <p>Delivers cold potassium cardioplegia into the coronaries and vents air before unclamping.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Initiate cardiopulmonary bypass</strong></div>
+          <div class="step-head"><strong>Initiate cardiopulmonary bypass</strong> <span class="tech-tag">On-pump</span></div>
           <p>Decompresses the heart and maintains systemic oxygenation while the heart is arrested.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Cool to 34 °C</strong></div>
+          <div class="step-head"><strong>Cool to 34 °C</strong> <span class="tech-tag">On-pump</span></div>
           <p>Reduces myocardial and cerebral oxygen demand during cross-clamp.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Pump on standby</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>In a registry of more than 196,000 operations, 5.5% were converted to the pump, half of them unplanned. When it happens, minutes count.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Give partial-dose heparin</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>There is no circuit to protect, but a snared coronary clots. Practice varies from 70 to 500 U/kg; 150 is the most common choice.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Check the ACT</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>A lower target than on bypass, because blood does not run through plastic.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Inspect saphenous vein graft</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Saphenous veins have valves: the graft must be reversed so blood flows freely from aorta to coronary.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Prepare for positioning</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Moving a beating heart kinks its inflow and the pressure falls. Filling it first makes room for that.</p>
         </li>
         </ol>
       </section>
@@ -491,24 +517,44 @@
         </div>
         <ol class="step-list">
         <li>
-          <div class="step-head"><strong>Cross-clamp the aorta</strong></div>
+          <div class="step-head"><strong>Cross-clamp the aorta</strong> <span class="tech-tag">On-pump</span></div>
           <p>Isolates the coronary circulation so cardioplegia flows selectively into the coronaries.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Give antegrade cardioplegia</strong></div>
+          <div class="step-head"><strong>Give antegrade cardioplegia</strong> <span class="tech-tag">On-pump</span></div>
           <p>High-potassium cold blood cardioplegia depolarizes the myocardium into quiet, bloodless diastolic arrest.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Inspect saphenous vein graft</strong></div>
+          <div class="step-head"><strong>Inspect saphenous vein graft</strong> <span class="tech-tag">On-pump</span></div>
           <p>Saphenous veins have valves: the graft must be reversed so blood flows freely from aorta to coronary.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Incise the right coronary artery</strong></div>
+          <div class="step-head"><strong>Incise the right coronary artery</strong> <span class="tech-tag">On-pump</span></div>
           <p>Always graft downstream of the obstructive plaque into a disease-free coronary segment.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Incise the mid-LAD</strong></div>
+          <div class="step-head"><strong>Incise the mid-LAD</strong> <span class="tech-tag">On-pump</span></div>
           <p>The LAD supplies ~40–50% of left ventricular myocardium; precision here defines the outcome.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Stabilize the LAD</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Only this patch of muscle stops moving. The rest of the heart keeps the patient alive.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Snare the LAD upstream</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>It gives you a dry artery to sew. The wall beyond it is now ischemic, so the clock starts.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Incise the mid-LAD</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>The LAD is grafted first: it is reached without lifting the heart, and once it flows the front wall is safe for the rest of the case.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>LIMA to LAD anastomosis</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>The same anastomosis as on-pump. It has to be just as good: off-pump grafts have shown slightly lower patency in trials.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Release the LAD</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>The mammary now feeds the front wall. The occlusion clock stops.</p>
         </li>
         </ol>
       </section>
@@ -520,28 +566,72 @@
         </div>
         <ol class="step-list">
         <li>
-          <div class="step-head"><strong>SVG to RCA distal anastomosis</strong></div>
+          <div class="step-head"><strong>SVG to RCA distal anastomosis</strong> <span class="tech-tag">On-pump</span></div>
           <p>Parachute technique with fine 7-0 Prolene prevents purse-string narrowing of the distal coronary.</p>
         </li>
         <li>
-          <div class="step-head"><strong>LIMA to LAD anastomosis</strong></div>
+          <div class="step-head"><strong>LIMA to LAD anastomosis</strong> <span class="tech-tag">On-pump</span></div>
           <p>The gold-standard arterial anastomosis in cardiac surgery. Avoid tension at the toe.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Punch proximal aortic site</strong></div>
+          <div class="step-head"><strong>Punch proximal aortic site</strong> <span class="tech-tag">On-pump</span></div>
           <p>Single-clamp technique performs the proximal SVG anastomosis without re-clamping the aorta, lowering stroke risk.</p>
         </li>
         <li>
-          <div class="step-head"><strong>SVG proximal aortic anastomosis</strong></div>
+          <div class="step-head"><strong>SVG proximal aortic anastomosis</strong> <span class="tech-tag">On-pump</span></div>
           <p>Completes the conduit from high-pressure ascending aorta directly into the distal RCA bed.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Trendelenburg &amp; de-air root</strong></div>
+          <div class="step-head"><strong>Trendelenburg &amp; de-air root</strong> <span class="tech-tag">On-pump</span></div>
           <p>With the head down and root suctioning, trapped air escapes through the vent instead of the carotids.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Release the aortic cross-clamp</strong></div>
+          <div class="step-head"><strong>Release the aortic cross-clamp</strong> <span class="tech-tag">On-pump</span></div>
           <p>Ends ischemic cross-clamp time. Warm oxygenated blood now rushes down the LIMA and SVG.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Expose &amp; stabilize the right coronary</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>This is the move that upsets the circulation most. Watch the pressure for a minute before you cut.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Snare the right coronary</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Occluding the right coronary can slow the heart: anesthesia keeps pacing at hand.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Incise the right coronary artery</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Always graft downstream of the plaque, into a healthy segment.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>SVG to RCA distal anastomosis</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>With the far end done, the heart goes back to its place and stays there.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Release the right coronary</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Native flow comes back while you turn to the aorta.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Lower the pressure</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>A partial clamp on a tense aorta can crack a plaque or split the wall.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Side-biting clamp on the aorta</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Touching the aorta costs strokes. In a severely calcified one you would avoid the clamp altogether and take all inflow from the mammary.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Punch proximal aortic site</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>A round hole keeps the vein mouth wide open.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>SVG proximal aortic anastomosis</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>It connects the vein to full aortic pressure.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>De-air the vein graft</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Without a bypass circuit there is no root vent to catch the bubbles.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Take off the side clamp</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Both grafts are now running, and the heart has never stopped.</p>
         </li>
         </ol>
       </section>
@@ -553,44 +643,64 @@
         </div>
         <ol class="step-list">
         <li>
-          <div class="step-head"><strong>Defibrillate</strong></div>
+          <div class="step-head"><strong>Defibrillate</strong> <span class="tech-tag">On-pump</span></div>
           <p>Reperfusion ventricular fibrillation is frequent after potassium washout and responds cleanly to 10–20 J.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Rewarm to 37 °C</strong></div>
+          <div class="step-head"><strong>Rewarm to 37 °C</strong> <span class="tech-tag">On-pump</span></div>
           <p>Normothermia restores coagulation cascade and stable myocardial contractility.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Check graft flow (TTF)</strong></div>
+          <div class="step-head"><strong>Check graft flow (TTF)</strong> <span class="tech-tag">On-pump</span></div>
           <p>Guidelines recommend intraoperative TTF to confirm high diastolic flow and low pulsatility index (&lt;3).</p>
         </li>
         <li>
-          <div class="step-head"><strong>Resume ventilation</strong></div>
+          <div class="step-head"><strong>Resume ventilation</strong> <span class="tech-tag">On-pump</span></div>
           <p>The lungs must oxygenate the blood as venous return resumes.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Epicardial pacing wires</strong></div>
+          <div class="step-head"><strong>Epicardial pacing wires</strong> <span class="tech-tag">On-pump</span></div>
           <p>Protects against transient post-ischemic bradycardia or heart block in the ICU.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Transesophageal echo</strong></div>
+          <div class="step-head"><strong>Transesophageal echo</strong> <span class="tech-tag">On-pump</span></div>
           <p>Verifies revascularized territory contractility and valve competence prior to weaning.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Wean from bypass</strong></div>
+          <div class="step-head"><strong>Wean from bypass</strong> <span class="tech-tag">On-pump</span></div>
           <p>Transfers preload smoothly to the newly revascularized heart.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Remove venous &amp; root cannulas</strong></div>
+          <div class="step-head"><strong>Remove venous &amp; root cannulas</strong> <span class="tech-tag">On-pump</span></div>
           <p>Venous decannulation precedes protamine so blood does not clot in the circuit.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Give protamine</strong></div>
+          <div class="step-head"><strong>Give protamine</strong> <span class="tech-tag">On-pump</span></div>
           <p>Reverses systemic heparinization to achieve surgical hemostasis along the graft sites.</p>
         </li>
         <li>
-          <div class="step-head"><strong>Remove the aortic cannula</strong></div>
+          <div class="step-head"><strong>Remove the aortic cannula</strong> <span class="tech-tag">On-pump</span></div>
           <p>Kept in place until protamine is safely in, as your last lifeline back to bypass.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Check graft flow (TTF)</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Sewing on a moving target makes this check even more important: a poor graft can still be redone now.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Transesophageal echo</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>New stiffness in a wall means its graft is not working.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Half-dose protamine</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Half reversal appears to limit bleeding while keeping some protection for fresh grafts. Many teams give the full dose.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Hemostasis</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>The mammary bed is the usual culprit when an off-pump patient bleeds.</p>
+        </li>
+        <li>
+          <div class="step-head"><strong>Epicardial pacing wires</strong> <span class="tech-tag">Off-pump</span></div>
+          <p>Protects against a slow heart in the first hours.</p>
         </li>
         </ol>
       </section>
@@ -636,7 +746,7 @@
           <h3>Venous suck-down &amp; cannula chatter</h3>
           <span class="badge">rate not published</span>
         </div>
-        <p>Negative venous pressure, violent line chatter, and falling CPB flow requiring reservoir volume and cannula repositioning.</p>
+        <p><span class="tech-tag">On-pump</span> Negative venous pressure, violent line chatter, and falling CPB flow requiring reservoir volume and cannula repositioning.</p>
         <p class="comp-src">Described as frequent during bypass, but no study found reports how often.</p>
       </article>
       <article class="comp-card">
@@ -644,7 +754,7 @@
           <h3>Iatrogenic aortic dissection (calcified plaque)</h3>
           <span class="badge">0.06%</span>
         </div>
-        <p>Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.</p>
+        <p><span class="tech-tag">On-pump</span> Plaque fracture at aortic cannulation with high line pressure and TEE intimal flap requiring immediate alternate arterial return and pledgeted repair.</p>
         <p class="comp-src">1,294 iatrogenic dissections in 2,219,991 cardiac operations (<a href="https://doi.org/10.1016/j.athoracsur.2010.05.023" target="_blank" rel="noopener">Williams et al., Ann Thorac Surg 2010</a>).</p>
       </article>
       <article class="comp-card">
@@ -652,7 +762,7 @@
           <h3>Proximal SVG–aortic anastomotic leak</h3>
           <span class="badge">~0.65%</span>
         </div>
-        <p>Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.</p>
+        <p><span class="tech-tag">On-pump</span> Active pulsatile bleeding from the aortic suture line after reperfusion requiring transient hypotension and rescue stitching.</p>
         <p class="comp-src">Estimate: 3.8% re-explored for bleeding (1,071 of 27,957) × 17% of bleeding sources at an anastomosis (<a href="https://doi.org/10.1093/icvts/ivy245" target="_blank" rel="noopener">Dimberg et al., Interact Cardiovasc Thorac Surg 2019</a>).</p>
       </article>
       <article class="comp-card">
@@ -660,8 +770,32 @@
           <h3>Dynamic TEE finding (LIMA spasm / RCA air)</h3>
           <span class="badge">LIMA spasm 0.43% · RCA air rate not published</span>
         </div>
-        <p>Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.</p>
-        <p class="comp-src"><b>LIMA spasm:</b> Perioperative spasm of grafts or coronary arteries, all CABG (figure quoted by a case report) (<a href="https://doi.org/10.7759/cureus.7045" target="_blank" rel="noopener">Vyas et al., Cureus 2020</a>).<br><b>RCA air:</b> Air is often seen on TEE after CABG, but no study found reports how often it blocks the right coronary.</p>
+        <p><span class="tech-tag">On-pump</span> Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.</p>
+        <p class="comp-src">Perioperative spasm of grafts or coronary arteries, all CABG (figure quoted by a case report) (<a href="https://doi.org/10.7759/cureus.7045" target="_blank" rel="noopener">Vyas et al., Cureus 2020</a>). Air is often seen on TEE after CABG, but no study found reports how often it blocks the right coronary.</p>
+      </article>
+      <article class="comp-card">
+        <div class="comp-top">
+          <h3>Ischemia when the LAD is snared</h3>
+          <span class="badge">rate not published</span>
+        </div>
+        <p><span class="tech-tag">Off-pump</span> ST segments rise while the coronary is closed: raise the pressure and put a shunt in the artery.</p>
+        <p class="comp-src">Known to happen while the coronary is occluded, but no study found reports how often.</p>
+      </article>
+      <article class="comp-card">
+        <div class="comp-top">
+          <h3>Hemodynamic collapse on positioning</h3>
+          <span class="badge">2.5%</span>
+        </div>
+        <p><span class="tech-tag">Off-pump</span> The pressure falls to 45 when the heart is moved: lay it back, refill it and support the pressure.</p>
+        <p class="comp-src">Bleeding or hemodynamic instability severe enough to convert to bypass, 797 of 31,361 off-pump operations (<a href="https://doi.org/10.1053/j.semtcvs.2020.08.019" target="_blank" rel="noopener">Ueki et al., Semin Thorac Cardiovasc Surg 2020</a>).</p>
+      </article>
+      <article class="comp-card">
+        <div class="comp-top">
+          <h3>Proximal SVG–aortic anastomotic leak</h3>
+          <span class="badge">~0.65%</span>
+        </div>
+        <p><span class="tech-tag">Off-pump</span> The vein hood sprays when the side clamp comes off: ease the pressure and place a 6-0 rescue stitch.</p>
+        <p class="comp-src">Estimate, all CABG: 3.8% re-explored for bleeding (1,071 of 27,957) × 17% of bleeding sources at an anastomosis (<a href="https://doi.org/10.1093/icvts/ivy245" target="_blank" rel="noopener">Dimberg et al., Interact Cardiovasc Thorac Surg 2019</a>).</p>
       </article>
       </div>
     </section>
@@ -701,6 +835,16 @@
         <span class="rel-kicker">CASE 04 · Vascular &amp; Aortic</span>
         <strong>Femoro-Popliteal Leg Bypass</strong>
         <span>40 steps · 15–20 min</span>
+      </a>
+      <a class="rel-card" href="/procedures/neonatal-coarctation-repair">
+        <span class="rel-kicker">CASE 05 · Pediatric Surgery</span>
+        <strong>Neonatal Coarctation Repair</strong>
+        <span>35 steps · 10–15 min</span>
+      </a>
+      <a class="rel-card" href="/procedures/pyloromyotomy">
+        <span class="rel-kicker">CASE 06 · Pediatric Surgery</span>
+        <strong>Pyloromyotomy</strong>
+        <span>16 steps · 5–8 min</span>
       </a>
       </div>
     </section>

@@ -17,7 +17,7 @@ export function heartUniforms() {
   return {
     uSys: { value: 0 }, uAtr: { value: 0 }, uVF: { value: 0 }, uFill: { value: 1 }, uPallor: { value: 0 }, uDil: { value: 0 }, uFrost: { value: 0 },
     uC0: { value: new THREE.Vector3() }, uAx: { value: new THREE.Vector3(0, 1, 0) },
-    uTouch: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uTouchA: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uTouch: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 99, 0, 1)) }, uTouchA: { value: new THREE.Vector4(0, 0, 0, 0) }, uStab: { value: new THREE.Vector4(0, 99, 0, 0) },
   };
 }
 const NOISE = `
@@ -26,8 +26,9 @@ vec3 tri(sampler2D t,vec3 p,vec3 w){return texture2D(t,p.yz).rgb*w.x+texture2D(t
 float sat(float x){return clamp(x,0.,1.);}
 `;
 const BEAT = `
-uniform float uSys,uAtr,uVF,uFill,uDil,uTime; uniform vec3 uC0,uAx; uniform vec4 uTouch[4]; uniform vec4 uTouchA;
+uniform float uSys,uAtr,uVF,uFill,uDil,uTime; uniform vec3 uC0,uAx; uniform vec4 uTouch[4]; uniform vec4 uTouchA; uniform vec4 uStab;
 vec3 beat(vec3 p,float w){
+  vec3 fermo=p;   // stabilizzatore (off-pump): attorno a uStab.xyz la parete non si muove
   vec3 q=p-uC0; float h=dot(q,uAx); vec3 r=q-uAx*h; float hp=max(h,0.);
   float big=1.+uDil*w*.17; r*=big; h*=1.+uDil*w*.10;
   float s=uSys*w, f=mix(.9,1.,uFill);
@@ -37,6 +38,7 @@ vec3 beat(vec3 p,float w){
   float at=uAtr*(1.-w); p+=(vec3(-1.6,-2.6,.4)-p)*at*.055*smoothstep(4.6,2.,distance(p,vec3(-2.6,-1.8,1.)));
   float v=uVF*w; p+=normalize(r+1e-4)*v*(.075*sin(p.x*3.1+uTime*31.)*sin(p.z*2.7-uTime*27.)+.06*sin(p.y*3.9+uTime*43.+p.x*2.));
   for(int i=0;i<4;i++){float d=distance(p,uTouch[i].xyz);p.y-=uTouchA[i]*exp(-d*d/(uTouch[i].w*uTouch[i].w));}
+  if(uStab.w>0.){vec3 e=fermo-uStab.xyz; p=mix(p,fermo,uStab.w*exp(-dot(e,e)*.22));}
   return p;
 }`;
 // frammenti per tipo; ogni snippet definisce: vec3 col; float ro; float th (film di sangue proprio, cm); e hgt(p) per il rilievo

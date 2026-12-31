@@ -78,6 +78,17 @@ export const TOOLS = {
   tunnel: { n: 'Tunneler', grip: 'canna', ext: 4.5, extra: 'tunnel' },
   valvulo: { n: 'Valvulotome', grip: 'bisturi', ext: 3, extra: 'valvulo' },
   doppler: { n: 'Doppler probe', grip: 'bisturi', ext: 1.5, extra: 'doppler' },
+  // cuore battente e chirurgia pediatrica
+  stabil: { n: 'Tissue stabilizer', grip: 'canna', ext: 3, extra: 'stabil' },
+  cshunt: { n: 'Coronary shunt', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'cshunt' },
+  divtor: { n: 'Rib spreader', node: 'needleholder', grip: 'portaaghi', ext: 4.5, extra: 'divtor' },
+  aprip: { n: 'Pyloric spreader', grip: 'bisturi', ext: 2.5, extra: 'aprip' },
+  trocar: { n: 'Trocar', grip: 'canna', ext: 3, extra: 'trocar' },
+  // laparoscopia: aste lunghe che entrano sempre dal trocar di sinistra
+  lgrasp: { n: 'Lap grasper', grip: 'canna', ext: 3, extra: 'lgrasp' },
+  lknife: { n: 'Arthrotomy knife', grip: 'canna', ext: 3, extra: 'lknife' },
+  lsprd: { n: 'Lap spreader', grip: 'canna', ext: 3, extra: 'lsprd' },
+  lhook: { n: 'Hook cautery', grip: 'canna', ext: 3, extra: 'lhook' },
 };
 // strumenti vascolari fatti di solidi semplici, punta nell'origine e manico verso +Y
 const turn = (pts, m, n = 24) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n), m), brick = (w, h, d, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.z = rz; return o; };
@@ -94,6 +105,20 @@ const VASC = {
   valvulo: () => [pipe([[.32, .5, 0], [.26, .1, 0], [0, 0, 0], [0, .8, 0], [0, 6, 0]], .06, MAT.steel, 40, 7), turn([[.06, 5], [.2, 5.4], [.34, 6], [.34, 13], [.24, 13.8], [0, 14]], MAT.steel)],
   doppler: () => [turn([[0, 0], [.16, .03], [.2, .3], [.2, 1.8]], MAT.steel), turn([[.2, 1.6], [.36, 2.6], [.42, 3.4], [.42, 11.6], [.3, 12.4], [0, 12.6]], MAT.white), turn([[.43, 4.2], [.43, 4.7]], MAT.yellow), pipe([[0, 12.4, 0], [.3, 14.5, .2], [3, 18, 2], [9, 19, 5], [22, 18, 9]], .13, MAT.black, 60, 8)],
 };
+Object.assign(VASC, {
+  stabil: () => [...[-1, 1].map(s => brick(.24, .16, 1.9, MAT.steel, .55 * s, .1, 0)), pipe([[-.55, .16, .9], [-.5, .7, 1.2], [0, .95, 1.2], [.5, .7, 1.2], [.55, .16, .9]], .12, MAT.steel, 40, 8), pipe([[0, .95, 1.2], [0, 2.2, .9], [0, 4, .2], [0, 6, 0], [0, 14, 0]], .24, MAT.steel, 60, 12)],
+  cshunt: () => [pipe([[-.7, 0, 0], [-.3, .05, 0], [.3, .05, 0], [.7, 0, 0]], .09, MAT.clear, 30, 10), pipe([[0, .05, 0], [.3, -.6, .3], [1.6, -.7, .9], [3, .6, 1.8]], .02, MAT.silk, 40, 5)],
+  divtor: () => [1, -1].flatMap(s => [brick(.14, 1.6, 1.3, MAT.steel, .22 * s, .8, 0), brick(.5, .12, 1.3, MAT.steel, .42 * s, .05, 0), pipe([[.22 * s, 1.5, 0], [.4 * s, 2.3, 0], [.5 * s, 3.4, 0]], .13, MAT.steel, 24, 8)]).concat([brick(2.2, .24, .24, MAT.steel, 0, 3.3, 0)]),
+  aprip: () => [1, -1].map(s => pipe([[.05 * s, 0, 0], [.09 * s, .4, 0], [.10 * s, 1.4, 0], [.16 * s, 3, 0], [.34 * s, 5.5, 0], [.4 * s, 9, 0], [.3 * s, 13, 0]], .085, MAT.steel, 50, 8)),
+  trocar: () => [turn([[0, 0], [.10, .3], [.20, .75]], MAT.steel), turn([[.20, .7], [.26, .8], [.26, 5.2]], MAT.clear), turn([[.26, 5], [.62, 5.4], [.70, 5.9], [.70, 8.2], [.5, 8.7], [0, 8.8]], std({ color: 0x2a5d9c, roughness: .35, clearcoat: .6 })), turn([[.5, 8.6], [.66, 9.2], [.66, 10.2], [0, 10.4]], MAT.black)],
+});
+const asta = () => turn([[0, 1.1], [.13, 1.15], [.15, 1.4], [.15, 34]], MAT.black);
+Object.assign(VASC, {
+  lgrasp: () => [asta(), ...[1, -1].map(s => pipe([[0, 1.3, 0], [.16 * s, .8, 0], [.15 * s, .3, 0], [.03 * s, 0, 0]], .065, MAT.steel, 24, 8))],
+  lknife: () => [asta(), turn([[0, .3], [.08, .35], [.09, 1.2]], MAT.steel), pipe([[0, .5, 0], [.03, .2, 0], [0, 0, 0]], .035, MAT.steel, 10, 6)],
+  lsprd: () => [asta(), ...[1, -1].map(s => pipe([[0, 1.3, 0], [.22 * s, .8, 0], [.24 * s, .3, 0], [.20 * s, 0, 0]], .075, MAT.steel, 24, 8))],
+  lhook: () => [asta(), pipe([[0, 1.3, 0], [0, .15, 0], [.03, 0, 0], [.16, .02, 0], [.18, .16, 0]], .045, MAT.steel, 24, 8)],
+});
 export class Hand {
   constructor(got) {
     this.root = new THREE.Group(); this.hold = new THREE.Group(); this.root.add(this.hold); this.src = {}; this.tools = {};
@@ -165,10 +190,10 @@ export class Hand {
   }
   // punta in posizione, manico verso l'operatore. field(p) = distanza dal campo in cm
   place(tip, yaw = 0, tilt = 0, press = 0, open = 0, field = null, dt = 0, eye = null) {
-    const t = TOOLS[this.k], R = this.root, Y = new V3(0, 1, 0), r = new THREE.Quaternion().setFromAxisAngle(Y, yaw + (t.free || t.dir || !eye ? this.yaw : 0)); R.position.copy(tip); const dir = t.dir ? new V3(...t.dir) : t.free ? new V3(.95 + tilt, .95, 1.15) : new V3(.62 + tilt, 1, .72); dir.normalize();
-    if (t.free || t.dir || !eye || !field) R.quaternion.setFromUnitVectors(Y, dir).multiply(r);
+    const t = TOOLS[this.k], lap = !this.arm.visible, td = lap ? [.92, .72, .30] : t.dir, R = this.root, Y = new V3(0, 1, 0), r = new THREE.Quaternion().setFromAxisAngle(Y, yaw + (t.free || td || !eye ? this.yaw : 0)); R.position.copy(tip); const dir = td ? new V3(...td) : t.free ? new V3(.95 + tilt, .95, 1.15) : new V3(.62 + tilt, 1, .72); dir.normalize();
+    if (t.free || td || !eye || !field) R.quaternion.setFromUnitVectors(Y, dir).multiply(r);
     else { this.plan(tip, field, eye, dt); const q = this.pq ??= this.pl.q.clone(); if (this.fresh) q.copy(this.pl.q); else q.slerp(this.pl.q, 1 - Math.exp(-dt * 6)); R.quaternion.copy(q).multiply(r); if (t.slide) { this.sl = this.fresh ? this.ps : this.sl + (this.ps - this.sl) * (1 - Math.exp(-dt * 9)); this.arm.position.y = this.y0[0] + this.sl; this.sleeve.position.y = this.y0[1] + this.sl; } this.fresh = 0; }
-    if (field && !t.free && !t.crank) { const q = R.quaternion, p = new V3(); let c = 0; for (const [v, rr] of this.probe) { p.copy(v); p.y += this.sl; p.applyQuaternion(q).add(tip); c = Math.max(c, rr - field(p)); } c = c < .15 ? 0 : Math.min(press ? .5 : 9, c); const o = this.rise || 0; this.rise = c > o ? o + (c - o) * (1 - Math.exp(-dt * 45)) : o + (c - o) * (1 - Math.exp(-dt * 5)); R.position.y += this.rise; }
+    if (lap) this.rise = 0; else if (field && !t.free && !t.crank) { const q = R.quaternion, p = new V3(); let c = 0; for (const [v, rr] of this.probe) { p.copy(v); p.y += this.sl; p.applyQuaternion(q).add(tip); c = Math.max(c, rr - field(p)); } c = c < .15 ? 0 : Math.min(press ? .5 : 9, c); const o = this.rise || 0; this.rise = c > o ? o + (c - o) * (1 - Math.exp(-dt * 45)) : o + (c - o) * (1 - Math.exp(-dt * 5)); R.position.y += this.rise; }
     if (this.cur?.a && t.open) { this.cur.a.rotation.z = open * t.open; this.cur.b.rotation.z = -open * t.open; }
     if (t.two) { this.cur.a.position.x = open; this.cur.b.position.x = -open; this.arm.position.x = open + this.armX; this.sleeve.position.x += open - (this.spr || 0); this.spr = open; this.armL.position.x = this.arm.position.x; this.sleeveL.position.x = this.sleeve.position.x; }
   }

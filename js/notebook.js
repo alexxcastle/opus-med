@@ -1,10 +1,10 @@
 // Real ring-bound 3D flip-page black surgical notebook.
 // Page 0: Ultra-minimal matte-black linen cover (zero clutter).
-// Pages 1..5: Ruled paper interior pages (Preface, Index, Chapters I-III).
+// Pages 1..6: Ruled paper interior pages (Preface, Index, Chapters I-IV).
 // Clicking any live procedure flips forward onto its Operative Launch Sheet inside the notebook!
 
 import { sfx } from './sfx.js';
-import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario, badgeOf, sourceOf } from './scenarios.js';
+import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario, applies, badgeOf, sourceOf } from './scenarios.js';
 import { resolveTechnique } from './procedures/index.js';
 
 export function mountNotebook({
@@ -36,11 +36,12 @@ export function mountNotebook({
     { id: 'preface',     tab: 'Pref.', running: 'PREFACE', folio: '01' },
     { id: 'index',       tab: 'Index', running: 'TABLE OF CONTENTS', folio: '02' },
     { id: 'cardiac',     tab: 'I',     running: 'CH. I · CARDIAC SURGERY', folio: '03', specs: ['Cardiac Surgery'] },
-    { id: 'pedvasc',     tab: 'II',    running: 'CH. II · PEDIATRIC & VASCULAR (2 live)', folio: '04', specs: ['Pediatric Cardiac', 'Vascular & Aortic'] },
-    { id: 'traumaneuro', tab: 'III',   running: 'CH. III · TRAUMA & NEURO', folio: '05', specs: ['Trauma Surgery', 'Neurosurgery'] },
+    { id: 'pediatric',   tab: 'II',    running: 'CH. II · PEDIATRIC SURGERY', folio: '04', specs: ['Pediatric Surgery', 'Pediatric Cardiac'] },
+    { id: 'vascular',    tab: 'III',   running: 'CH. III · VASCULAR & AORTIC', folio: '05', specs: ['Vascular & Aortic'] },
+    { id: 'traumaneuro', tab: 'IV',    running: 'CH. IV · TRAUMA & NEURO', folio: '06', specs: ['Trauma Surgery', 'Neurosurgery'] },
   ];
 
-  // State: either browsing a numbered page (cur 0..5, detailCase = null)
+  // State: either browsing a numbered page (cur 0..6, detailCase = null)
   // OR viewing a specific procedure's Operative Launch Sheet (detailCase = proc object)
   let cur = 0; // Starts closed on the ultra-minimal matte-black cover
   let returnPage = 3;
@@ -71,7 +72,7 @@ export function mountNotebook({
 
   function renderItemRow(c, activeId) {
     const isActive = c.playable && c.id === activeId;
-    const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.estTime}` : `${c.aka} · Planned`;
+    const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.techniques ? `${c.techniques.length} techniques` : c.estTime}` : `${c.aka} · Planned`;
     const tag = c.playable ? 'Open →' : 'Soon';
     return `
       <button type="button" class="nb-item${c.playable ? '' : ' soon'}" data-case="${c.id}" data-playable="${c.playable ? '1' : '0'}" aria-pressed="${isActive ? 'true' : 'false'}">
@@ -100,7 +101,7 @@ export function mountNotebook({
     return `
       <div class="nb-pfoot">
         <button type="button" class="nb-nav" data-dir="-1"${prevDis}>← ${idx === 1 ? 'Cover' : 'Prev'}</button>
-        <span class="nb-folio">${p.folio} / 05</span>
+        <span class="nb-folio">${p.folio} / ${PAGES.at(-1).folio}</span>
         <button type="button" class="nb-nav" data-dir="1"${nextDis}>Next →</button>
       </div>`;
   }
@@ -122,23 +123,23 @@ export function mountNotebook({
   }
 
   function renderScenarioHTML(proc) {
-    const sc = scenario;
-    const comps = COMPLICATIONS.filter(c => c.cases.includes(proc.id));
+    const sc = scenario, tech = techOf(proc)?.id;
+    const comps = COMPLICATIONS.filter(c => applies(c, proc.id, tech));
     let body = '';
     const isCabg = proc.id === 'cabg';
     const labelOf = c => (isCabg && c.titleCabg) ? c.titleCabg : c.title;
     if (sc.preset === 'basic') {
       body = `<div class="nb-scen-note">Standard canonical sequence. No randomized intraoperative crises.</div>`;
     } else if (sc.preset === 'advanced') {
-      const pills = comps.map(c => `<span class="nb-pill" title="${sourceOf(c, proc.id)}">${c.short} <b>${badgeOf(c, proc.id)}</b></span>`).join('');
+      const pills = comps.map(c => `<span class="nb-pill" title="${sourceOf(c, proc.id, tech)}">${c.short} <b>${badgeOf(c, proc.id, tech)}</b></span>`).join('');
       body = `
-        <div class="nb-scen-note">Emergencies drawn by their published incidence, at least one per case (a badly sewn suture line also leaks):</div>
+        <div class="nb-scen-note">Emergencies drawn by their published incidence, at least one per case${proc.sutureKeys?.length === 0 ? '' : ' (a badly sewn suture line also leaks)'}:</div>
         <div class="nb-pills">${pills}</div>`;
     } else {
       const rows = comps.map(c => `
-        <label class="nb-chk" title="${sourceOf(c, proc.id)}">
+        <label class="nb-chk" title="${sourceOf(c, proc.id, tech)}">
           <input type="checkbox" data-sc-flag="${c.id}"${sc.flags[c.id] ? ' checked' : ''}>
-          <span><strong>${labelOf(c)}</strong><em>${badgeOf(c, proc.id)}</em></span>
+          <span><strong>${labelOf(c)}</strong><em>${badgeOf(c, proc.id, tech)}</em></span>
         </label>`).join('');
       const pfoRow = proc.hasPFO ? `
         <div class="nb-sc-sub">
@@ -258,15 +259,16 @@ export function mountNotebook({
           <div class="nb-toc">
             <button type="button" class="nb-toc-row" data-goto="1"><span><em>01</em> Preface &amp; Charter</span><i></i><b>p. 01</b></button>
             <button type="button" class="nb-toc-row" data-goto="3"><span><em>I</em> Cardiac Surgery <small>(${liveIn(3)} live)</small></span><i></i><b>p. 03</b></button>
-            <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric &amp; Vascular <small>(${liveIn(4)} live)</small></span><i></i><b>p. 04</b></button>
-            <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 05</b></button>
+            <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric Surgery <small>(${liveIn(4)} live)</small></span><i></i><b>p. 04</b></button>
+            <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Vascular &amp; Aortic <small>(${liveIn(5)} live)</small></span><i></i><b>p. 05</b></button>
+            <button type="button" class="nb-toc-row" data-goto="6"><span><em>IV</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 06</b></button>
           </div>
           <div class="nb-sec-label">Live Procedures · Click to Prepare OR</div>
           <div class="nb-toc-cases">
             ${cases.map((c, i) => `
               <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1">
                 <span><b>0${i + 1}</b> ${c.shortTitle || c.title}</span>
-                <em>${c.stepsCount} steps →</em>
+                <em>${c.techniques ? `${c.techniques.length} techniques` : `${c.stepsCount} steps`} →</em>
               </button>`).join('')}
           </div>
           <div class="nb-foot-note">

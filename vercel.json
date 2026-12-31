@@ -7,7 +7,9 @@
     { "source": "/procedures/heart-transplant", "destination": "/procedures/heart-transplant.html" },
     { "source": "/procedures/cabg", "destination": "/procedures/cabg.html" },
     { "source": "/procedures/carotid-endarterectomy", "destination": "/procedures/carotid-endarterectomy.html" },
-    { "source": "/procedures/femoro-popliteal-bypass", "destination": "/procedures/femoro-popliteal-bypass.html" }
+    { "source": "/procedures/femoro-popliteal-bypass", "destination": "/procedures/femoro-popliteal-bypass.html" },
+    { "source": "/procedures/neonatal-coarctation-repair", "destination": "/procedures/neonatal-coarctation-repair.html" },
+    { "source": "/procedures/pyloromyotomy", "destination": "/procedures/pyloromyotomy.html" }
   ],
   "headers": [
     {

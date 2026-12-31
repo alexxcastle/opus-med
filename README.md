@@ -2,15 +2,17 @@
 
 **Interactive 3D Surgical Procedure Simulator in the Browser**
 
-Perform real cardiac and vascular procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
+Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
 
 - **Live 3D Simulator:** https://opusmed.app
 - **Community Hub, Updates & Clinical Feedback:** https://opusmed.app/hub
 - **Direct Links:**
   - Case 01 — Orthotopic Heart Transplantation (*Four Hours*, 58 steps): https://opusmed.app/?case=heart-transplant
-  - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA*, 42 steps): https://opusmed.app/?case=cabg
+  - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA, on-pump or off-pump*, 42 / 40 steps): https://opusmed.app/?case=cabg
   - Case 03 — Carotid Endarterectomy (*TEA with patch* or *eversion EEA*, 38 / 37 steps): https://opusmed.app/?case=carotid-cea
   - Case 04 — Femoro-Popliteal Bypass (*reversed saphenous vein, above or below the knee*, 40 steps): https://opusmed.app/?case=fempop-bypass
+  - Case 05 — Neonatal Coarctation Repair (*extended end-to-end* or *subclavian flap*, 35 steps): https://opusmed.app/?case=coarctation
+  - Case 06 — Pyloromyotomy (*open* or *laparoscopic*, 16 steps): https://opusmed.app/?case=pyloromyotomy
 - **Support Development:** https://buymeacoffee.com/alex.castle
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
@@ -35,6 +37,14 @@ Perform real cardiac and vascular procedures step by step in WebGL 2 — followi
 - **40 clinical steps** across 6 operative phases on a dedicated 3D leg: groin exposure, vein harvest through skip incisions, reversal and ink marking, above-knee or below-knee popliteal exposure, tunneling, femoral anastomosis in **5-0** and popliteal anastomosis in **6-0 Prolene**, flushing, declamping, Doppler and completion imaging, and closure in layers.
 - Graft flow on the monitor, limb clamp timer. Emergencies: popliteal vein bleeding, anastomotic leak, twisted graft, stuck valve with a missed branch.
 
+### 05 · Neonatal Coarctation Repair (*extended end-to-end* or *subclavian flap*)
+- **35 clinical steps** across 6 operative phases on a dedicated 3D newborn chest: left thoracotomy, vagus and recurrent nerve identification, ductus ligation, weight-based heparin, arch and descending aortic clamps, repair in **7-0 Prolene**, distal-first declamping, arm–leg gradient, and closure.
+- Leg pressure on the monitor, aortic clamp timer. Emergencies: chyle leak, suture line leak, residual gradient, paradoxical hypertension.
+
+### 06 · Pyloromyotomy (*open* or *laparoscopic*)
+- **16 clinical steps** across 5 operative phases on a five-week-old: electrolyte check, stomach emptying, open incision or three-port laparoscopy with a camera view, serosal incision, muscle spreading, mobility test, air leak test, and closure.
+- Capnography on the monitor. Emergencies: desaturation, mucosal perforation, incomplete myotomy.
+
 ---
 
 ## Architecture & Tech Stack
@@ -42,7 +52,7 @@ Perform real cardiac and vascular procedures step by step in WebGL 2 — followi
 - **Zero-build vanilla ES Modules** (`js/`) + **Three.js `0.187.0`** + **N8AO** ambient occlusion
 - **Custom WebGL shaders:** GPU blood heightfield simulation (`js/blood.js`), Beer-Lambert layered tissue rendering (`js/tissue.js`), articulated 3D surgical hand & instrument rig (`js/tools.js`, `js/grip.js`)
 - **Modular procedure registry:** `js/procedures/index.js` — each operation defines its clinical step graph, prerequisites, lethal errors, camera views, team orders, and peer-reviewed bibliography; vascular cases also declare their technique variants, clamp clock, ACT target and emergencies as data
-- **Anatomical regions:** `js/scene.js` switches between the thorax and the procedural neck / leg fields in `js/regions/`, built on first use from implicit surfaces (`js/iso.js`)
+- **Anatomical regions:** `js/scene.js` switches between the thorax and the procedural neck / leg / newborn chest / infant abdomen fields in `js/regions/`, built on first use from implicit surfaces (`js/iso.js`)
 - **Serverless backend (Vercel):**
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
   - `api/hub.js` — private Vercel Blob persistence for email updates and clinician/student feedback submitted from `/hub`

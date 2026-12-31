@@ -7,6 +7,8 @@ import { MAT, pipe, tubeMat } from './tools.js';
 import { Fluid } from './blood.js';
 import { Neck, NECK_CAMS } from './regions/neck.js';
 import { Leg, LEG_CAMS } from './regions/leg.js';
+import { ChestPed, CHESTPED_CAMS } from './regions/chestped.js';
+import { Pylorus, PYLORUS_CAMS } from './regions/pylorus.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const to = (v, t, r, dt) => { const d = t - v; return Math.abs(d) < 1e-4 ? t : v + d * (1 - Math.exp(-r * dt)); };
 export const HINGE = V(2.15, -6.05, 0);
@@ -34,8 +36,8 @@ export const CAMS = {
   aortotomy: [[-1.1, 23.0, 6.5], [-.95, -1.1, -3.2]],
 };
 
-Object.assign(CAMS, NECK_CAMS, LEG_CAMS);
-const REGIONS = { carotid: Neck, fempop: Leg };
+Object.assign(CAMS, NECK_CAMS, LEG_CAMS, CHESTPED_CAMS, PYLORUS_CAMS);
+const REGIONS = { carotid: Neck, fempop: Leg, chestped: ChestPed, pylorus: Pylorus };
 
 class Threads {
   constructor(mat, n, r) { const g = new THREE.CylinderGeometry(r, r, 1, 6, 1, true); this.m = new THREE.InstancedMesh(g, mat, n); this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.n = n; this.o = new THREE.Object3D(); }
@@ -50,7 +52,7 @@ export class World {
     this.fluid = new Fluid(r); const rn = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4021); this.rnd = rn; this.jets = []; this.leak = {}; this.hw = null; this.baseK = 1;
     this.bs = Array.from({ length: 46 }, (_, i) => ({ z: lerp(Z0 + .7, Z1 - .5, rn()), q: i % 2 ? 1 : -1, w: .10 + rn() ** 5 * 3.6, f: rn() * 6, t: 0 }));
     this.p = p; this.hand = hand; this.info = p.info; this.ray = new THREE.Raycaster(); this.field = new THREE.Group(); this.fxg = new THREE.Group(); p.g.add(this.field, this.fxg); this.reg = null; this.regs = {}; this.anim = []; this.o = {};
-    this.v = { b: 0, s: 0, p: 0, sickTh: 0, roll: 0, dTh: 1.9, dLift: 5, dX: 0, cpb: 0, vent: 0, tight: 0, jolt: 0, pool: 0, base: 0, gone: 0, graft: 0 };
+    this.v = { b: 0, s: 0, p: 0, sickTh: 0, roll: 0, dTh: 1.9, dLift: 5, dX: 0, cpb: 0, vent: 0, tight: 0, jolt: 0, pool: 0, base: 0, gone: 0, graft: 0, lima: 0 };
     this.gap = { ao: 0, pa: 0, svc: 0, ivc: 0 }; this.sickOff = V(0, 0, 0);
     this.rims = {};
     for (const k of ['ao', 'pa', 'svc', 'ivc', 'la']) { const rm = p.info[k]; this.rims[k] = { p: V(...rm.p), n: V(...rm.n).normalize(), len: rm.len, pts: rm.rim.map(q => V(...q)) }; }
@@ -59,7 +61,7 @@ export class World {
 
   setProc(proc) {
     this.procId = proc.id;
-    this.isCabg = proc.id === 'cabg';
+    this.isCabg = proc.id === 'cabg'; this.off = this.isCabg && proc.technique === 'off';
     // Clear cached dynamic cut lines when switching cases
     for (const k in this.lines) { this.lines[k].parent?.remove(this.lines[k]); }
     this.lines = {};
@@ -146,6 +148,11 @@ export class World {
       case 'canRa': return [P.canRa.clone()];
       case 'clamp': return [P.clamp.clone()];
       case 'aorto': return [P.aorto.clone()];
+      case 'lad': return [P.lad.clone()];
+      case 'rca': return [P.rca.clone()];
+      case 'ladSnare': return [this.offP.lad.clone()];
+      case 'rcaSnare': return [this.offP.rca.clone()];
+      case 'bleedC': return [this.edge(-2.4, 1), this.edge(1.6, 1), this.edge(.4, -1)].map((v, i) => v.add(V(i < 2 ? -.35 : .35, -.35, 0)));
       case 'bleed': return this.bleedP.map(v => v.clone());
       case 'pfo': return [loc(d, this.pfoP)];
       case 'pfofix': return [-.42, 0, .42].map(z => loc(d, this.pfoP.clone().add(V(0, 0, z))));
@@ -245,6 +252,7 @@ export class World {
     const hole = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .08, 18), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.04, .003, .003), roughness: .3 }));
     hole.position.copy(P.aorto).add(V(0, .04, 0));
     add('aortoHole', hole);
+    this.#offpump(add, G, ov);
 
     // fettucce e tubicini di gomma
     this.snare = [P.svcT, P.ivcT].map((c, i) => { const cy = c.y - 1.12, loop = [], z = c.z; for (let k = 0; k <= 16; k++) { const a = Math.PI * (.62 + 1.76 * k / 16); loop.push(V(c.x + Math.cos(a) * 1.28, cy + Math.sin(a) * 1.2, z + (k / 16 - .5) * .12)); }
@@ -260,6 +268,28 @@ export class World {
     this.targets('wires').forEach((c, i) => { const z = c.z, y = c.y, sgn = i % 2 ? 1 : -1; add('wire' + i, G(pipe([V(X0 - 1.15, y - .9, z - .1), V(X0 - 1.05, y - .1, z - .08), V(X0 - .5, y + .1, z - .04), V(X0, y + .14, z), V(X0 + .5, y + .1, z + .04), V(X0 + 1.05, y - .1, z + .08), V(X0 + 1.15, y - .9, z + .1)], .05, MAT.wire, 50, 8), pipe(Array.from({ length: 15 }, (_, k) => V(X0 + Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 + Math.sin(k * 1.5) * .06, z + Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6), pipe(Array.from({ length: 15 }, (_, k) => V(X0 - Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 - Math.sin(k * 1.5) * .06, z - Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6))); });
     this.th = new Threads(MAT.prolene, 320, .034); this.sk = new Threads(MAT.prolene, 160, .045); this.fxg.add(this.th.m, this.sk.m);
     this.lineMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.07, .003, .003), roughness: .25, clearcoat: 1 }); this.lines = {};
+  }
+
+  // attrezzi dell'off-pump, appoggiati alla superficie vera del cuore
+  #offpump(add, G, ov) {
+    const P = this.P, M = MAT.fieldSteel, B = [this.p.sick.body], on = (x, z, d) => { const h = this.hit(B, x, z, d); return h.y < -3 ? V(x, P.lad.y - .6 + d, z) : h; };
+    this.offP = { lad: on(P.lad.x - .05, P.lad.z - 1.25, .08), rca: on(P.rca.x + .05, P.rca.z - 1.25, .08) };
+    const stab = (c, q) => {
+      const feet = [-1, 1].map(s => pipe([-.95, -.45, .1, .65, 1.1].map(d => on(c.x + s * .66, c.z + d, .16)), .15, M, 40, 10)), T = [-1, 1].map(s => on(c.x + s * .66, c.z + 1.1, .16)), top = V(c.x, Math.max(T[0].y, T[1].y) + .55, c.z + 1.75);
+      const yoke = pipe([T[0], V(T[0].x, top.y, c.z + 1.55), top, V(T[1].x, top.y, c.z + 1.55), T[1]], .15, M, 50, 10), ball = new THREE.Mesh(new THREE.SphereGeometry(.30, 20, 14), M); ball.position.copy(top);
+      const arm = pipe([top, V(top.x + q * .8, top.y + 1.5, top.z + 1.0), ...ov(V(top.x, top.y + 1.6, top.z + .6), 6.4, q, .26, [])], .24, M, 90, 12);
+      const cups = feet.length && [-1, 1].flatMap(s => [-.7, 0, .7].map(d => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.19, .22, .12, 16), MAT.clear); m.position.copy(on(c.x + s * .66, c.z + d, .05)); return m; }));
+      return G(...feet, yoke, ball, arm, ...cups);
+    };
+    add('stabL', stab(P.lad, 1)); add('stabR', stab(P.rca, -1));
+    const red = new THREE.MeshPhysicalMaterial({ color: 0xc4281c, roughness: .34, clearcoat: .5 });
+    const snare = (c, q) => { const e = [...ov(V(c.x, c.y + .6, c.z), c.z - 1.4, q, .1, [])], at = d => pipe([V(c.x - q * .42, c.y - .22, c.z + d), V(c.x - q * .22, c.y + .04, c.z + d), V(c.x, c.y + .10, c.z + d * .5), V(c.x + q * .26, c.y + .10, c.z + d), V(c.x + q * .55, c.y + .5, c.z + d * 1.6), ...e.map(v => v.clone().add(V(0, 0, d * 2)))], .055, red, 80, 7); return G(at(.09), at(-.09)); };
+    add('snareL', snare(this.offP.lad, 1)); add('snareR', snare(this.offP.rca, -1));
+    // clamp laterale: prende una piega della parete anteriore dell'aorta, attorno al punto della prossimale
+    { const S = this.hand.src, g = G(S.clamp_a.clone(), S.clamp_b.clone()); g.children.forEach(o => { o.position.set(0, 0, 0); o.traverse(m => { if (m.material === MAT.steel || m.material === MAT.steel_dark) m.material = M; }); });
+      const Y = V(-.62, .70, -.36).normalize(), X = V(0, .2, 1).addScaledVector(Y, -V(0, .2, 1).dot(Y)).normalize(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V(0, 0, 0).crossVectors(X, Y))); g.scale.setScalar(.62); g.position.copy(P.aorto).add(V(.62, -.22, .05)).addScaledVector(Y, -.3); add('sideCl', G(g));
+      const f = pipe([-.62, -.3, 0, .3, .62].map(d => P.aorto.clone().add(V(.02 - .5 * Math.sqrt(Math.max(0, 1 - (d / .66) ** 2)), .02 - .10 * Math.abs(d), d))), .05, M, 30, 8); this.o.sideCl.add(f); }
+    { const c = P.lad, q = [-.62, -.3, 0, .3, .62].map(d => on(c.x, c.z + d, Math.abs(d) > .5 ? -.02 : .10)); add('cshunt', G(pipe(q, .085, MAT.clear, 40, 10), pipe([q[2], q[2].clone().add(V(.25, .5, .1)), q[2].clone().add(V(.9, .9, .5))], .018, MAT.silk, 20, 5))); }
   }
 
   #ring(c, dir, r) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, .05, 8, 30), MAT.prolene); m.position.copy(c).add(V(0, .1, 0)); m.quaternion.setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return m; }
@@ -323,10 +353,10 @@ export class World {
     const p = this.p, o = p.o, st = this.st, F = this.fluid, R = Math.random; if (this.ben || !(D('cute') || st.tr.cute)) return; const heal = D('protamina') ? .35 : 1, inside = o.b > .25;
     for (const b of this.bs) { if (b.z > o.scalp - .15 || b.z < o.close + .3) { b.t = 0; continue; } b.t += dt; const r = p.rim(b.z), cau = b.z < U.uZBovie.value ? .42 : 1, k = b.w * (1.5 * Math.exp(-b.t / 4.5) + .16 * Math.exp(-b.t / 70) + .018) * cau * heal * (.62 + .38 * Math.sin(t * 1.1 + b.f * 3));
       F.add(r.cx + b.q * (r.s + .06 + R() * .16), b.z + (R() - .5) * .14, .09 + R() * .06, k * dt * .62); if (!inside) F.add(r.cx + b.q * r.s * R(), b.z + (R() - .5) * .8, .12 + R() * .1, k * dt * .30); else F.add(r.cx + b.q * (r.b - .10 - R() * .3), b.z + (R() - .5) * .2, .13, b.w * dt * heal * (.050 * Math.exp(-b.t / 90) + .012)); }
-    if (D('unclamp') && !(D('dec_ao') && D('protamina'))) {
+    if (this.off ? D('un_lad') && !D('emostasi') : D('unclamp') && !(D('dec_ao') && D('protamina'))) {
       const pairs = this.isCabg ? [['svg_d', 'an_svg_d'], ['lima_d', 'an_lima'], ['svg_p', 'an_svg_p']] : [['ao', 'an_ao'], ['pa', 'an_pa'], ['svc', 'an_svc'], ['ivc', 'an_ivc'], ['la', 'an_la']];
       for (const [k, id] of pairs) {
-        const B = st.bites[id]; if (!D(id) || !B) continue;
+        const B = st.bites[id]; if (!D(id) || !B || (this.off && !D({ svg_d: 'un_rca', lima_d: 'un_lad', svg_p: 'side_off' }[k]))) continue;
         const L = this.leak[k] ??= this.bites(k, B.length).map(b => ({ p: b.w.clone(), o: b.o.clone() }));
         const pr = (k === 'ao' || k === 'svg_p' ? 1.5 : .75) * (.35 + beat.sys);
         B.forEach((q, i) => { const w = Math.max(0, .84 - q) * 1.9 + .035, l = L[i]; if (!l) return; F.add(l.p.x + l.o.x * .15, l.p.z + l.o.z * .15, .13, w * dt * .34 * pr); if (q < .7 && R() < dt * 16 * w * pr) this.drop(l.p, l.o.x * 5 + (R() - .5) * 2, 5 + R() * 5, l.o.z * 5 + (R() - .5) * 2, .025 + R() * .04); });
@@ -351,7 +381,8 @@ export class World {
       vent: D('vent') || (this.isCabg && D('root')) ? 1 : 0,
       tight: D('lacci') && !D('lacci_off') ? 1 : 0,
       pool: st.pool || 0,
-      graft: D('unclamp') ? 1 : .28,
+      graft: D(this.off ? 'side_off' : 'unclamp') ? 1 : .28,
+      lima: D(this.off ? 'un_lad' : 'unclamp') ? 1 : .28,
     };
     const la = st.bites.an_la?.length || 0; this.tg.dTh = D('an_la') ? 0 : la >= 4 ? 1.42 : 1.72; this.tg.dLift = D('an_la') || la >= 4 ? 0 : 3.4; this.tg.dX = 0;
     for (const k of ['ao', 'pa', 'svc', 'ivc']) { const id = 'an_' + k, n = st.bites[id]?.length || 0; this.tg['g_' + k] = this.isCabg || !D('espianto') || D(id) ? 0 : .85 * (1 - n / 9); }
@@ -374,6 +405,13 @@ export class World {
     O.limaGraft.visible = this.isCabg && limaStarted && !D('chiudi');
     O.svgDistal.visible = this.isCabg && svgDStarted && !svgPStarted && !D('chiudi');
     O.svgFull.visible = this.isCabg && svgPStarted && !D('chiudi');
+    // off-pump: stabilizzatore, lacci sulle coronarie, clamp laterale, shunt
+    const giu = D('cr_op_down') && st.crises?.op_collapse === 'active', sL = this.off && D('stab_lad') && !D('un_lad'), sR = this.off && D('stab_rca') && !D('un_rca') && !giu;
+    O.stabL.visible = sL; O.stabR.visible = sR;
+    O.snareL.visible = this.off && D('laccio_lad') && !D('un_lad'); O.snareR.visible = this.off && D('laccio_rca') && !D('un_rca');
+    O.sideCl.visible = this.off && D('side_on') && !D('side_off');
+    O.cshunt.visible = this.off && D('cr_op_shunt') && !D('an_lima') && (st.bites.an_lima?.length || 0) < 5;
+    { const s = p.sick.un.uStab.value, c = sL ? this.P.lad : this.P.rca; s.set(c.x, c.y, c.z, sL || sR ? .94 : 0); }
     O.aortoHole.visible = this.isCabg && D('aortotomy') && !svgPStarted && !D('chiudi');
 
     for (let i = 0; i < 4; i++) { const g = O['stay' + i]; g.visible = part('culla', i) && !D('chiudi'); }
@@ -424,11 +462,13 @@ export class World {
 
   step(dt, t, beat) {
     const v = this.v, g = this.tg, p = this.p, st = this.st, O = this.o; if (!g) return;
+    // veduta laparoscopica: niente mani, solo gli strumenti lunghi, e il bordo rotondo dell'ottica
+    { const sc = !!this.reg?.scope; this.hand.arm.visible = this.hand.sleeve.visible = !sc; if (sc !== this.sc) { this.sc = sc; document.body.classList.toggle('scope', sc); } }
     if (this.reg) { this.reg.step(dt, t, beat, this.first); this.first = 0; U.uBlood.value = 0; this.th.set(this.reg.segs(st)); this.sk.set(this.reg.closing()); this.#particles(dt, t, id => id in st.done, beat); return; }
     const D = id => id in st.done, k = this.first ? 1e4 : 1; if (this.first) dt = Math.max(dt, .016);
     let ch = this.dirty; const S = (n, r) => { const o = v[n]; v[n] = to(o, g[n], r * k, dt); if (Math.abs(o - v[n]) > 2e-5) return true; };
     if (S('b', D('chiudi') ? 1.6 : 7)) ch = 1; if (S('s', 2)) ch = 1; if (S('p', 1.6)) ch = 1;
-    S('sickTh', 2.4); S('roll', 2.2); S('cpb', .45); S('vent', .8); S('tight', 3); S('dTh', D('an_la') ? 1.1 : 1.8); S('dLift', 1.3); S('pool', 1.2); S('graft', 1.4);
+    S('sickTh', 2.4); S('roll', 2.2); S('cpb', .45); S('vent', .8); S('tight', 3); S('dTh', D('an_la') ? 1.1 : 1.8); S('dLift', 1.3); S('pool', 1.2); S('graft', 1.4); S('lima', 1.4);
     for (const q of ['ao', 'pa', 'svc', 'ivc']) this.gap[q] = to(this.gap[q], g['g_' + q], 2.5 * k, dt);
     this.first = 0;
     if (ch) { p.o.b = v.b; p.o.s = v.s; p.o.p = v.p; p.refresh(); this.dirty = 0; this.#rigs(); this.hd = 1; }
@@ -436,7 +476,7 @@ export class World {
     const su = p.sick.un, du = p.donor.un;
     su.uSys.value = beat.sys; su.uAtr.value = beat.atr;
     su.uVF.value = this.isCabg ? beat.vf : 0;
-    su.uPallor.value = to(su.uPallor.value, this.isCabg && D('cplegia') && !D('unclamp') ? .45 : 0, .45 * k, dt);
+    su.uPallor.value = to(su.uPallor.value, this.isCabg && !this.off && D('cplegia') && !D('unclamp') ? .45 : 0, .45 * k, dt);
     su.uFill.value = to(su.uFill.value, this.isCabg ? (D('cec') && !D('svezza') ? .55 : 1) : (D('lacci') ? .35 : 1), 1.2 * k, dt);
 
     du.uSys.value = beat.sys; du.uAtr.value = beat.atr; du.uVF.value = beat.vf;
@@ -456,7 +496,7 @@ export class World {
     for (const q of ['ao', 'pa', 'svc', 'ivc']) { if (q === 'svc' || q === 'ivc') p.parts[q].position.set(0, 0, 0); p.parts[q].position.addScaledVector(this.rims[q].n, this.gap[q]); }
     this.baseK = Math.min(1, this.baseK + dt * .035); const bs = (D('dec_ao') ? .09 : D('espianto') ? .20 : D('can_ao') ? .15 : D('pericardio') ? .10 : .04) * (.35 + .65 * this.baseK); v.base = to(v.base, bs, .7 * k, dt); p.pool.position.y = lerp(-8.4, -3.2, clamp(Math.max(v.pool, v.base), 0, 1)) + .02 * Math.sin(t * 2); p.poolUn.uBeat.value = Math.min(1, beat.sys + beat.vf * .6); U.uBlood.value = clamp(v.pool, 0, 1);
     this.tm.art.un.uFillT.value = v.cpb; this.tm.ven.un.uFillT.value = v.cpb; this.tm.vent.un.uFillT.value = v.vent;
-    this.tm.lima.un.uFillT.value = v.graft; this.tm.svg.un.uFillT.value = v.graft;
+    this.tm.lima.un.uFillT.value = v.lima; this.tm.svg.un.uFillT.value = v.graft;
     this.snare.forEach((s) => { const u = lerp(.52, .13, v.tight), a = s.curve.getPointAt(u), d = s.curve.getTangentAt(u); s.rub.position.copy(a); s.rub.quaternion.setFromUnitVectors(V(0, 1, 0), d); });
     this.#sutures(beat, t); this.#particles(dt, t, D, beat);
   }

@@ -306,7 +306,7 @@ export class Game {
   block(a) {
     const m = this.missing(a); if (!m) return false;
     if (m.f) {
-      if (a.type !== 'request' && a.type !== 'wean' && a.ph >= 1 && !this.D(this.proc.exposed || 'pericardio')) { this.note('The field isn’t exposed yet.'); return true; }
+      if (a.type !== 'request' && a.type !== 'wean' && a.ph >= 1 && this.proc.exposed !== null && !this.D(this.proc.exposed || 'pericardio')) { this.note('The field isn’t exposed yet.'); return true; }
       this.fail(m.f, a);
     } else this.note(`First: ${low(this.byId[m.id].t)}.`);
     return true;
@@ -316,7 +316,7 @@ export class Game {
 
   complete(a, q) {
     const st = this.st, proc = this.proc;
-    st.done[a.id] = clamp(q, 0, 1); st.clock += a.min || 0; delete st.tr[a.id];
+    st.done[a.id] = clamp(q, 0, 1); st.clock += a.min || 0; { const ck = this.proc.clock; if (ck?.slow && this.D(ck.from) && a.id !== ck.from) st.isch += a.min || 0; }   // tempo operatorio: conta i minuti dei passi delete st.tr[a.id];
     this.cur = this.hold = null; this.helpId = this.view = null; this.snd.ok(); const id = a.id;
 
     if (proc.region) this.#vascular(a, q); else {
@@ -351,6 +351,8 @@ export class Game {
     if (/^cut_|^la2/.test(id)) { this.w.ooze(this.tip, 1.3, .10, 14); st.pool = Math.min(1, st.pool + .04); }
     if (id === 'dec_ao') st.pool *= .4;
     }
+    if (id === proc.wipeOn) this.w.fluid.clear();   // l'assistente asciuga il campo
+    const cue = proc.CUES?.[id]; if (cue && !this.pending(id)) this.ui.say(cue[0], typeof cue[1] === 'function' ? cue[1](hm(st.isch)) : cue[1]);
     if (a.type === 'suture') {
       const m = q;
       this.ui.say('First assistant', m > .85 ? 'Even suture line. It holds.' : m > .65 ? 'It holds, but we’ll have to keep an eye on it.' : 'This will bleed when the clamp comes off.');
@@ -400,8 +402,9 @@ export class Game {
     const st = this.st, proc = this.proc, id = a.id, c = proc.clock;
     if (/^(un_)?clamp|^un_|clamp$/.test(id)) this.snd.clack();
     if (/^(punta|art_|transez|arterio)/.test(id)) { this.snd.snip(); this.w.ooze(this.tip, .5, .08, 8); st.pool = Math.min(1, st.pool + .05); }
-    if (id === c.from) this.ui.say('Nurse', 'Clamp on. I am calling the time every five minutes.');
-    if (id === c.to) {
+    if (c.quiet) { /* cronometro senza clamp */ }
+    else if (id === c.from) this.ui.say('Nurse', 'Clamp on. I am calling the time every five minutes.');
+    else if (id === c.to) {
       this.slow = 1.6;
       this.ui.say('Nurse', `All clamps off. ${proc.clockMetricLabel}: ${hm(st.isch)}.`);
     }
@@ -558,7 +561,8 @@ export class Game {
       S.snip(); this.w.jet(p, new V3(a.id === 'dec_ao' ? 4 : -4, a.id === 'dec_ao' ? 15 : 7, 5), 150, a.id === 'dec_ao' ? .7 : .45, 2.2, .14); this.w.ooze(p, .9, .10, 10); st.blood += 20;
     } else if (/pacing|culla|pfo_fix|aortotomy/.test(a.id)) { S.snip(); this.w.ooze(p, .25, .05, 3); }
     else if (a.id === 'drenaggi') { S.snip(); this.w.ooze(p, .7, .08, 8); }
-    else if (a.id === 'fili') S.clack();
+    else if (a.id === 'fili' || /^(side_|stab_)/.test(a.id)) S.clack();
+    else if (/^(laccio_|un_|cr_op_down)/.test(a.id)) S.hit(500, .16, .4);
     else if (a.id === 'lacci' || a.id === 'lacci_off') S.hit(500, .16, .4);
     else S.snip();
     if (st.part[a.id].every(Boolean)) { const [s, n] = st.qs[a.id]; this.complete(a, s / n); }
@@ -593,7 +597,7 @@ export class Game {
     if (this.run) {
       st.real += dt;
       const ck = this.proc.clock, ischActive = ck ? (this.D(ck.from) && !this.D(ck.to)) : this.proc.clockMode === 'xclamp' ? (this.D('clamp') && !this.D('unclamp')) : (this.D('organo') && !this.D('unclamp'));
-      if (ischActive) st.isch += dt / 6;
+      if (ischActive) st.isch += dt / (ck?.slow ? 20 : 6);
       if (!ck && this.D('unclamp') && !this.D('svezza')) st.perf += dt / 6;
       this.#life(dt);
     }
@@ -773,13 +777,13 @@ export class Game {
       prec: Math.round(prec * 100),
       isch: hm(st.isch),
       clock: hm(st.clock + st.real / 60),
-      blood: Math.round(st.blood / 10) * 10 + 180,
+      blood: proc.bloodK ? Math.round((st.blood + 180) * proc.bloodK) : Math.round(st.blood / 10) * 10 + 180,
       comp: st.err.filter(e => e.sev === 2).length,
       dead: st.err.filter(e => e.sev === 3).length,
       warn: st.err.filter(e => e.sev < 2).length,
       helps: st.helps,
       mode: st.mode,
-      scenarioLabel: scenarioSummary(st.scenario, proc.id),
+      scenarioLabel: scenarioSummary(st.scenario, proc.id, proc.technique),
       tech: proc.techLabel,
       crisesHandled: (st.crisesLog || []).filter(e => e.resolved).length,
       crisesTotal: (st.crisesLog || []).length,
