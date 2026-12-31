@@ -13,6 +13,7 @@ import { mountNotebook } from './notebook.js';
 import { sfx } from './sfx.js';
 import { mountTour } from './tour.js';
 import { mountCookieBanner } from './cookie.js';
+import { addResult, readLog, recordLine, suggest } from './progress.js';
 
 const $ = i => document.getElementById(i);
 const KEY = 'opusmed-v1';
@@ -69,6 +70,7 @@ async function boot(data) {
       catch { store.set(saveKey(id), null); notebook.sync(); }
     },
     hasSave: (id) => !!store.get(saveKey(id)),
+    getLog: () => readLog(store, CASES),
     onOpenSources: () => $('d_src').showModal(),
     openCaseId: explicitCase || null,
   });
@@ -95,6 +97,13 @@ async function boot(data) {
   G = window.G = new Game({ stage, w, hand, ui, ph, snd, proc: initCase });
   ui.game = G;
   if (qs.has('hold')) G.manual = 1;
+
+  // fine intervento: salva il risultato nel browser e prepara il consiglio per la prossima operazione
+  let next = null;
+  G.record = r => {
+    const x = addResult(store, CASES, G.proc.id, r, G.proc.technique);
+    r.saved = recordLine(x); r.next = next = suggest(CASES, G.proc.id, r, x.log);
+  };
 
   G.persist = s => { store.set(saveKey(G.proc.id), s); notebook.sync(); };
 
@@ -170,6 +179,7 @@ async function boot(data) {
   $('d_fail').oncancel = e => { e.preventDefault(); $('f_b').click(); };
   $('f_x').onclick = () => { sfx.click(); $('d_fail').close(); title(); };
   $('e_b').onclick = () => { sfx.click(); $('d_end').close(); title(); };
+  $('e_n').onclick = () => { sfx.select(); $('d_end').close(); title(); if (next) { notebook.show(next.id, next.tech); $('notebook').scrollIntoView({ block: 'start' }); } };
   $('d_end').oncancel = () => title();
   $('e_c').onclick = async () => {
     let ok = true;

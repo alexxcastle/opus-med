@@ -50,7 +50,7 @@ html.dark:not([data-sim]){color-scheme:dark;background:#111111;
 /* pagine del taccuino: carta scura a righe */
 .dark .menu .nb-leaf.is-paper{color:#ecebe6;background-color:#1d1c1a;background-image:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,0) 18px),repeating-linear-gradient(to bottom,transparent 0,transparent 27px,rgba(255,255,255,.05) 27px,rgba(255,255,255,.05) 28px);box-shadow:inset 1px 0 0 rgba(255,106,92,.22)}
 .dark .menu .is-paper :is(h3,.nb-toc-row,.nb-foot-note a,.nb-chk strong){color:#f3f3f1}
-.dark .menu .is-paper :is(.nb-preface p,.nb-l-lead,.nb-quote,.nb-scen-note,.nb-sc-head,.nb-sc-sub,.nb-l-field,.nb-toc-row b){color:#cfcec8}
+.dark .menu .is-paper :is(.nb-preface p,.nb-l-lead,.nb-l-best,.nb-quote,.nb-scen-note,.nb-sc-head,.nb-sc-sub,.nb-l-field,.nb-toc-row b){color:#cfcec8}
 .dark .menu .is-paper :is(.nb-phead,.nb-sig,.nb-toc-row small,.nb-sec-label,.nb-num,.nb-item em,.nb-foot-note,.nb-folio,.nb-loading-note,.nb-item.soon .nb-tag){color:#aaa9a3}
 .dark .menu .is-paper :is(.nb-toc-row em,.nb-quick b,.nb-l-meta,.nb-pill b,.nb-chk em){color:#ff7b6e}
 .dark .menu .is-paper :is(.nb-itabs,.nb-sig,.nb-foot-note,.nb-pfoot){border-color:rgba(255,255,255,.14)}
@@ -61,6 +61,7 @@ html.dark:not([data-sim]){color-scheme:dark;background:#111111;
 .dark .menu .is-paper :is(.nb-quick,.nb-item,.nb-nav,.nb-chk,.nb-seg button,.nb-mini-seg button,.nb-l-field select,.nb-src-btn){background:#272624;color:#f3f3f1;border-color:rgba(255,255,255,.17)}
 .dark .menu .is-paper :is(.nb-quick,.nb-item,.nb-chk,.nb-seg button,.nb-mini-seg button,.nb-src-btn):hover{border-color:rgba(255,255,255,.55)}
 .dark .menu .is-paper .nb-nav:hover:not(:disabled){background:#f3f3f1;border-color:#f3f3f1;color:#111111}
+.dark .menu .is-paper .nb-l-best b{color:#f3f3f1}
 .dark .menu .is-paper .nb-item.soon{background:rgba(255,255,255,.03)}
 .dark .menu .is-paper .nb-tag{color:#f3f3f1;border-color:rgba(255,255,255,.24)}
 .dark .menu .is-paper .nb-scen{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}

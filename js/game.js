@@ -793,7 +793,7 @@ export class Game {
     };
   }
 
-  finish() { this.run = false; this.snd.run(null); this.endCam = this.proc.region ? this.proc.VIEWS.at(-1)[0] : 'chest'; this.persist?.(null); setTimeout(() => this.ui.end(this.report()), 1200); }
+  finish() { this.run = false; this.snd.run(null); this.endCam = this.proc.region ? this.proc.VIEWS.at(-1)[0] : 'chest'; this.persist?.(null); const r = this.report(); this.record?.(r); setTimeout(() => this.ui.end(r), 1200); }
 }
 
 export const low = t => /^(Prolene|Trendelenburg|LIMA|SVG|LAD|RCA|ACT|TTF|TEE|Dacron|Doppler|[A-Z]{2})/.test(t) ? t : t.replace(/^./, c => c.toLowerCase());

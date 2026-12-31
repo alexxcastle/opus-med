@@ -5,6 +5,7 @@
     { "source": "/hub", "destination": "/hub.html" },
     { "source": "/links", "destination": "/hub.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/alerts", "destination": "/alerts.html" },
     { "source": "/procedures/heart-transplant", "destination": "/procedures/heart-transplant.html" },
     { "source": "/procedures/cabg", "destination": "/procedures/cabg.html" },
     { "source": "/procedures/carotid-endarterectomy", "destination": "/procedures/carotid-endarterectomy.html" },

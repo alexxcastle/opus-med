@@ -160,6 +160,7 @@ body.menu::before,body.boot::before{content:"";position:fixed;inset:0;z-index:2;
 .nb-folio{font-size:11px;font-weight:750;letter-spacing:.1em;color:#6b7280;font-variant-numeric:tabular-nums}
 /* Operative Launch Sheet inside the opened notebook */
 .nb-launch{gap:9px}
+.nb-l-best{margin:0;font-size:12.5px;line-height:1.4;color:#55606d}.nb-l-best b{color:#111418}
 .nb-l-meta{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#b91c1c}
 .nb-l-lead{font-size:12.5px;line-height:1.42;color:#374151}
 .nb-scen{display:grid;gap:6px;padding:8px 9px;border-radius:8px;border:1px solid rgba(17,20,24,0.12);background:rgba(255,255,255,0.88)}
@@ -208,6 +209,7 @@ body.menu::before,body.boot::before{content:"";position:fixed;inset:0;z-index:2;
 .steam path{opacity:0;stroke-dasharray:5;stroke-dashoffset:5;animation:steam 8s ease-in-out 2s infinite}.steam path+path{animation-delay:2.35s}svg:has(.steam){overflow:visible}
 @keyframes steam{0%{opacity:0;stroke-dashoffset:5;transform:translateY(1px)}8%{opacity:.75;stroke-dashoffset:0;transform:translateY(-.5px)}16%{opacity:.5;transform:translateY(-2px)}26%,100%{opacity:0;stroke-dashoffset:0;transform:translateY(-4.5px)}}
 @media (prefers-reduced-motion:reduce){.steam path{animation:none}}
+#e_r{font-weight:650;margin-top:6px}#e_n:not([hidden]){display:grid;gap:2px;width:100%;margin-top:16px;padding:12px 16px;text-align:left;white-space:normal;height:auto;line-height:1.35}#e_n small{font-size:12px;font-weight:650;opacity:.8}#e_n b{font-size:17px}#e_n span{font-size:13.5px;font-weight:500;opacity:.9}
 dialog .bmc-end{display:flex;margin-top:14px;background:#f6f7f9;border-color:var(--riga);color:var(--ink)}dialog .bmc-end:hover{background:#eceff2;border-color:var(--riga-strong)}dialog .bmc-end svg{color:var(--art)}dialog .bmc-end b{color:var(--ink)}
 #load{display:grid;grid-template-columns:44px minmax(0,1fr);gap:7px 14px;align-items:center}#load img{grid-row:1/3;display:block;width:44px;height:44px;margin-left:-5px}#load i{align-self:end}#load span{align-self:start}#load i{height:6px;border-radius:3px;background:#e4e8ec;overflow:hidden}#load u{display:block;height:100%;width:0;background:#0d1117}#load span{font-size:15px;color:var(--soft)}
 /* finestre */

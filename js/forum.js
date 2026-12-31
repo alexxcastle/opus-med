@@ -111,6 +111,7 @@ export function mountForum({ root, teaser, setHash }) {
     const who = el('span', '', 'Posting as '); who.append(el('b', '', user.name)); if (user.role) who.append(`, ${user.role}`); a.append(who);
     if (!user.email) act('Add an email', () => openJoin({ title: 'Add an email', link: true, onUser: setUser }));
     if (passkeys && canPasskey() && !user.passkeys) act('Add a passkey', async () => { const d = await newPasskey({}); sfx.success(); setUser(d.user); });
+    if (user.role === 'Creator') { const l = el('a', 'txt', 'Release alerts'); l.href = '/alerts'; a.append(l); }   // la pagina ricontrolla chi e'
     act('Sign out', async () => { await auth('out'); setUser(null); });
     a.append(msg); return a;
   }

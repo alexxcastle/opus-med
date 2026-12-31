@@ -281,6 +281,10 @@ export class UI {
     $('e_u').previousElementSibling.hidden = !r.sut.length;
     $('e_w').textContent = r.worst.length ? 'To review: ' + r.worst.map(low).join(', ') + '.' : 'No serious complications.';
     this.shareTxt = `${proc.shareVerb(r.from)}\n${proc.clockMetricLabel} ${r.isch}, precision ${r.prec}%, complications ${r.comp}, patients lost ${r.dead}.\n${s} points out of 100 as ${r.mode === 'guida' ? 'a resident' : 'chief surgeon'}.\nhttps://opusmed.app/?case=${proc.id}`;
+    // record salvato nel browser e operazione consigliata: li prepara main.js a fine intervento
+    $('e_r').textContent = r.saved || ''; $('e_r').hidden = !r.saved;
+    $('e_n').hidden = !r.next;
+    if (r.next) $('e_n').replaceChildren(el('small', 'Next'), el('b', r.next.label), el('span', r.next.why));
     $('d_end').showModal();
   }
 }

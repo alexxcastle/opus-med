@@ -292,7 +292,7 @@
   .fo-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .fo-two.wide { grid-template-columns: 2fr 1fr; }
   .fo-send { display: flex; align-items: center; gap: 14px; } .fo-send .status { flex: 1; }
   .fo-rule { font-size: 13px; color: var(--muted); }
-  .fo-me { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; } .fo-me .txt { font-size: 13.5px; min-height: 32px; } .fo-me-msg:empty { display: none; } .fo-me-msg { color: #991b1b; }
+  .fo-me { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; } .fo-me .txt { font-size: 13.5px; min-height: 32px; } .fo-me a.txt { display: inline-flex; align-items: center; } .fo-me-msg:empty { display: none; } .fo-me-msg { color: #991b1b; }
   .fo-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; color: var(--muted); } .fo-alt .btn { color: var(--ink); } .fo-alt .txt { min-height: 36px; font-size: 14px; }
   dialog.join { inset: 0; margin: auto; width: min(400px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); border-radius: 14px; box-shadow: 0 24px 60px rgba(13, 17, 23, .22); }
   dialog.join[open] { display: block; animation: pop .2s var(--ease); }
@@ -612,7 +612,7 @@
     }
     sfx.click();
     btn.disabled = true;
-    btn.textContent = 'Saving…';
+    btn.textContent = 'Sending…';
     try {
       const res = await fetch('/api/hub', {
         method: 'POST',
@@ -622,7 +622,7 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not save your email.');
       sfx.success();
-      setStatus(msg, true, 'Subscribed! You will receive an email when the next surgical procedure launches.');
+      setStatus(msg, true, 'Almost done. Open the link in the email we just sent you.');
       fSub.reset();
     } catch (err) {
       sfx.error();

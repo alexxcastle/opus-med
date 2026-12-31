@@ -84,10 +84,11 @@ export function limit(d, key, max, windowMs = HOUR) {
 export const ipKey = (kind, req) => hmac(`${kind}:${String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]}`).slice(0, 16);
 
 // Moduli dell'hub: un tetto per visitatore e uno per tutto il sito, cosi' nessuno riempie l'archivio o la casella.
-const HUB_MAX = { subscribe: [5, 200], feedback: [6, 60], upload: [6, 40] };
-export const hubLimit = (kind, req) => update('hub/limits.json', { hits: [] }, d => {
+const HUB_MAX = { subscribe: [5, 40], feedback: [6, 60], upload: [6, 40] };
+export const hubLimit = (kind, req, email = '') => update('hub/limits.json', { hits: [] }, d => {
   const [each, all] = HUB_MAX[kind];
   limit(d, `all-${kind}`, all); limit(d, ipKey(kind, req), each);
+  if (email) limit(d, hmac(`to:${email}`).slice(0, 16), 3);      // nessuno puo' riempire la casella di un altro
 });
 
 // le richieste che scrivono devono partire dal sito stesso

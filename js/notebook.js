@@ -16,6 +16,7 @@ export function mountNotebook({
   onLaunch,
   onResume,
   hasSave,
+  getLog = () => ({}),
   onOpenSources,
   openCaseId = null,
   initialScenario = null,
@@ -71,9 +72,9 @@ export function mountNotebook({
   const curlBtn = container.querySelector('.nb-curl');
 
   function renderItemRow(c, activeId) {
-    const isActive = c.playable && c.id === activeId;
+    const isActive = c.playable && c.id === activeId, best = c.playable && getLog()[c.id];
     const sub = c.playable ? `${c.aka} · ${c.stepsCount} steps · ${c.techniques ? `${c.techniques.length} techniques` : c.estTime}` : `${c.aka} · Planned`;
-    const tag = c.playable ? 'Open →' : 'Soon';
+    const tag = best ? `Best ${best.best}` : c.playable ? 'Open →' : 'Soon';
     return `
       <button type="button" class="nb-item${c.playable ? '' : ' soon'}" data-case="${c.id}" data-playable="${c.playable ? '1' : '0'}" aria-pressed="${isActive ? 'true' : 'false'}">
         <span class="nb-num">${c.num}</span>
@@ -179,11 +180,13 @@ export function mountNotebook({
     const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
     const disAttr = ready ? '' : ' disabled';
     const steps = proc.techniques ? resolveTechnique(proc, techOf(proc).id).stepsCount : proc.stepsCount;
+    const done = getLog()[proc.id], bestTech = done && proc.techniques?.find(t => t.id === done.tech)?.label;
     return `${interiorNav(returnPage, { ...proc, stepsCount: steps })}
       <div class="nb-pbody nb-launch">
         <div class="nb-l-meta">${proc.specialty} · ${proc.estTime}</div>
         <h3>${proc.title}</h3>
         <p class="nb-l-lead">${proc.lead}</p>
+        ${done ? `<p class="nb-l-best"><b>Best score ${done.best}</b> as ${done.mode === 'primario' ? 'chief surgeon' : 'resident'}${bestTech ? ` · ${bestTech}` : ''}. Completed ${done.n === 1 ? 'once' : `${done.n} times`}.</p>` : ''}
 
         ${renderTechniqueHTML(proc)}
         ${renderScenarioHTML(proc)}
@@ -253,6 +256,7 @@ export function mountNotebook({
     }
 
     if (p.id === 'index') {
+      const log = getLog(), nDone = cases.filter(c => log[c.id]).length;
       return `${interiorNav(idx)}
         <div class="nb-pbody nb-index">
           <h3>Table of Contents</h3>
@@ -263,12 +267,12 @@ export function mountNotebook({
             <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Vascular &amp; Aortic <small>(${liveIn(5)} live)</small></span><i></i><b>p. 05</b></button>
             <button type="button" class="nb-toc-row" data-goto="6"><span><em>IV</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 06</b></button>
           </div>
-          <div class="nb-sec-label">Live Procedures · Click to Prepare OR</div>
+          <div class="nb-sec-label">${nDone ? `Live Procedures · ${nDone} of ${cases.length} completed` : 'Live Procedures · Click to Prepare OR'}</div>
           <div class="nb-toc-cases">
             ${cases.map((c, i) => `
               <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1">
                 <span><b>0${i + 1}</b> ${c.shortTitle || c.title}</span>
-                <em>${c.techniques ? `${c.techniques.length} techniques` : `${c.stepsCount} steps`} →</em>
+                <em>${log[c.id] ? `Best ${log[c.id].best}` : c.techniques ? `${c.techniques.length} techniques` : `${c.stepsCount} steps`} →</em>
               </button>`).join('')}
           </div>
           <div class="nb-foot-note">
@@ -498,6 +502,17 @@ export function mountNotebook({
     animateFlip(1, returnPage, proc);
   }
 
+  // apre subito la scheda di un'operazione, con la tecnica indicata (dal consiglio di fine intervento)
+  function show(caseId, tech = null) {
+    finishFlipNow();
+    const proc = cases.find(c => c.id === caseId); if (!proc) return;
+    if (tech) { scenario = { ...scenario, tech: { ...scenario.tech, [proc.id]: tech } }; emitScenario(); }
+    cur = returnPage = Math.max(3, PAGES.findIndex(p => p.specs?.includes(proc.specialty)));
+    detailCase = proc; plannedNotice = '';
+    onSelectCase?.(proc.id);
+    renderCurrent();
+  }
+
   function closeDetail() {
     finishFlipNow();
     if (!detailCase) return;
@@ -534,5 +549,6 @@ export function mountNotebook({
     setReady(v) { ready = !!v; if (!turning && detailCase) renderCurrent(); },
     goTo,
     openDetail,
+    show,
   };
 }

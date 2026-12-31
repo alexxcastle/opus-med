@@ -1,7 +1,8 @@
 import { put } from '@vercel/blob';
 import { metric } from '@vercel/functions';
 import crypto from 'node:crypto';
-import { NOTIFY_TO, hubLimit, sameSite } from './_forum-store.js';
+import { NOTIFY_TO, fail, hubLimit, sameSite } from './_forum-store.js';
+import { subscribe } from './_alerts.js';
 
 const ALLOWED_ROLES = new Set([
   'attending_surgeon',
@@ -42,56 +43,36 @@ async function sendResendNotification(record, blobKey) {
 
   const fromAddr = process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>';
 
-  let subject, text, html, replyTo;
-  if (record.type === 'subscribe') {
-    subject = `[Opus Med Hub] New release alert subscriber: ${record.email}`;
-    text = [
-      'New Opus Med release alert subscriber',
-      '----------------------------------------',
-      `Email: ${record.email}`,
-      `Country: ${record.country || 'unknown'}`,
-      `Time: ${record.createdAt}`,
-      `Blob record: ${blobKey}`,
-    ].join('\n');
-    html = `
-      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:580px;padding:24px;background:#ffffff;color:#0d1117;border:1px solid #e5e7eb;border-radius:12px;">
-        <p style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#d92d20;margin:0 0 8px;">OPUS MED HUB · SUBSCRIBER</p>
-        <h2 style="margin:0 0 14px;font-size:20px;">New release alert signup</h2>
-        <p style="margin:0 0 6px;font-size:15px;"><strong>Email:</strong> ${escHtml(record.email)}</p>
-        <p style="margin:0 0 6px;font-size:13px;color:#525d68;"><strong>Country:</strong> ${escHtml(record.country || 'unknown')} · <strong>Time:</strong> ${escHtml(record.createdAt)}</p>
-        <p style="margin:12px 0 0;font-size:12px;color:#6b7280;">Archived in Vercel Blob: <code>${escHtml(blobKey)}</code></p>
-      </div>`;
-  } else {
-    const kindLabel = record.kind === 'clinical_correction' ? 'Clinical Correction' : 'New Procedure';
-    const att = record.attachment;
-    if (record.contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.contact)) replyTo = record.contact;
-    subject = `[Opus Med Hub] ${kindLabel}: ${record.topic}`;
-    text = [
-      `New ${kindLabel} submission from Opus Med Hub`,
-      '----------------------------------------',
-      `Topic: ${record.topic}`,
-      `Role: ${record.role}${record.specialty ? ` (${record.specialty})` : ''}`,
-      `Contact: ${record.contact || '—'}`,
-      `Country: ${record.country || 'unknown'}`,
-      `Time: ${record.createdAt}`,
-      att ? `Attachment: ${att.name} (${fmtBytes(att.size)}, ${att.contentType || 'file'}) -> Vercel Blob: ${att.pathname}` : 'Attachment: none',
-      '',
-      'Details:',
-      record.message,
-      '',
-      `Blob record: ${blobKey}`,
-    ].join('\n');
-    html = `
-      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:620px;padding:24px;background:#ffffff;color:#0d1117;border:1px solid #e5e7eb;border-radius:12px;">
-        <p style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#d92d20;margin:0 0 8px;">OPUS MED HUB · ${escHtml(kindLabel.toUpperCase())}</p>
-        <h2 style="margin:0 0 14px;font-size:22px;">${escHtml(record.topic)}</h2>
-        <p style="margin:0 0 6px;font-size:14px;"><strong>Role:</strong> ${escHtml(record.role)}${record.specialty ? ` — ${escHtml(record.specialty)}` : ''}</p>
-        <p style="margin:0 0 6px;font-size:14px;"><strong>Contact:</strong> ${escHtml(record.contact || '—')} · <strong>Country:</strong> ${escHtml(record.country || 'unknown')}</p>
-        ${att ? `<div style="margin:12px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;"><strong>Attachment:</strong> ${escHtml(att.name)} (${escHtml(fmtBytes(att.size))})<br><span style="color:#64748b;font-size:12px;">Private Blob path: <code>${escHtml(att.pathname)}</code></span></div>` : ''}
-        <div style="margin:14px 0 0;padding:14px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;white-space:pre-wrap;font-size:14px;line-height:1.58;color:#111827;">${escHtml(record.message)}</div>
-        <p style="margin:14px 0 0;font-size:12px;color:#6b7280;">Archived in Vercel Blob: <code>${escHtml(blobKey)}</code></p>
-      </div>`;
-  }
+  let replyTo;
+  const kindLabel = record.kind === 'clinical_correction' ? 'Clinical Correction' : 'New Procedure';
+  const att = record.attachment;
+  if (record.contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.contact)) replyTo = record.contact;
+  const subject = `[Opus Med Hub] ${kindLabel}: ${record.topic}`;
+  const text = [
+    `New ${kindLabel} submission from Opus Med Hub`,
+    '----------------------------------------',
+    `Topic: ${record.topic}`,
+    `Role: ${record.role}${record.specialty ? ` (${record.specialty})` : ''}`,
+    `Contact: ${record.contact || '—'}`,
+    `Country: ${record.country || 'unknown'}`,
+    `Time: ${record.createdAt}`,
+    att ? `Attachment: ${att.name} (${fmtBytes(att.size)}, ${att.contentType || 'file'}) -> Vercel Blob: ${att.pathname}` : 'Attachment: none',
+    '',
+    'Details:',
+    record.message,
+    '',
+    `Blob record: ${blobKey}`,
+  ].join('\n');
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:620px;padding:24px;background:#ffffff;color:#0d1117;border:1px solid #e5e7eb;border-radius:12px;">
+      <p style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#d92d20;margin:0 0 8px;">OPUS MED HUB · ${escHtml(kindLabel.toUpperCase())}</p>
+      <h2 style="margin:0 0 14px;font-size:22px;">${escHtml(record.topic)}</h2>
+      <p style="margin:0 0 6px;font-size:14px;"><strong>Role:</strong> ${escHtml(record.role)}${record.specialty ? ` — ${escHtml(record.specialty)}` : ''}</p>
+      <p style="margin:0 0 6px;font-size:14px;"><strong>Contact:</strong> ${escHtml(record.contact || '—')} · <strong>Country:</strong> ${escHtml(record.country || 'unknown')}</p>
+      ${att ? `<div style="margin:12px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;"><strong>Attachment:</strong> ${escHtml(att.name)} (${escHtml(fmtBytes(att.size))})<br><span style="color:#64748b;font-size:12px;">Private Blob path: <code>${escHtml(att.pathname)}</code></span></div>` : ''}
+      <div style="margin:14px 0 0;padding:14px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;white-space:pre-wrap;font-size:14px;line-height:1.58;color:#111827;">${escHtml(record.message)}</div>
+      <p style="margin:14px 0 0;font-size:12px;color:#6b7280;">Archived in Vercel Blob: <code>${escHtml(blobKey)}</code></p>
+    </div>`;
 
   try {
     const emailPayload = { from: fromAddr, to: [NOTIFY_TO], subject, text, html };
@@ -156,21 +137,14 @@ export default async function handler(req, res) {
   let record;
   let blobKey;
   let roleTag = 'none';
+  let email;
 
   if (type === 'subscribe') {
-    const email = clean(body.email, 254).toLowerCase();
+    email = clean(body.email, 254).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       metric('opusmed.hub.submission', 1, { type, outcome: 'invalid' });
       return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
-    record = {
-      id,
-      type: 'subscribe',
-      email,
-      createdAt: now.toISOString(),
-      country: req.headers['x-vercel-ip-country'] || null,
-    };
-    blobKey = `subscribers/${datePath}/${now.getTime()}-${id}.json`;
   } else {
     const kind = ALLOWED_KINDS.has(body.kind) ? body.kind : 'new_procedure';
     const role = clean(body.role, 40);
@@ -215,7 +189,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    await hubLimit(type, req);
+    await hubLimit(type, req, email);
+    if (type === 'subscribe') {
+      const mail = await subscribe(email, req.headers['x-vercel-ip-country'] || null);
+      metric('opusmed.hub.submission', 1, { type, outcome: mail.ok ? 'success' : 'error' });
+      if (!mail.ok) throw fail(503, 'We could not send the confirmation email. Please try again later.');
+      return res.status(200).json({ ok: true });
+    }
     await put(blobKey, JSON.stringify(record, null, 2), {
       access: 'private',
       contentType: 'application/json',
@@ -227,7 +207,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, id, emailed: !!mail.sent });
   } catch (err) {
     if (err.status) {
-      metric('opusmed.hub.submission', 1, { type, role: roleTag, outcome: 'limited' });
+      if (err.status === 429) metric('opusmed.hub.submission', 1, { type, role: roleTag, outcome: 'limited' });
       return res.status(err.status).json({ error: err.message });
     }
     console.error('[opus-med/api/hub] blob write failed:', err);
