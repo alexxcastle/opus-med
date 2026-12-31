@@ -102,7 +102,7 @@ const ACTIONS = [
 
   // ---- Phase 5: Hemostasis & closure
   R('protamina', 5, 'Anesthesia', 'protamine', { req: [['angio', 'doppler']], opt: [['30 mg', 1], ['300 mg', 0]], t: 'Reverse the heparin', how: 'Give half the full dose: about 5 mg for every 1,000 U. You gave 6,000 U.', why: 'Reversal is a choice, not a rule: 57% of Dutch hospitals rarely or never use protamine in this operation. The half dose is described in carotid surgery.', src: 'HEP', src2: 'PAD', bad: '5 mg × 6 = 30 mg. Too much protamine drops the pressure and can itself impair clotting.', min: 5 }),
-  { id: 'emostasi', ph: 5, type: 'place', tool: ['bovie'], pts: 'bleed', tol: 1, req: ['unclamp', ['protamina', 'protamina']], t: 'Hemostasis in both wounds', how: 'Cautery, short touches on the bleeding points. Loops come out.', why: 'Careful hemostasis comes after protamine and before closing. A hematoma harms the wound.', src: 'INF', src2: 'AVD', cam: 'groin', min: 6 },
+  { id: 'emostasi', ph: 5, type: 'place', tool: ['bovie'], pts: 'bleed', tol: 1, req: ['unclamp', ['protamina', 'protamina']], t: 'Hemostasis in both wounds', how: 'Cautery, short touches on the bleeding points. Loops come out.', why: 'Careful hemostasis comes after protamine and before closing. A hematoma harms the wound.', src: 'INF', src2: 'AVD', cam: 'groin', cams: ['groin', 'groin', 'ak_pop', 'ak_pop'], min: 6, alt: { bk: { cams: ['groin', 'groin', 'bk_pop', 'bk_pop'] } } },
   R('conta', 5, 'Nurse', 'count', { req: ['emostasi'], t: 'Sponge & instrument count', how: 'Before closing. Two wounds, two vein incisions.', why: 'It is part of the WHO checklist.', src: 'OMS', min: 2 }),
   { id: 'retr_off', ph: 5, type: 'place', tool: ['mano', 'weit'], pts: 'retrOff', tol: 1.8, req: [['conta', 'conta']], t: 'Take out the retractors', how: 'By hand. Groin first, then the knee.', why: 'Look at the suture line and the tied branches once more: early bleeding often starts there.', src: 'AVD', cam: 'leg', min: 1 },
   { id: 'strato', ph: 5, type: 'trace', tool: ['p30'], path: 'closing', tol: .8, req: [['emostasi', 'hematoma'], 'retr_off'], t: 'Close the groin in layers', how: '3-0 Prolene. One layer after the other over the graft.', why: 'Closing the groin in several layers limits lymph leaks and dead space.', src: 'AVD', cam: 'groin_skin', min: 6 },
@@ -146,6 +146,7 @@ const VIEWS = [
   ['groin', 'Groin', 'groin_skin'],
   ['gsv', 'Saphenous vein', 'conduit'],
   ['ak_pop', 'Popliteal', 'pop_skin'],
+  ['leg_all', 'Patient'],
   ['leg', 'Whole leg', 'tunnel'],
 ];
 

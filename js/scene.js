@@ -1,7 +1,7 @@
 // Scena dinamica multi-procedura: sync(st) ricostruisce la scena dallo stato.
 // Il torace (Heart Transplant & CABG) vive qui; collo e gamba sono distretti a parte in js/regions, scelti da proc.region.
 import * as THREE from 'three';
-import { U } from './tissue.js';
+import { U, tissue } from './tissue.js';
 import { X0, XM, Z0, Z1, WB } from './anatomy.js';
 import { MAT, pipe, tubeMat } from './tools.js';
 import { Fluid } from './blood.js';
@@ -17,6 +17,7 @@ export const HINGE = V(2.15, -6.05, 0);
 export const CAMS = {
   title: [[-.6, 27, 15], [-.7, -1.4, .2]],
   chest: [[-2, 45, 9], [-2, 2, -.7]],
+  chest_all: [[-2, 124, 36], [-2, -4, 3]],
   main: [[-.8, 41, 9], [-.8, 0, -.4]],
   vessels: [[-1.6, 25, 9.5], [-1.5, -2.2, -3.6]],
   low: [[-2.6, 27, 2], [-2.6, -2.4, 3.9]],
@@ -31,19 +32,24 @@ export const CAMS = {
   crank: [[-1.8, 47, 17], [-1.8, 1, 6.2]],
   // CABG close-up cameras
   lima: [[-3.6, 29, 8.2], [3.5, 1.4, -.5]],
-  lad: [[.9, 21.5, 8.0], [2.45, 1.9, 2.3]],
-  rca: [[-4.4, 22.0, 8.2], [-2.55, 1.5, 2.6]],
+  // da vicino: l'apertura delle coronarie e' di 4,5 mm (in sala si opera con gli occhiali ingrandenti)
+  lad: [[2.5, 12.8, 5.5], [3.3, 1.8, 2.5]],
+  rca: [[-3.9, 12.6, 5.1], [-3.1, 1.2, 2.0]],
   aortotomy: [[-1.1, 23.0, 6.5], [-.95, -1.1, -3.2]],
 };
 
 Object.assign(CAMS, NECK_CAMS, LEG_CAMS, CHESTPED_CAMS, PYLORUS_CAMS);
+// l'inquadratura che mostra tutto il paziente: apertura del caso, vista Patient, limite dello zoom all'indietro
+export const WIDE = { carotid: 'neck_all', fempop: 'leg_all', chestped: 'coa_all', pylorus: 'pyl_all' };
 const REGIONS = { carotid: Neck, fempop: Leg, chestped: ChestPed, pylorus: Pylorus };
 
 class Threads {
   constructor(mat, n, r) { const g = new THREE.CylinderGeometry(r, r, 1, 6, 1, true); this.m = new THREE.InstancedMesh(g, mat, n); this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.n = n; this.o = new THREE.Object3D(); }
-  set(segs) { const Y = V(0, 1, 0); this.m.count = Math.min(segs.length, this.n); for (let i = 0; i < this.m.count; i++) { const [a, b] = segs[i], d = b.clone().sub(a), L = d.length() || 1e-3; this.o.position.copy(a).lerp(b, .5); this.o.quaternion.setFromUnitVectors(Y, d.divideScalar(L)); this.o.scale.set(1, L, 1); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
+  set(segs) { const Y = V(0, 1, 0); this.m.count = Math.min(segs.length, this.n); for (let i = 0; i < this.m.count; i++) { const [a, b] = segs[i], d = b.clone().sub(a), L = d.length() || 1e-3; this.o.position.copy(a).lerp(b, .5); this.o.quaternion.setFromUnitVectors(Y, d.divideScalar(L)); this.o.scale.set(segs[i][2] || 1, L, segs[i][2] || 1); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
 }
 
+// meta' dell'apertura nelle coronarie, in cm: 4,5 mm in tutto. Barner 2012: 4-5 mm per la mammaria (PMC3530720), quanto il diametro della vena per la safena (PMC3487010; qui 4,4 mm)
+const CORO = .208;   // a riposo: il cuore dilatato la porta a 4,5 mm
 const CABG_SUTURE_MAP = { svg_d: 'an_svg_d', lima_d: 'an_lima', svg_p: 'an_svg_p' };
 
 export class World {
@@ -70,13 +76,14 @@ export class World {
   }
 
   // si entra in sala: qui, e non alla scelta del caso, si costruisce il distretto (la prima volta serve circa un secondo)
-  needs(proc) { const r = this.regs[proc.region]; return !!REGIONS[proc.region] && (!r || !!r.lazy?.[proc.technique]); }
+  #key(proc) { return proc.region + (REGIONS[proc.region]?.per ? ':' + proc.technique : ''); }
+  needs(proc) { const r = this.regs[this.#key(proc)]; return !!REGIONS[proc.region] && (!r || !!r.lazy?.[proc.technique]); }
   enter(proc) { this.#region(proc); this.reg?.setVariant(proc.technique); }
 
   // distretto: torace oppure collo/gamba. Gli effetti (gocce, fumo, fili) seguono la radice attiva
   #region(proc) {
     const C = REGIONS[proc?.region]; for (const k in this.regs) this.regs[k].g.visible = false;
-    this.reg = C ? (this.regs[proc.region] ??= new C(this.p, this.hand)) : null;
+    this.reg = C ? (this.regs[this.#key(proc)] ??= new C(this.p, this.hand, proc.technique)) : null; this.fluid.frame(this.reg?.frame);
     (this.reg ? this.reg.g : this.p.g).add(this.fxg);
     if (this.reg) { this.reg.g.visible = true; this.reg.acts = Object.fromEntries(proc.ACTIONS.map(a => [a.id, a])); }
     this.p.g.visible = !this.reg; this.bench.visible = this.ben = false; this.hf = null; this.gk = null; this.jets.length = 0;
@@ -99,41 +106,68 @@ export class World {
       vent: V(-3.9, -5.6, -.9),
       // CABG anatomical landmarks on the real BodyParts3D heart & aorta
       canRa: this.hit([p.sick.body], -3.45, -.75, .08),
-      lad: this.hit([p.sick.body], 2.55, 2.35, .10),
-      rca: this.hit([p.sick.body], -2.55, 2.65, .10),
+      lad: V(0, -9, 0), rca: V(0, -9, 0),
       aorto: on('ao', -.85, -3.25, .10),
     };
     if (this.P.root.y < -3) this.P.root.set(-1.4, -1.2, -2.3);
     if (this.P.canRa.y < -3.5) this.P.canRa.set(-3.45, -.4, -.75);
-    if (this.P.lad.y < -2) this.P.lad.set(2.55, 2.02, 2.35);
-    if (this.P.rca.y < -2) this.P.rca.set(-2.55, 1.62, 2.65);
+    // i bersagli coronarici stanno sull'arteria vera del modello: tratto dritto lungo il vaso, piu' il punto a monte per il laccio
+    // discendente anteriore oltre la biforcazione; destra nel suo solco, dove e' larga circa 2 mm
+    this.cor = { lad: this.#coro(V(3.43, 0, 2.66), V(.1, 0, 1), 1.25), rca: this.#coro(V(-3.3, 0, 1.95), V(-.37, 0, .93), 1) };
+    this.P.lad.copy(this.cor.lad.p); this.P.rca.copy(this.cor.rca.p);
     if (this.P.aorto.y < -3.5) this.P.aorto.set(-.85, -1.35, -3.25);
     { this.ray.set(V(-2.1, -6.3, .35), V(0, 1, 0)); const h = this.ray.intersectObject(p.sick.body, false)[0]; this.pfoP = h ? h.point.clone().add(V(0, -.04, 0)) : V(-2.1, -4.4, .35); }
     this.bleedP = [V(-3.6, -5.75, -1.9), V(.2, -5.7, -2.95), V(2.9, -5.9, 1.2)];
   }
 
+  // segue dall'alto una coronaria: a ogni passo cerca di traverso dove il primo tessuto colpito e' l'arteria e si ricentra
+  #coro(c, d, up) {
+    const [B, A] = this.p.sick.children, top = (x, z) => { this.ray.set(V(x, 20, z), V(0, -1, 0)); return this.ray.intersectObjects([A, B], false)[0]; };
+    const mid = (q, e) => { const w = V(e.z, 0, -e.x); let m = 0, n = 0; for (let t = -.3; t <= .301; t += .03) { const h = top(q.x + w.x * t, q.z + w.z * t); if (h?.object === A) { m += t; n++; } } return n ? q.clone().addScaledVector(w, m / n) : q.clone(); };
+    const walk = (sg, L) => { const o = []; let q = mid(c, d), e = d.clone().multiplyScalar(sg); for (let s = 0; s < L - .01; s += .13) { const n = mid(q.clone().addScaledVector(e, .13), e); e.lerp(n.clone().sub(q).normalize(), .4).normalize(); q = n; o.push(q); } return o; };
+    const near = [...walk(-1, .26).reverse(), mid(c, d), ...walk(1, .26)], g = near.reduce((a, v) => a.add(v), V(0, 0, 0)).divideScalar(near.length), u = near[near.length - 1].clone().sub(near[0]).setY(0).normalize();
+    const at = (q, dy) => { const h = top(q.x, q.z); return V(q.x, (h ? h.point.y : 1) + dy, q.z); }, pts = []; for (let i = -5; i <= 5; i++) pts.push(at(g.clone().addScaledVector(u, i / 5 * CORO), .10));
+    return { p: at(g, .10), u, pts, up: at(walk(-1, up).pop(), .08), w: pts.map(v => this.#peso(v)) };
+  }
+
+  // quanto un punto della parete segue il ventricolo (0..1), letto dal triangolo colpito dall'alto
+  #peso(q) { this.ray.set(V(q.x, 20, q.z), V(0, -1, 0)); const h = this.ray.intersectObjects(this.p.sick.children.slice(0, 2), false)[0]; if (!h) return 1; const g = h.object.geometry.attributes._w, f = h.face, b = h.barycoord; return b ? g.getY(f.a) * b.x + g.getY(f.b) * b.y + g.getY(f.c) * b.z : g.getY(f.a); }
+
+  // dal cuore a riposo al cuore disegnato: lo stesso conto di BEAT in js/tissue.js (dilatazione, riempimento, battito, stabilizzatore)
+  parete(v, w = 1) {
+    const u = this.p.sick.un, C = u.uC0.value, A = u.uAx.value, s = u.uSys.value * w, dil = u.uDil.value * w, r = v.clone().sub(C), sm = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }; let h = r.dot(A); r.addScaledVector(A, -h);
+    const a = s * .16 * sm(Math.max(h, 0), 0, 6); r.applyAxisAngle(A, a).multiplyScalar((1 + dil * .17) * (1 - .15 * s) * lerp(1, lerp(.9, 1, u.uFill.value), w)); h *= (1 + dil * .10) * (1 - .085 * s);
+    const p = C.clone().addScaledVector(A, h).add(r); p.y += .28 * s;
+    const at = u.uAtr.value * (1 - w) * .055; if (at) p.lerp(V(-1.6, -2.6, .4), at * sm(p.distanceTo(V(-2.6, -1.8, 1)), 4.6, 2));
+    const f = u.uVF.value * w, T = U.uTime.value; if (f) p.addScaledVector(r.normalize(), f * (.075 * Math.sin(p.x * 3.1 + T * 31) * Math.sin(p.z * 2.7 - T * 27) + .06 * Math.sin(p.y * 3.9 + T * 43 + p.x * 2)));
+    const Q = u.uTouch.value, I = u.uTouchA.value; for (let i = 0; i < 4; i++) { const k = I.getComponent(i); if (k) { const c = Q[i], d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; p.y -= k * Math.exp(-d / (c.w * c.w)); } }
+    const S = u.uStab.value; if (S.w > 0) p.lerp(v, S.w * Math.exp(-((v.x - S.x) ** 2 + (v.y - S.y) ** 2 + (v.z - S.z) ** 2) * .22));
+    return p.applyMatrix4(this.p.sick.matrixWorld);
+  }
+
   #cabgRims() {
-    const oval = (center, rx, rz, n = 24, surfObjs = null) => {
+    const oval = (center, rx, rz, n = 24, surfObjs = null, u = V(0, 0, 1), dy = .08) => {
       const pts = [];
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        const x = center.x + Math.sin(a) * rx;
-        const z = center.z - Math.cos(a) * rz;
+        const x = center.x + Math.sin(a) * rx * u.z - Math.cos(a) * rz * u.x;
+        const z = center.z - Math.sin(a) * rx * u.x - Math.cos(a) * rz * u.z;
         let y = center.y + .06;
         if (surfObjs) {
-          const h = this.hit(surfObjs, x, z, .08);
+          const h = this.hit(surfObjs, x, z, dy);
           if (h.y > -3.5) y = h.y;
         }
         pts.push(V(x, y, z));
       }
       return { p: center.clone(), n: V(0, 1, 0), len: Math.PI * (rx + rz), pts };
     };
-    this.rims.svg_d = oval(this.P.rca, .34, .60, 24, [this.p.sick.body]);
-    this.rims.lima_d = oval(this.P.lad, .34, .60, 24, [this.p.sick.body]);
+    this.rims.svg_d = oval(this.P.rca, .12, CORO + .06, 24, this.p.sick.children.slice(0, 2), this.cor.rca.u, .02);
+    this.rims.lima_d = oval(this.P.lad, .12, CORO + .06, 24, this.p.sick.children.slice(0, 2), this.cor.lad.u, .02);
+    for (const k of ['svg_d', 'lima_d']) this.rims[k].w = this.rims[k].pts.map(v => this.#peso(v));
     this.rims.svg_p = oval(this.P.aorto, .36, .36, 24, [this.p.parts.ao]);
   }
 
-  edge(z, q) { const { cx, b, w } = this.p.rim(z); return V(cx + q * (b - .1), this.p.bone(clamp(z, -9.5, 8)) - 1.05 + .55 * w * this.p.o.b, z); }
+  edge(z, q) { return this.p.edge(z, q); }
 
   // --- bersagli e percorsi, in coordinate mondo
   targets(kind) {
@@ -148,10 +182,9 @@ export class World {
       case 'canRa': return [P.canRa.clone()];
       case 'clamp': return [P.clamp.clone()];
       case 'aorto': return [P.aorto.clone()];
-      case 'lad': return [P.lad.clone()];
-      case 'rca': return [P.rca.clone()];
-      case 'ladSnare': return [this.offP.lad.clone()];
-      case 'rcaSnare': return [this.offP.rca.clone()];
+      case 'lad': case 'rca': { const c = this.cor[kind]; return [this.parete(c.p, c.w[5])]; }
+      case 'ladSnare': return [this.parete(this.offP.lad)];
+      case 'rcaSnare': return [this.parete(this.offP.rca, this.#peso(this.offP.rca))];
       case 'bleedC': return [this.edge(-2.4, 1), this.edge(1.6, 1), this.edge(.4, -1)].map((v, i) => v.add(V(i < 2 ? -.35 : .35, -.35, 0)));
       case 'bleed': return this.bleedP.map(v => v.clone());
       case 'pfo': return [loc(d, this.pfoP)];
@@ -183,14 +216,7 @@ export class World {
       }
       return out;
     }
-    if (kind === 'rca_cut' || kind === 'lad_cut') {
-      const c = kind === 'rca_cut' ? this.P.rca : this.P.lad;
-      for (let dz = -.65; dz <= .66; dz += .13) {
-        const h = this.hit([p.sick.body], c.x, c.z + dz, .10);
-        out.push(h.y > -3 ? h : V(c.x, c.y + .06, c.z + dz));
-      }
-      return out;
-    }
+    if (kind === 'rca_cut' || kind === 'lad_cut') { const c = this.cor[kind.slice(0, 3)]; return c.pts.map((v, i) => this.parete(v, c.w[i])); }
     const R = this.rims;
     if (kind === 'la1') return [40, 41, 42, 43, 44, 45, 46, 47, 0, 1, 2].map(i => sick(R.la.pts[i]));
     if (kind === 'la2') { for (let i = 2; i <= 31; i++) out.push(sick(R.la.pts[i])); return out; }
@@ -200,9 +226,10 @@ export class World {
     return up.map(v => { const o = v.clone().sub(R[kind].p); o.addScaledVector(R[kind].n, -o.dot(R[kind].n)).normalize(); return sick(v.clone().addScaledVector(o, .06)); });
   }
 
+  #mw(R) { return R.w.reduce((a, b) => a + b, 0) / R.w.length; }
   bites(kind, n) {
     if (this.reg) return this.reg.bites(kind, n);
-    const R = this.rims[kind], pts = R.pts, c = pts.length; let s = 0, dir = 1;
+    const R = this.rims[kind], pts = R.w ? R.pts.map((v, i) => this.parete(v, R.w[i])) : R.pts, O = R.w ? this.parete(R.p, this.#mw(R)) : R.p, c = pts.length; let s = 0, dir = 1;
     if (kind === 'la') s = 19;
     else if (kind === 'svg_d' || kind === 'lima_d' || kind === 'svg_p') s = 0; // start at heel (cranial end)
     else pts.forEach((q, i) => { if (q.y < pts[s].y) s = i; });
@@ -211,8 +238,8 @@ export class World {
     return Array.from({ length: n }, (_, k) => {
       const t = k / n * L; let i = 1; while (cum[i] < t) i++;
       const f = (t - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = pts[(s + (i - 1) * dir + c) % c], b = pts[(s + i * dir + c) % c];
-      const q = a.clone().lerp(b, f), o = q.clone().sub(R.p); o.addScaledVector(R.n, -o.dot(R.n)).normalize();
-      const w = (kind === 'la' || kind === 'svg_d' || kind === 'lima_d' || kind === 'svg_p') ? q.clone().add(V(0, .06, 0)) : q.clone().addScaledVector(R.n, g * .5).addScaledVector(o, .08);
+      const q = a.clone().lerp(b, f), o = q.clone().sub(O); o.addScaledVector(R.n, -o.dot(R.n)).normalize();
+      const w = (kind === 'la' || kind === 'svg_d' || kind === 'lima_d' || kind === 'svg_p') ? q.clone().add(V(0, kind.endsWith('_d') ? .03 : .06, 0)) : q.clone().addScaledVector(R.n, g * .5).addScaledVector(o, .08);
       return { q, o, w };
     });
   }
@@ -245,13 +272,12 @@ export class World {
     // CABG: 3D Bypass Grafts (LIMA pedicle to LAD + Saphenous Vein Graft from Aorta to RCA)
     const limaOrigin = V(4.4, 1.35, -5.2);
     add('limaRest', pipe([limaOrigin, V(4.8, 1.45, -2.5), V(4.7, 1.55, .6), V(4.4, 1.65, 3.1)], .18, this.tm.lima, 70, 10));
-    add('limaGraft', pipe([limaOrigin, V(4.3, 2.05, -2.0), V(3.65, 2.48, .55), V(3.05, 2.35, 1.75), P.lad.clone().add(V(0, .06, 0))], .17, this.tm.lima, 80, 10));
-    const svgMid1 = V(-2.95, 1.95, .75), svgMid2 = V(-2.35, .85, -1.65);
-    add('svgDistal', pipe([P.rca.clone().add(V(0, .06, 0)), svgMid1, svgMid2, V(-1.45, -.15, -2.75)], .22, this.tm.svg, 80, 10));
-    add('svgFull', pipe([P.rca.clone().add(V(0, .06, 0)), svgMid1, svgMid2, P.aorto.clone().add(V(0, .05, 0))], .22, this.tm.svg, 90, 10));
-    const hole = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .08, 18), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.04, .003, .003), roughness: .3 }));
-    hole.position.copy(P.aorto).add(V(0, .04, 0));
-    add('aortoHole', hole);
+    // arrivo sulla coronaria: il graft scende da monte e si apre sull'ovale della sutura
+    const calo = k => { const { p, u } = this.cor[k], a = (d, y) => p.clone().addScaledVector(u, -d).add(V(0, y, 0)); return [a(.62, .50), a(.24, .27), a(0, -.06)]; };
+    add('limaGraft', this.#bocca(pipe([limaOrigin, V(4.3, 2.05, -2.0), V(4.05, 2.45, .35), ...calo('lad')], .17, this.tm.lima, 110, 14), 'lima_d', 1));
+    const svgMid1 = V(-2.95, 1.95, .75), svgMid2 = V(-2.35, .85, -1.65), giu = calo('rca').reverse();
+    add('svgDistal', this.#bocca(pipe([...giu, svgMid1, svgMid2, V(-1.45, -.15, -2.75)], .22, this.tm.svg, 110, 14), 'svg_d', 0));
+    add('svgFull', this.#bocca(pipe([...giu, svgMid1, svgMid2, P.aorto.clone().add(V(0, .05, 0))], .22, this.tm.svg, 120, 14), 'svg_d', 0));
     this.#offpump(add, G, ov);
 
     // fettucce e tubicini di gomma
@@ -273,15 +299,16 @@ export class World {
   // attrezzi dell'off-pump, appoggiati alla superficie vera del cuore
   #offpump(add, G, ov) {
     const P = this.P, M = MAT.fieldSteel, B = [this.p.sick.body], on = (x, z, d) => { const h = this.hit(B, x, z, d); return h.y < -3 ? V(x, P.lad.y - .6 + d, z) : h; };
-    this.offP = { lad: on(P.lad.x - .05, P.lad.z - 1.25, .08), rca: on(P.rca.x + .05, P.rca.z - 1.25, .08) };
-    const stab = (c, q) => {
-      const feet = [-1, 1].map(s => pipe([-.95, -.45, .1, .65, 1.1].map(d => on(c.x + s * .66, c.z + d, .16)), .15, M, 40, 10)), T = [-1, 1].map(s => on(c.x + s * .66, c.z + 1.1, .16)), top = V(c.x, Math.max(T[0].y, T[1].y) + .55, c.z + 1.75);
-      const yoke = pipe([T[0], V(T[0].x, top.y, c.z + 1.55), top, V(T[1].x, top.y, c.z + 1.55), T[1]], .15, M, 50, 10), ball = new THREE.Mesh(new THREE.SphereGeometry(.30, 20, 14), M); ball.position.copy(top);
+    this.offP = { lad: this.cor.lad.up, rca: this.cor.rca.up };
+    const stab = (c, q, u) => { // piedi ai due lati dell'arteria, quindi orientati (a meta' strada) come il vaso
+      u = u.clone().add(V(0, 0, 1)).normalize(); const f = (s, d, y) => on(c.x + s * .66 * u.z + d * u.x, c.z - s * .66 * u.x + d * u.z, y), at = (s, d, y) => V(c.x + s * .66 * u.z + d * u.x, y, c.z - s * .66 * u.x + d * u.z);
+      const su = d => .16 + .24 * Math.max(0, d - .05), feet = [-1, 1].map(s => pipe([-.95, -.45, .1, .65, 1.1].map(d => f(s, d, su(d))), .15, M, 40, 10)), T = [-1, 1].map(s => f(s, 1.1, su(1.1))), top = at(0, 1.75, Math.max(T[0].y, T[1].y) + .55);
+      const yoke = pipe([T[0], at(-1, 1.55, top.y), top, at(1, 1.55, top.y), T[1]], .15, M, 50, 10), ball = new THREE.Mesh(new THREE.SphereGeometry(.30, 20, 14), M); ball.position.copy(top);
       const arm = pipe([top, V(top.x + q * .8, top.y + 1.5, top.z + 1.0), ...ov(V(top.x, top.y + 1.6, top.z + .6), 6.4, q, .26, [])], .24, M, 90, 12);
-      const cups = feet.length && [-1, 1].flatMap(s => [-.7, 0, .7].map(d => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.19, .22, .12, 16), MAT.clear); m.position.copy(on(c.x + s * .66, c.z + d, .05)); return m; }));
+      const cups = feet.length && [-1, 1].flatMap(s => [-.7, 0, .7].map(d => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.19, .22, .12, 16), MAT.clear); m.position.copy(f(s, d, .05)); return m; }));
       return G(...feet, yoke, ball, arm, ...cups);
     };
-    add('stabL', stab(P.lad, 1)); add('stabR', stab(P.rca, -1));
+    add('stabL', stab(P.lad, 1, this.cor.lad.u)); add('stabR', stab(P.rca, -1, this.cor.rca.u));
     const red = new THREE.MeshPhysicalMaterial({ color: 0xc4281c, roughness: .34, clearcoat: .5 });
     const snare = (c, q) => { const e = [...ov(V(c.x, c.y + .6, c.z), c.z - 1.4, q, .1, [])], at = d => pipe([V(c.x - q * .42, c.y - .22, c.z + d), V(c.x - q * .22, c.y + .04, c.z + d), V(c.x, c.y + .10, c.z + d * .5), V(c.x + q * .26, c.y + .10, c.z + d), V(c.x + q * .55, c.y + .5, c.z + d * 1.6), ...e.map(v => v.clone().add(V(0, 0, d * 2)))], .055, red, 80, 7); return G(at(.09), at(-.09)); };
     add('snareL', snare(this.offP.lad, 1)); add('snareR', snare(this.offP.rca, -1));
@@ -289,8 +316,24 @@ export class World {
     { const S = this.hand.src, g = G(S.clamp_a.clone(), S.clamp_b.clone()); g.children.forEach(o => { o.position.set(0, 0, 0); o.traverse(m => { if (m.material === MAT.steel || m.material === MAT.steel_dark) m.material = M; }); });
       const Y = V(-.62, .70, -.36).normalize(), X = V(0, .2, 1).addScaledVector(Y, -V(0, .2, 1).dot(Y)).normalize(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V(0, 0, 0).crossVectors(X, Y))); g.scale.setScalar(.62); g.position.copy(P.aorto).add(V(.62, -.22, .05)).addScaledVector(Y, -.3); add('sideCl', G(g));
       const f = pipe([-.62, -.3, 0, .3, .62].map(d => P.aorto.clone().add(V(.02 - .5 * Math.sqrt(Math.max(0, 1 - (d / .66) ** 2)), .02 - .10 * Math.abs(d), d))), .05, M, 30, 8); this.o.sideCl.add(f); }
-    { const c = P.lad, q = [-.62, -.3, 0, .3, .62].map(d => on(c.x, c.z + d, Math.abs(d) > .5 ? -.02 : .10)); add('cshunt', G(pipe(q, .085, MAT.clear, 40, 10), pipe([q[2], q[2].clone().add(V(.25, .5, .1)), q[2].clone().add(V(.9, .9, .5))], .018, MAT.silk, 20, 5))); }
+    { const c = P.lad, u = this.cor.lad.u, q = [[-.5, -.14], [-.2, -.03], [0, .03], [.2, -.03], [.5, -.14]].map(([d, y]) => on(c.x + d * u.x, c.z + d * u.z, y)); add('cshunt', G(pipe(q, .055, MAT.clear, 40, 10), pipe([q[2], q[2].clone().add(V(.25, .5, .1)), q[2].clone().add(V(.9, .9, .5))], .018, MAT.silk, 20, 5))); }
   }
+
+  // estremita' di un graft (end: 1 ultimo anello del tubo, 0 il primo) che si allarga fino all'ovale della sutura e poi segue la parete del cuore
+  #bocca(m, rim, end) {
+    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, { radialSegments: n, tubularSegments: S } = g.parameters, L = m.curve.getLength(), R = this.rims[rim], k = R.pts.length, Z = .42, FA = 2.4, o = V(0, 0, 0), q = new THREE.Quaternion(), u = this.cor[rim === 'svg_d' ? 'rca' : 'lad'].u, w = V(u.z, 0, -u.x), mw = this.#mw(R), F = m.userData.segue = { i: [], v: [], w: [], k: [] };
+    for (let e = 0; e * L / S < FA; e++) {
+      const i = end ? S - e : e, x = e * L / S, f = Math.max(0, 1 - x / Z), b = f * f * (3 - 2 * f), c = m.curve.getPointAt(i / S), t = m.curve.getTangentAt(i / S), y = clamp((FA - x) / (FA - Z), 0, 1); if (!end) t.negate(); q.setFromUnitVectors(t, V(0, -1, 0));
+      for (let j = 0; j <= n; j++) {
+        const v = i * (n + 1) + j; let pw = mw;
+        if (b) { o.fromBufferAttribute(P, v).sub(c).applyQuaternion(q); const a = Math.atan2(o.dot(w), -o.dot(u)) / 6.2832 * k, h = ((a % k) + k) % k, h0 = (h | 0) % k, h1 = (h0 + 1) % k; pw = lerp(mw, lerp(R.w[h0], R.w[h1], h - h0), b); o.fromBufferAttribute(P, v).lerp(R.pts[h0].clone().lerp(R.pts[h1], h - h0), b); P.setXYZ(v, o.x, o.y, o.z); }
+        F.i.push(v); F.v.push(V(P.getX(v), P.getY(v), P.getZ(v))); F.w.push(pw); F.k.push(y * y * (3 - 2 * y));
+      }
+    }
+    g.computeVertexNormals(); for (let i = 0; i <= S; i++) { const a = i * (n + 1), b = a + n; o.fromBufferAttribute(N, a).add(V(N.getX(b), N.getY(b), N.getZ(b))).normalize(); N.setXYZ(a, o.x, o.y, o.z); N.setXYZ(b, o.x, o.y, o.z); }
+    return m;
+  }
+  #segue() { for (const k of ['limaGraft', 'svgDistal', 'svgFull']) { const m = this.o[k]; if (!m.visible) continue; const F = m.userData.segue, P = m.geometry.attributes.position; F.v.forEach((v, j) => { const d = v.clone().lerp(this.parete(v, F.w[j]), F.k[j]); P.setXYZ(F.i[j], d.x, d.y, d.z); }); P.needsUpdate = true; } }
 
   #ring(c, dir, r) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, .05, 8, 30), MAT.prolene); m.position.copy(c).add(V(0, .1, 0)); m.quaternion.setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return m; }
 
@@ -324,7 +367,7 @@ export class World {
 
   #heights() {
     if (this.reg) { this.reg.g.updateMatrixWorld(true); this.fluid.heights(this.reg.heightList(), null); this.reg.hd = this.hd = 0; return; }
-    const p = this.p, O = this.o, o = p.o, L = [[p.wound], [p.drape, 1], [p.st, 1], ...p.towels.map(t => [t, 1])], mv = [p.sick, p.donor, p.parts.ao, p.parts.pa]; if (o.saw > 20) p.gauze.forEach(g => L.push([g, 1]));
+    const p = this.p, O = this.o, o = p.o, L = [[p.wound], [p.around], [p.drape, 1], ...p.towels.map(t => [t, 1])], mv = [p.sick, p.donor, p.parts.ao, p.parts.pa]; if (o.saw > 20) p.gauze.forEach(g => L.push([g, 1]));
     if (o.b > .02) { L.push([p.cradle], [p.peri]); for (const k in p.parts) L.push([p.parts[k]]); if (!p.sick.gone) L.push([p.sick.body]); else if (p.donor.seated && !this.ben) L.push([p.donor.body]); if (O.ret_l.visible) for (const k of ['ret_l', 'ret_r']) O[k].traverse(m => m.isMesh && L.push([m])); }
     const keep = mv.map(m => [m.position.clone(), m.quaternion.clone()]); mv.forEach(m => { m.position.set(0, 0, 0); m.quaternion.identity(); }); p.g.updateMatrixWorld(true);
     const S = WB * o.b + (o.scalp > Z0 ? lerp(.95 * o.s, 1.15, o.b) * (o.close > 20 ? 0 : 1) : 0), n = [lerp(X0, XM, o.b), S], w = this.hw && Math.abs(this.hw[1] - S) > 1e-4 ? [...this.hw, ...n] : null; this.hw = n; this.fluid.heights(L, w); mv.forEach((m, i) => { m.position.copy(keep[i][0]); m.quaternion.copy(keep[i][1]); }); p.g.updateMatrixWorld(true); this.hd = 0;
@@ -362,6 +405,23 @@ export class World {
         B.forEach((q, i) => { const w = Math.max(0, .84 - q) * 1.9 + .035, l = L[i]; if (!l) return; F.add(l.p.x + l.o.x * .15, l.p.z + l.o.z * .15, .13, w * dt * .34 * pr); if (q < .7 && R() < dt * 16 * w * pr) this.drop(l.p, l.o.x * 5 + (R() - .5) * 2, 5 + R() * 5, l.o.z * 5 + (R() - .5) * 2, .025 + R() * .04); });
       }
     }
+  }
+
+  // incisione aperta fino alla frazione f del percorso: buca il tessuto (js/tissue.js) e mette sotto labbra, parete interna e lume.
+  // Tutto in coordinate di riposo, quindi si muove insieme al cuore che batte.
+  #slit(k, i, body, f, path, W, D) {
+    const un = body.material.un, S = (this.sl ??= {})[k] ??= {}; if (S.f === f) return; S.f = f; un.uSB.value[i].w = 0; if (S.m) S.m.visible = f > 0; if (!f) return;
+    if (!S.p) {
+      const p = S.p = path().map(v => v.clone().add(V(0, -.1, 0))), g = body.geometry.attributes, c = p[p.length >> 1], q = V(0, 0, 0); let b = 9e9, h = 0; for (let e = 0; e < g.position.count; e++) { const d = q.fromBufferAttribute(g.position, e).distanceToSquared(c); if (d < b) { b = d; h = e; } }
+      S.wy = g._w.getY(h); S.n = V(g.normal.getX(h), g.normal.getY(h), g.normal.getZ(h)).normalize(); if (S.n.y < 0) S.n.negate(); const d = p[p.length - 1].clone().sub(p[0]); S.L = d.length(); S.d = d.addScaledVector(S.n, -d.dot(S.n)).normalize(); S.a = S.n.clone().cross(S.d);
+      const B = S.B = [-1.6, -1.2, -1, -.86, -.62, -.32, 0, .32, .62, .86, 1, 1.2, 1.6], NA = S.NA = 25, G = new THREE.BufferGeometry(), I = [], w = new Float32Array(NA * B.length * 4); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NA * B.length * 3), 3)); G.setAttribute('_w', new THREE.BufferAttribute(w, 4));
+      for (let a = 0; a < NA; a++) B.forEach((b, u) => { const o = a * B.length + u, t = Math.abs(b); w.set([0, S.wy, t > 1.3 ? .2 : 1, t >= 1 ? 1 : lerp(.16, .8, t * t)], o * 4); if (a < NA - 1 && u < B.length - 1) I.push(o, o + B.length, o + 1, o + 1, o + B.length, o + B.length + 1); }); G.setIndex(I);
+      S.m = new THREE.Mesh(G, tissue(k === 'ao' ? 'vessel' : 'heart', un, { side: THREE.DoubleSide, whole: 1, ccr: .08 })); S.m.frustumCulled = false; S.m.receiveShadow = true; body.parent.add(S.m); if (k === 'ao') { S.m.position.copy(body.position); S.m.quaternion.copy(body.quaternion); }
+    }
+    const { p, n, d, a, L, B, NA } = S, P = S.m.geometry.attributes.position, h = L * f / 2, c = p[0].clone().addScaledVector(d, h), at = t => { const x = clamp(t, 0, 1) * (p.length - 1), j = Math.min(p.length - 2, x | 0); return p[j].clone().lerp(p[j + 1], x - j); }, mid = at(f / 2); c.addScaledVector(n, mid.sub(c).dot(n));
+    un.uSA.value[i].set(c.x, c.y, c.z, h); un.uSB.value[i].set(d.x, d.y, d.z, W); un.uSC.value[i].set(a.x, a.y, a.z, .4);
+    for (let e = 0; e < NA; e++) { const s = e / (NA - 1) * 2 - 1, w = Math.max(.004, W * Math.sqrt(Math.max(0, 1 - s * s))), k0 = Math.sqrt(w / W), o = at((s + 1) / 2 * f); B.forEach((b, u) => { const t = Math.abs(b), x = Math.sign(b) * (t <= 1 ? t * w : w + (t - 1) * W * .8), y = t > 1.3 ? -.012 : t >= 1 ? .012 * k0 : -D * k0 * Math.pow(1 - t * t, .55), v = o.clone().addScaledVector(a, x).addScaledVector(n, y); P.setXYZ(e * B.length + u, v.x, v.y, v.z); }); }
+    P.needsUpdate = true; S.m.geometry.computeVertexNormals();
   }
 
   puff(at) { const s = this.smoke.find(q => q.l <= 0); if (s) { s.l = 1; s.position.copy(at); s.vx = (Math.random() - .3) * 1.4; s.visible = true; } }
@@ -412,7 +472,9 @@ export class World {
     O.sideCl.visible = this.off && D('side_on') && !D('side_off');
     O.cshunt.visible = this.off && D('cr_op_shunt') && !D('an_lima') && (st.bites.an_lima?.length || 0) < 5;
     { const s = p.sick.un.uStab.value, c = sL ? this.P.lad : this.P.rca; s.set(c.x, c.y, c.z, sL || sR ? .94 : 0); }
-    O.aortoHole.visible = this.isCabg && D('aortotomy') && !svgPStarted && !D('chiudi');
+    // aperture vere nella parete dei vasi: due arteriotomie coronariche, foro aortico da 4 mm
+    { const ok = this.isCabg && !D('chiudi'), A = this.P.aorto; this.#slit('rca', 0, p.sick.body, ok && !svgDStarted ? tr('art_rca') : 0, () => this.cor.rca.pts, .06, .13); this.#slit('lad', 1, p.sick.body, ok && !limaStarted ? tr('art_lad') : 0, () => this.cor.lad.pts, .06, .13);
+      this.#slit('ao', 0, p.parts.ao, ok && !svgPStarted && D('aortotomy') ? 1 : 0, () => [A.clone().add(V(0, 0, -.2)), A.clone().add(V(0, 0, .2))], .2, .42); }
 
     for (let i = 0; i < 4; i++) { const g = O['stay' + i]; g.visible = part('culla', i) && !D('chiudi'); }
     for (let i = 0; i < 2; i++) { O['pace' + i].visible = part('pacing', i); O['drain' + i].visible = part('drenaggi', i); if (part('pacing', i) && !O['pace' + i].children.length) this.#pace(i); }
@@ -433,16 +495,14 @@ export class World {
     this.bl.forEach((b, i) => { b.a.visible = gone && !part('emostasi', i) && !D('an_la'); b.b.visible = gone && part('emostasi', i) && !D('an_la'); });
 
     // linee di taglio
-    const cuts = this.isCabg
-      ? [['art_rca', 'rca_cut'], ['art_lad', 'lad_cut']]
-      : [['la1', 'la1'], ['cut_svc', 'svc'], ['cut_ivc', 'ivc'], ['cut_ao', 'ao'], ['cut_pa', 'pa'], ['la2', 'la2'], ['cuffia', 'cuff']];
+    const cuts = this.isCabg ? [] : [['la1', 'la1'], ['cut_svc', 'svc'], ['cut_ivc', 'ivc'], ['cut_ao', 'ao'], ['cut_pa', 'pa'], ['la2', 'la2'], ['cuffia', 'cuff']];
     for (const [id, k] of cuts) {
       const f = tr(id);
-      const on = f > 0 && (id === 'cuffia' ? ben && f < 1 : !gone && !(id === 'art_rca' && svgDStarted) && !(id === 'art_lad' && limaStarted));
+      const on = f > 0 && (id === 'cuffia' ? ben && f < 1 : !gone );
       if (on && !this.lines[id]) {
         const target = id === 'cuffia' ? p.donor : p.sick;
         const src = this.path(k).map(v => target.worldToLocal(v));
-        const m = pipe(src, id === 'cuffia' || id === 'art_rca' || id === 'art_lad' ? .055 : .085, this.lineMat, 60, 6);
+        const m = pipe(src, id === 'cuffia' ? .055 : .085, this.lineMat, 60, 6);
         m.castShadow = false; target.add(m); this.lines[id] = m;
       }
       const m = this.lines[id];
@@ -472,7 +532,7 @@ export class World {
     for (const q of ['ao', 'pa', 'svc', 'ivc']) this.gap[q] = to(this.gap[q], g['g_' + q], 2.5 * k, dt);
     this.first = 0;
     if (ch) { p.o.b = v.b; p.o.s = v.s; p.o.p = v.p; p.refresh(); this.dirty = 0; this.#rigs(); this.hd = 1; }
-    p.g.visible = !this.ben;
+    p.g.visible = !this.ben; p.periUn.uTent.value = -.11 * beat.sys; if (p.sac.step(dt, [0, 1, 2, 3].map(i => D('culla') || !!st.part.culla?.[i]))) this.hd = 1;
     const su = p.sick.un, du = p.donor.un;
     su.uSys.value = beat.sys; su.uAtr.value = beat.atr;
     su.uVF.value = this.isCabg ? beat.vf : 0;
@@ -498,7 +558,7 @@ export class World {
     this.tm.art.un.uFillT.value = v.cpb; this.tm.ven.un.uFillT.value = v.cpb; this.tm.vent.un.uFillT.value = v.vent;
     this.tm.lima.un.uFillT.value = v.lima; this.tm.svg.un.uFillT.value = v.graft;
     this.snare.forEach((s) => { const u = lerp(.52, .13, v.tight), a = s.curve.getPointAt(u), d = s.curve.getTangentAt(u); s.rub.position.copy(a); s.rub.quaternion.setFromUnitVectors(V(0, 1, 0), d); });
-    this.#sutures(beat, t); this.#particles(dt, t, D, beat);
+    if (this.isCabg) this.#segue(); this.#sutures(beat, t); this.#particles(dt, t, D, beat);
   }
 
   knob() { const c = this.o.ret_crank, a = c.rotation.y; return new THREE.Matrix4().makeTranslation(c.position.x + 1.5 * Math.cos(a), c.position.y, c.position.z - 1.5 * Math.sin(a)); }
@@ -527,15 +587,15 @@ export class World {
         for (const [k, id] of Object.entries(CABG_SUTURE_MAP)) {
           const tot = 6, n = D(id) ? tot : st.bites[id]?.length || 0;
           if (!n) continue;
-          const all = this.bites(k, tot * 2);
+          const cor = k !== 'svg_p', all = this.bites(k, tot * 2), r = cor ? .5 : 1, pt = b => (cor ? [[.035, .035], [.05, -.045]] : [[.14, .08], [.02, -.06]]).map(([y, o]) => b.q.clone().add(V(0, y, 0)).addScaledVector(b.o, o));
           let prev;
           for (let i = 0; i < n * 2; i++) {
-            const b = all[i], a = b.q.clone().add(V(0, .14, 0)).addScaledVector(b.o, .08), c = b.q.clone().add(V(0, .02, 0)).addScaledVector(b.o, -.06);
-            if (prev) seg.push([prev, a]);
-            seg.push([a, c]);
+            const b = all[i], [a, c] = pt(b);
+            if (prev) seg.push([prev, a, r]);
+            seg.push([a, c, r]);
             prev = c;
           }
-          if (D(id) && all[0]) seg.push([prev, all[0].q.clone().add(V(0, .14, 0)).addScaledVector(all[0].o, .08)]);
+          if (D(id) && all[0]) seg.push([prev, pt(all[0])[0], r]);
         }
       } else {
         for (const k of ['la', 'ivc', 'pa', 'ao', 'svc']) {

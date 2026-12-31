@@ -1,14 +1,16 @@
 // Emitorace sinistro di un neonato, decubito laterale destro: toracotomia nel quarto spazio, arco aortico, coartazione, dotto, vago e ricorrente.
-// Testa in alto (-z), anteriore = -x, posteriore = +x. Tutto e' ingrandito circa due volte, come con gli occhialini.
+// Testa in alto (-z), anteriore = -x, posteriore = +x. Tutto e' ingrandito 1.78 volte: misure di BABY (0-3 mesi) portate a un neonato (lunghezza 48.9 cm invece di 55.1), poi raddoppiate.
 import * as THREE from 'three';
 import { MAT, pipe } from '../tools.js';
 import { tissue } from '../tissue.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, belt, shell, lumen } from './base.js';
+import { limb, egg, trunk, head, BABY, rad } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 export const CHESTPED_CAMS = {
   coa_skin: [[.4, 38, 10], [.4, 1, .1]],
+  coa_all: [[-1, 138, 48], [-1, -5, 6]],
   coa: [[.4, 21.5, 7.2], [.3, -2, -.3]],
   coa_iso: [[.5, 14.2, 4.6], [.4, -2.6, -.6]],
   coa_arch: [[-.1, 14.5, 3.0], [-.1, -2.5, -1.9]],
@@ -29,7 +31,21 @@ export class ChestPed extends Region {
     this.rate = { lung: 1.5 };
   }
   // torace del neonato: un cilindro stretto, coste appena accennate, scapola in alto a destra
-  skinY(x, z) { const r = Math.abs(x - .3), k = z + x * .22; return 1.35 - .030 * r * r - .0007 * r ** 4 - .012 * z * z + .10 * Math.cos(k * 2.1) * ss(8 - Math.hypot(x, z), 0, 4) + .45 * Math.exp(-(((x - 4.6) / 2) ** 2) - ((z + 4.6) / 2.2) ** 2); }
+  skin0(x, z) { const r = Math.abs(x - .3); return 1.35 - .030 * r * r - .0007 * r ** 4 - .012 * Math.min(0, z) ** 2 - .003 * z * z + this.rilievi(x, z); }
+  // coste appena accennate e scapola, uguali dentro e fuori dal campo
+  rilievi(x, z) { return .10 * Math.cos((z + x * .22) * 2.1) * ss(12 - Math.hypot(x * 1.2, z - 1), 0, 6) + .45 * Math.exp(-(((x - 4.6) / 2) ** 2) - ((z + 4.6) / 2.2) ** 2); }
+  // il neonato intero sul fianco destro: braccio sinistro in avanti e in alto (Berset 2020), gambe flesse sotto i teli
+  anatomy() {
+    const q = 2 * .89, A = Object.fromEntries(Object.entries(BABY).map(([k, v]) => [k, v * q])), M = .3, y1 = 1.4, y0 = y1 - A.chestB, h = A.chestD / 2, B = [[0, 1, 0], [-1, 0, 0], [0, 0, -1]], zv = -34, zr = zv + A.crownRump, s = A.headL / 19.2, H = head([-2.5, y0 + A.headB / 2 + 1, zv + 10.8 * s], B, s, 1);
+    const ra = rad(A.armC), rf = rad(A.forearmC), rt = rad(A.thigh), rc = rad(A.calf), rk = rad(A.ankle), rn = rad(A.neck), ym = (y0 + y1) / 2;
+    const chest = trunk(M, [[-11, -4.5, -14, 4.6], [-8, -.6, y0 + 1, 6.4], [-3, 1.15, y0, h - .2], [1, y1, y0, h], [8, 1.1, y0, h], [15, y0 + A.waistB + 1.2, y0 + 1, h + .2], [22, y0 + A.waistB + 1.2, y0 + 1, h - .4], [zr - 4.5, y0 + A.hipB, y0, A.buttockD / 2 + .3], [zr, y0 + A.hipB - 3, y0 + 3, A.buttockD / 2 - 1.4]], 3);
+    const arm = limb([[-.4, -2.2, -8.2, ra + .9], [-7, -2.6, -15, ra], [-13.4, -4, -21.4, rf - .1]], 2.5), fore = limb([[-13.4, -4, -21.4, rf], [-18.6, -7, -33, rk * .8], [-21, -8.5, -44, rk * .9]], 1.5);
+    return {
+      parts: [chest, limb([[-1.2, ym, zv + 20, rn], [0, ym, -7, rn + .3]], 3), arm], y0, table: [0, 31, -56, 62], lift: .5, sag: .045, it: 130, shade: 1.1, band: .42, relief: (x, z) => this.rilievi(x, z), win: [[-6.6, -6.0], [7.0, -7.4], [7.4, 13.5], [-6.9, 12.5]],
+      core: (x, z) => { const [u, v] = this.c.uv(x, z); return 1.2 - Math.hypot(u / 5.2, v / 6.6); },
+      over: [...H, fore, limb([[-2, y0 + 5, -8, ra], [-15, y0 + 3.4, -13, rf], [-26, y0 + 3, -26, rk]], 2), limb([[1.6, y0 + A.hipB - rt - .5, zr - 5, rt + 1.6], [-8, y0 + 12.5, zr - 3, rt + .9], [-16.5, y0 + 11, zr + 1.5, rc + 1.2], [-11, y0 + 10, zr + 12, rc + .9], [-6, y0 + 9, zr + 22, rk], [-13, y0 + 8, zr + 25, 2.6]], 3), limb([[2, y0 + rt + .5, zr - 5, rt + .6], [-14, y0 + 5, zr + 10, rc + .4], [1, y0 + 4, zr + 28, rk], [-6, y0 + 3.4, zr + 32, 2.6]], 3)],
+    };
+  }
   T(p, ...a) { return tube(p, ...a); }
   top(f, x, z, dy = .05) { return V(x, topY(f, x, z) + dy, z); }
 
@@ -54,7 +70,7 @@ export class ChestPed extends Region {
         M('aoP0', shell(up, WALL, (x, y, z) => -pl(x, y, z)), wIn(up)); M('aoP', shell(up, WALL, (x, y, z) => Math.min(-pl(x, y, z), notch(x, y, z))), wIn(up));
         const dn = tree([desc, ...ic], .2); this.add('aoD', this.iso(shell(dn, WALL, (x, y, z) => z - .62), .078, A, wIn(dn), dn.box));
         // coartazione asportata, appoggiata sul telo
-        const sp = this.iso(this.T([[.78, -2.75, -1.35, .35], [1.03, -2.75, -.55, .20], [1.12, -2.75, .3, .52]]), .08, A, () => [0, 0, 0, 1]), g = this.add('pezzo', this.group(sp)), sx = 5.9, sz = 3.5; sp.position.set(-1, 2.75, .5); g.position.set(sx, this.skinY(sx, sz) + .45, sz); g.rotation.y = .9;
+        const sp = this.iso(this.T([[.78, -2.75, -1.35, .35], [1.03, -2.75, -.55, .20], [1.12, -2.75, .3, .52]]), .08, A, () => [0, 0, 0, 1]), g = this.add('pezzo', this.group(sp)), sx = 9.3, sz = 3.2; sp.position.set(-1, 2.75, .5); g.position.set(sx, this.ground(sx, sz) + .45, sz); g.rotation.set(0, .9, -.5);
         const fR = this.fR = tree([this.T([[-.8, -2.9, -2.5, .56], [-.12, -2.86, -2.32, .62], [.72, -2.8, -1.45, .68], [1.13, -2.84, -.3, .67], [1.22, -2.9, 1.2, .67], [1.25, -3.0, 3.6, .68], [1.2, -3.7, 6.2, .66]]), arch, lcc, lsa, ...ic], .22); M('aoR', fR);
         const C = V(.62, -2.8, -1.55), N = V(.70, 0, .71); this.rims.join = this.ring(fR, C, N, 'an_ao');
         const cuts = { cutD: this.arc(dn, V(1.17, -2.8, .62), V(0, 0, 1)), cutP: this.arc(up, p0, n) }; this.px = cuts; this.px.arcoCut = [-.75, -.5, -.25, 0, .2, .38].map(x => this.top(up, x, lerp(-2.12, -1.86, (x + .75) / 1.13), .03));

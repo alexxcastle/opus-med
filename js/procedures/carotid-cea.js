@@ -150,6 +150,7 @@ const VIEWS = [
   ['carotid_bif', 'Bifurcation'],
   ['ica_distal', 'Internal carotid'],
   ['carotid_cca', 'Common carotid'],
+  ['neck_all', 'Patient'],
   ['neck_skin', 'Neck'],
 ];
 

@@ -18,6 +18,7 @@ const VIEWS = [
   ['right', 'Right side', 'right2'],
   ['roof', 'Atrial roof'],
   ['well', 'Posterior', 'suture'],
+  ['chest_all', 'Patient'],
   ['chest', 'Chest'],
 ];
 

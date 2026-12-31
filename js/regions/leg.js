@@ -1,41 +1,69 @@
-// Gamba destra, extraruotata e semiflessa (lato mediale = +x, anteriore = -x). In lunghezza e' accorciata per stare nel campo:
-// inguine in alto, ponte di cute integra con due incisioni per la safena, finestra poplitea in basso, sopra (ak) o sotto (bk) il ginocchio.
+// Gamba destra a grandezza naturale, extraruotata e semiflessa (lato mediale = +x, anteriore = -x): lunghezze e circonferenze da ADULT.
+// Inguine in alto, ponte di cute integra con due incisioni per la safena, finestra poplitea in basso, sopra (ak) o sotto (bk) il ginocchio. Una istanza per tecnica.
 import * as THREE from 'three';
 import { MAT, pipe } from '../tools.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, belt, shell, lumen } from './base.js';
+import { limb, egg, join, shaft, ADULT, rad } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
+// le inquadrature che dipendono dalla distanza fra i due campi le completa setVariant
 export const LEG_CAMS = {
-  leg: [[.3, 60, 9], [.3, 0, -.4]],
-  groin_skin: [[-.4, 38, -2], [-.4, 1, -9.8]],
+  leg: [[.3, 78, 14], [.3, 0, 4]],
+  groin_skin: [[-.4, 48, -.5], [-.4, 1, -8.6]],
+  leg_all: [[0, 164, 104], [1, -4, 26]],
   groin: [[-.4, 25, -4.6], [-.4, -1.4, -10.2]],
   sfj: [[.7, 25, -3.4], [.6, -1.2, -8.4]],
-  gsv: [[1.6, 42, 6], [1.6, 0, -3]],
+  gsv: [[1.6, 46, 9], [1.6, 0, 0]],
   conduit: [[-4.6, 27, 6.5], [-4.6, 1, -.4]],
-  tunnel: [[.8, 46, 8], [.8, 0, -.4]],
-  pop_skin: [[1.5, 38, 17], [1.5, 1, 9.3]],
-  ak_pop: [[1.5, 24, 14.6], [1.5, -1.8, 9.3]],
-  bk_pop: [[1.5, 24, 14.6], [1.5, -1.8, 9.3]],
+  tunnel: [[.8, 60, 12], [.8, 0, 4]],
+  pop_skin: [[1.5, 38, 26.7], [1.5, 1, 19]],
+  ak_pop: [[1.5, 24, 24.3], [1.5, -1.8, 19]],
+  bk_pop: [[1.5, 24, 40.2], [1.5, -1.8, 34.9]],
 };
+// piega dell'inguine all'altezza del trocantere, rotula e malleolo alle altezze medie misurate in piedi
+const ZG = -14.6, ZK = ZG + ADULT.trochanter - ADULT.knee, ZA = ZK + ADULT.knee - ADULT.malleolus;
 const WALL = .14, BLU = 0x1d4fa8, RED = 0xc4281c;
 
 export class Leg extends Region {
+  static per = 1;
   setup() {
-    this.B = [-9.5, 9.5, -17.5, 17.5]; this.win = [-7.4, 7.4, -16.2, 16.2]; this.fall = .26; this.variant = 'ak';
-    this.pads = [[-5.1, -.8, 3.4, 13.6, 0, 2.1], [9.6, -2.3, 4.4, 5.2, .3, 4.2]];
+    this.variant = this.variant === 'bk' ? 'bk' : 'ak'; const bk = this.variant === 'bk', zd = bk ? ZK + 8.35 : ZK - 7.6;
+    this.B = [-11, 11, -17.5, zd + 8]; this.win = [-7.4, 7.4, -16.2, zd + 7]; this.lamp = 1; this.lz = (zd + 14) / 2; this.frame = { x: -16, z: -18, w: 32, d: Math.ceil(zd + 8 + 18) };
+    this.pads = [[-5.1, -.8, 3.4, 13.6, 0, 2.1], [10.4, -2.3, 4.4, 5.2, .3, 4.2]];
     this.g0 = new Cut({ x: -.55, z: -10.3, dir: [.05, 1], L: 4.6, W: 2.55, floor: -2.35, dip: .6, fat: 1.35, side: [3.0, 3.2], mark: 1 });
-    this.d0 = new Cut({ x: 1.55, z: 9.4, dir: [-.06, 1], L: 4.8, W: 2.5, floor: -2.75, dip: .5, fat: 1.0, side: [3.0, 3.0], mark: 1 });
-    this.k = [new Cut({ x: 2.35, z: -3.5, dir: [.08, 1], L: 1.45, W: .78, gape: .3, floor: .15, dip: .15, fat: .8, bed: 1.9, small: 1, mark: 1 }), new Cut({ x: 2.7, z: 1.6, dir: [.05, 1], L: 1.45, W: .78, gape: .3, floor: 0, dip: .15, fat: .8, bed: 1.9, small: 1, mark: 1 })];
+    this.d0 = new Cut({ x: 1.55, z: zd, dir: [-.06, 1], L: 4.8, W: 2.5, floor: -2.75, dip: .5, fat: 1.0, side: [3.0, 3.0], mark: 1 });
+    // le quote della safena erano state disegnate su una coscia piu' corta: qui si allungano solo le distanze
+    const zz = this.zz = z => z < -5.4 ? z : -5.4 + (z + 5.4) * (bk ? 2.6 : 1.9), K = (x, z, n, fl) => new Cut({ x, z: zz(z), dir: [n, 1], L: 1.45, W: .78, gape: .3, floor: fl, dip: .15, fat: .8, bed: 1.9, small: 1, mark: 1 }); this.k = [K(2.35, -3.5, .08, .15), K(2.7, 1.6, .05, 0)];
     this.cuts = [this.g0, this.d0, ...this.k]; this.pulG = new THREE.Vector2(); this.bp = { on: 0, t: 0 };
   }
-  // coscia piu' larga in alto; rotula e condilo sotto la finestra (ak) o sopra (bk), cresta tibiale e polpaccio nella gamba
-  skinY(x, z) {
-    const bk = this.variant === 'bk', r = x - .3, k = lerp(.022, .040, ss(z, -12, 12)), base = lerp(2.15, 1.75, ss(z, -14, 10)) - k * r * r - .00020 * r ** 4;
-    const crease = -.55 * Math.exp(-(((z + 14.6 - x * .22) / .8) ** 2)), abd = .35 * ss(-z, 15.2, 17.5), edge = ss(7.4 - Math.abs(x), 0, 2.2), zk = bk ? 2.6 : 16.6;
-    const pat = 1.05 * Math.exp(-(((x + 4.7) / 1.7) ** 2) - ((z - zk) / 2.1) ** 2) * edge, con = .55 * Math.exp(-(((x - 1.6) / 2.2) ** 2) - ((z - zk + .4) / 2.4) ** 2) * edge;
-    const tib = bk ? .42 * Math.exp(-(((x + 1.7) / .8) ** 2)) * ss(z, 5, 8) : 0, calf = bk ? .50 * Math.exp(-(((x - 4.2) / 2) ** 2)) * ss(z, 5, 9) * edge : 0, vm = bk ? 0 : .42 * Math.exp(-(((x + 1.6) / 1.9) ** 2) - ((z - 9.5) / 4.2) ** 2), add = .35 * Math.exp(-(((x - 3.4) / 2.2) ** 2)) * ss(-z, 2, 8) * edge;
-    return base + crease + abd + pat + con + tib + calf + vm + add;
+  // arto destro ruotato in fuori e nudo fino al piede, su un rotolo dietro il ginocchio; bacino, addome e arto sinistro sotto i teli
+  anatomy() {
+    const A = ADULT, bk = this.variant === 'bk', y0 = -16.5, n = Math.SQRT1_2, D = [-n, n], W = [n, n], R = { th: rad(A.thigh), lo: rad(A.lowThigh), ca: rad(A.calf), an: rad(A.ankle) }, yk = bk ? -3.4 : -4.35, sl = bk ? .1 : .172, dn = z => yk - (z - ZK) * sl;
+    // centro e raggio dell'arto lungo z: circonferenza della coscia sotto l'inguine, della coscia bassa sopra la rotula, del polpaccio, della caviglia
+    const leg = this.leg = shaft([[-34, -1.4, -8.3, R.th + .8], [ZG, -.7, -8.1, R.th + .3], [-8, -.5, 2.1 - R.th, R.th], [5, 0, -6.9, 8.95], [15, .5, bk ? -5.35 : -5.7, 7.6], [ZK - 4, .9, bk ? -4 : -4.65, R.lo], [ZK, 1, yk, 6.2], [ZK + 4.5, 1.1, dn(ZK + 4.5), 5.75], [ZK + 13, 1.2, dn(ZK + 13), R.ca], [ZK + 21, 1.05, dn(ZK + 21), 5.35], [ZK + 31, .8, dn(ZK + 31), 4.1], [ZA - 4, .7, dn(ZA - 4), R.an], [ZA, .6, dn(ZA), R.an + .15]]);
+    const on = (z, d, w, k = 0) => { const [x, y] = leg.at(z); return [x + D[0] * d + W[0] * w, y + D[1] * d + W[1] * w, z + k]; }, ax = [[...W, 0], [...D, 0], [0, 0, 1]];
+    const pat = egg(on(ZK, 5.6, 0), [2.3, 1.35, 2.5], ax, 1.8), con = egg(on(ZK, .4, 3.9, -.3), [2.7, 3.2, 3.0], ax, 3), shin = limb([ZK + 5, ZK + 14, ZK + 26, ZA - 3].map((z, i) => [...on(z, [4.9, 5.1, 3.6, 2.7][i], -.6), [1.3, 1.2, 1.1, 1][i]]), 2.6);
+    // piede: tallone, dorso, avampiede e dita; l'alluce guarda in alto
+    const [ax0, ay0] = leg.at(ZA), q = 1.42, F = (d, w, z, r) => [ax0 + q * (D[0] * d + W[0] * w * 1.06), ay0 + q * (D[1] * d + W[1] * w * 1.06), ZA + z * q, r * q], foot = [
+      limb([F(-2.6, -.2, 2.9, 2.35), F(-1.6, 0, 1.2, 2.4), F(0, 0, -.5, 2.5)], 3), limb([F(-1.6, -.2, 3.0, 2.2), F(4, -.2, 3.6, 2.3), F(8.6, .4, 4.6, 2.0)], 3.4), limb([F(0, .2, .2, 2.4), F(4.2, .6, 2.6, 2.0), F(8.6, 1.3, 4.6, 1.6)], 3.4), limb([F(4, -1.4, 3.8, 1.7), F(8.2, -1.7, 4.8, 1.5)], 2.8),
+      egg(F(.2, 2.1, .2, 0).slice(0, 3), [1.6, 1.6, 2], undefined, 2), egg(F(-.4, -2.0, .7, 0).slice(0, 3), [1.6, 1.6, 2], undefined, 2), ...[[2.35, 1.08, 3.7], [.75, .76, 4.0], [-.5, .70, 3.6], [-1.65, .66, 3.1], [-2.7, .62, 2.5]].map(([w, r, l], i) => limb([F(8.4 - i * .35, w * .9, 4.6, r * 1.05), F(9.6 + l * .45 - i * .4, w, 4.7 + (i ? .1 : 0), r * .92), F(9.4 + l - i * .4, w * 1.03, 5.1, r)], .6))];
+    // la striscia dall'inguine al campo distale la comanda la cute locale; il volume pieno li' e' scavato e disegna tutto il resto
+    const end = this.d0.z + 6.8, own = (x, z) => { const [x0, , r] = leg.at(z); return Math.min(Math.min(5.7, r * .63) - Math.abs(x - x0 - Math.min(.9, r * .1)), end - z); }, M = 8.2, parts = [leg, pat, con, shin], up = join(parts), low = join([leg, shin, ...foot]), zf = ZA - 9;
+    const s1 = Object.assign((x, y, z) => { const o = own(x, z); return Math.max(up(x, y, z) + .005 + .065 * ss(o, -.85, -.35) + .08 * ss(z, zf - .5, zf + .3), Math.min(o - .4, y + 10), z - zf - .6); }, { box: [...up.box] }), s2 = Object.assign((x, y, z) => Math.max(low(x, y, z) + .01 + .08 * (1 - ss(z, zf - .9, zf - .3)), zf - 1.2 - z), { box: [...low.box] }); s1.box[2] = -19; s1.box[5] = zf + 1; s2.box[2] = zf - 1.6;
+    const L = (z, d) => { const [, y, r] = leg.at(z); return [M + 9 + d, y0 + r + (y - r - y0) * .5, z, r]; };
+    return {
+      parts, solids: [[s1, .8], [s2, .55]], solid: 1, y0, Z: 100, table: [M - 1, 33, -62, 94], core: own, band: 1.8,
+      over: [limb([[M, y0 + A.waistD / 2, -62, A.waistB / 2], [M, y0 + A.waistD / 2, -42, A.waistB / 2 + .4], [M, y0 + A.buttockD / 2 - .8, -34, A.hipB / 2 - 1]], 4, A.waistD / A.waistB), limb([-20, -8, 5, 15, ZK, ZK + 13, ZK + 31, ZA].map((z, i) => L(z, i * .5)), 3), limb([[M + 12.6, y0 + 4, ZA + 4, 3.6], [M + 14, y0 + 12, ZA + 6, 3], [M + 16, y0 + 19.5, ZA + 7.5, 2.4]], 2)],
+      props: [limb([[-10, y0 + 2.2, ZK + 1, 3.1], [12.5, y0 + 2.2, ZK + 1, 3.1]], 2), limb([[-8, y0 + 1, ZA - 9, bk ? 4 : 1.6], [10, y0 + 1, ZA - 9, bk ? 4 : 1.6]], 2)], win: [[-15, -16.2], [6.4, -16.2], [13, ZA + 15], [-18.5, ZA + 15]], noTowel: [2],
+    };
+  }
+  // rilievi della striscia centrale, da aggiungere alla forma dell'arto
+  skin0(x, z) {
+    const v = z - this.d0.z;
+    const crease = -.55 * Math.exp(-(((z - ZG - x * .22) / .8) ** 2)), abd = .35 * ss(-z, 15.2, 17.5), add = .30 * Math.exp(-(((x - 3.4) / 2.2) ** 2)) * ss(-z, 2, 8);
+    const vm = this.variant === 'bk' ? 0 : .38 * Math.exp(-(((x + 1.6) / 1.9) ** 2) - (v / 4.2) ** 2);
+    return crease + abd + add + vm;
   }
   // colpo d'aria del tunnellizzatore: la cute si solleva sulla punta che avanza
   bump(x, z) { const b = this.bp; if (!b.on) return 0; const p = this.tunP(b.t), d = Math.hypot(x - p.x, (z - p.z) * .8); return .34 * Math.exp(-d * d / 1.1) * b.on; }
@@ -63,7 +91,7 @@ export class Leg extends Region {
     this.lazyO = () => this.part('fO', shell(fA, WALL, sl), .078, art, (x, y, z) => { const L = lu(x, y, z), [a, b] = w0(x, y, z); return [a * (1 - L), b * (1 - L), L, lerp(1, .72, L)]; }, g);
     this.rims.prox = { p: this.G(0, -1.3, -.95), pts: this.oval(fA, g, uf, -.95, 1.12, .30, 1), id: 'an_prox', on: () => true, flow: D => D('unclamp') };
     // safena in sede: crosse, inguine e incisioni a ponte
-    const gs = [[g.X(1.24, .55), -1.72, g.Z(1.24, .55), .27], [g.X(1.42, 1.05), -1.28, g.Z(1.42, 1.05), .26], [g.X(1.7, 2.4), -.86, g.Z(1.7, 2.4), .235], [g.X(2.0, 4.4), -.35, g.Z(2.0, 4.4), .225], [2.25, .22, -4.6, .22], [2.35, .32, -3.5, .22], [2.45, .28, -2.2, .22], [2.62, .15, .4, .22], [2.70, .18, 1.6, .22], [2.80, .12, 2.9, .22], [3.0, -.3, 5, .22]];
+    const gs = [[g.X(1.24, .55), -1.72, g.Z(1.24, .55), .27], [g.X(1.42, 1.05), -1.28, g.Z(1.42, 1.05), .26], [g.X(1.7, 2.4), -.86, g.Z(1.7, 2.4), .235], [g.X(2.0, 4.4), -.35, g.Z(2.0, 4.4), .225], ...[[2.25, .22, -4.6], [2.35, .32, -3.5], [2.45, .28, -2.2], [2.62, .15, .4], [2.70, .18, 1.6], [2.80, .12, 2.9], [3.0, -.3, 5]].map(([x, y, z]) => [x, y, this.zz(z), .22])];
     const gsv = this.fS = tube(gs), stub = tube([gs[0], [g.X(1.34, .82), -1.44, g.Z(1.34, .82), .25], [g.X(1.42, 1.02), -1.30, g.Z(1.42, 1.02), .20]]), trib = this.T(g, [[1.45, -1.25, 1.2, .13], [.9, -.95, .9, .11], [.2, -.75, 1.5, .10], [-.6, -.6, 2.5, .09]]); this.gsPts = gs;
     this.part('fv', tree([fv, stub], .15), .10, ven, () => [.08, .08, 0, 1], g); this.add('gsv', this.iso(tree([gsv, trib], .1), .085, ven, () => [.04, .04, 0, 1])); { const p = this.G(1.40, -1.32, .98); this.tieAt('sfjT', p, .215); }
     const nv = (n, F, pts, r, seg = 70) => this.add(n, pipe(pts.map(q => F.call(this, ...q)), r, this.nerve, seg, 10)); nv('fn', this.G, [[-1.5, -3.0, -6.8], [-1.52, -2.1, -3.6], [-1.6, -1.9, -1.2], [-1.75, -1.95, .8], [-1.95, -2.3, 3.2], [-2.1, -3, 5.6]], .19); nv('fn2', this.G, [[-1.58, -1.92, -1.5], [-1.45, -1.9, .4], [-1.5, -2.1, 2.4], [-1.7, -2.8, 5]], .09); nv('fn3', this.G, [[-1.6, -1.9, -1.4], [-2.05, -1.75, .6], [-2.5, -1.9, 2.6]], .08);
@@ -86,9 +114,9 @@ export class Leg extends Region {
     this.sheaths = [sh, this.vs.ak.sh, this.vs.bk.sh];
 
     // --- vena prelevata, distesa su una garza umida accanto al campo
-    const vt = this.vt = [[-5.05, -6.4], [-4.7, -4.4], [-5.25, -2.0], [-4.85, .6], [-5.2, 3.0], [-4.95, 5.0]].map(([x, z]) => V(x, this.skinY(x, z) + .98, z)); const vf = this.fV = tree([tube(vt.map((p, i) => [p.x, p.y, p.z, lerp(.20, .25, i / 5)])), ...[[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => { const y = this.skinY(x, z) + .98; return tube([[x, y, z, .11], [x + q * .32, y, z + .12, .085], [x + q * .55, y - .05, z + .22, .07]]); })], .1);
+    const vt = this.vt = [[-5.05, -6.4], [-4.7, -4.4], [-5.25, -2.0], [-4.85, .6], [-5.2, 3.0], [-4.95, 5.0]].map(([x, z]) => V(x, this.ground(x, z) + 1.18, z)); const vf = this.fV = tree([tube(vt.map((p, i) => [p.x, p.y, p.z, lerp(.20, .25, i / 5)])), ...[[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => { const y = this.ground(x, z) + 1.18; return tube([[x, y, z, .11], [x + q * .32, y, z + .12, .085], [x + q * .55, y - .05, z + .22, .07]]); })], .1);
     this.gauze[0].position.y = .12;   // la cute si solleva un poco quando le ferite si aprono
-    this.add('vein', this.iso(vf, .075, this.vnM, () => [0, 0, 0, 1])); this.brP = [[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => V(x + q * .34, this.skinY(x, z) + 1.0, z + .13)); this.brP.forEach((p, i) => this.tieAt('br' + i, p, .105, .5));
+    this.add('vein', this.iso(vf, .075, this.vnM, () => [0, 0, 0, 1])); this.brP = [[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => V(x + q * .34, this.ground(x, z) + 1.2, z + .13)); this.brP.forEach((p, i) => this.tieAt('br' + i, p, .105, .5));
     const ink = this.ink = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.03, .02, .16), roughness: .5 }); this.inkL = (pts, f) => pipe(pts.map(p => p.clone().setY(topY(f, p.x, p.z, 3.5) + .012)), .028, ink, 110, 5);
     { const c = new THREE.CatmullRomCurve3(vt), pts = c.getPoints(34); this.vLine = pts.map(p => p.clone().setY(topY(vf, p.x, p.z, 3.5) + .03)); this.add('vInk', this.inkL(pts, vf), 'none'); }
 
@@ -132,7 +160,11 @@ export class Leg extends Region {
     s.rim = { p: this.D(u(0), yT, 0), pts: this.oval(fA, d, u, 0, 1.08, .25, -1), id: 'an_dist', on: () => true, flow: D => D('un_pop') || D('unclamp') }; s.bleedP = this.D(bk ? .36 : .74, 0, .95); s.bleedP.y = topY(s.v[0], s.bleedP.x, s.bleedP.z) + .03;
     this.add(S('vr'), this.group(...[-.16, .02, .2].map(q => { const c = s.bleedP.clone().add(V(0, 0, q)); return pipe([c.clone().add(V(-.13, -.03, -.05)), c.clone().add(V(0, .04, 0)), c.clone().add(V(.13, -.03, .05))], .022, MAT.prolene, 10, 6); })));
   }
-  setVariant(v) { v = v === 'bk' ? 'bk' : 'ak'; this.variant = v; this.lazyO?.(); this.lazyG?.(); this.lazyO = this.lazyG = null; if (this.lazy[v]) { this.lazy[v](); delete this.lazy[v]; } for (const k in this.vs) this.vs[k].sh.off = k !== v; this.rims.dist = this.vs[v].rim; this.dirty = 1; this.g.updateMatrixWorld(true); }
+  setVariant() {
+    const v = this.variant, L = LEG_CAMS, z = this.d0.z, a = this.k[0].z - 2, b = this.k[1].z + 2, fit = (k, z0, z1, x) => { const h = Math.max(42, (z1 - z0) * 1.95), m = (z0 + z1) / 2; L[k][0] = [x, h, m + h * .13]; L[k][1] = [x, 0, m]; };
+    L.pop_skin[0][2] = z + 7.6; L.pop_skin[1][2] = z - .1; for (const k of ['ak_pop', 'bk_pop']) { L[k][0][2] = z + 5.2; L[k][1][2] = z - .1; } fit('gsv', Math.min(a, -8), b, 1.6); fit('tunnel', this.g0.z + 2, z - 1, .8); fit('leg', this.g0.z - 4, z + 4, .3);
+    this.lazyO?.(); this.lazyG?.(); this.lazyO = this.lazyG = null; if (this.lazy[v]) { this.lazy[v](); delete this.lazy[v]; } for (const k in this.vs) this.vs[k].sh.off = k !== v; this.rims.dist = this.vs[v].rim; this.dirty = 1; this.g.updateMatrixWorld(true);
+  }
 
   targets(k) {
     const s = this.vs[this.variant], g = this.g0, d = this.d0, S = (c, u, v) => { const x = c.X(u, v), z = c.Z(u, v); return V(x, this.skinH(x, z) - .1, z); };
@@ -193,7 +225,7 @@ export class Leg extends Region {
     const thr = D('pull'); S('gFree', sew && !thr && ig); S('iFree', sew && !thr && D('marca')); S('gIn', thr && ig); S('iIn', thr && ig && D('marca')); S('tun', D('tunnel') && !D('eparina'));
     for (const k in this.vs) { const on = k === o && id, q = this.vs[k]; if (!q.rim) continue; const X = (nm, v) => S(nm + '_' + k, on && v); for (const m of ['tn', 'tib', 'gas', 'sol', 'pes', 'pes2', 'vm', 'sat', 'amt', 'gra', 'pV0', 'pV1']) X(m, true); X('pA', !D('art_p')); X('pO', D('art_p')); X('lA0', part('lacci_p', 0) && !D('emostasi')); X('lA1', part('lacci_p', 1) && !D('emostasi')); X('lV', D('lacci_p') && !D('emostasi')); const dn = n('an_dist'); X('gF', thr && !dn); X('iF', thr && !dn && D('marca')); X('gH', dn); const tw = cr('fp_twist') && !D('cr_twist'); X('iH', dn && D('marca') && !tw); X('iT', dn && tw); for (let i = 0; i < 2; i++) X('cP' + i, part('clamp_p', i) && !part('un_pop', i)); X('vr', D('cr_pv_fix')); }
     this.pin(3, s.c?.[0] || V(0, -90, 0), part('clamp_p', 0) && !part('un_pop', 0)); this.pin(4, s.c?.[1] || V(0, -90, 0), part('clamp_p', 1) && !part('un_pop', 1)); S('resc', D('cr_fp_fix') && ig);
-    this.su.uMap.value.set(1.55, -6.1, 3.1, 6.4); this.tg.map = D('cute') && !D('skip') || !st.done.cute ? 1 : D('skip') && !D('pelle_d') ? .5 : 0;
+    this.su.uMap.value.set(1.55, -6.1, 3.1, this.k[1].z + 3.2); this.tg.map = D('cute') && !D('skip') || !st.done.cute ? 1 : D('skip') && !D('pelle_d') ? .5 : 0;
     this.pulB = part('clamp_f', 2) && !part('unclamp', 0) ? 0 : 1; this.pulA = 1; this.flowG = D('unclamp') && !cr('fp_anast_leak') ? 1 : cr('fp_anast_leak') && !D('cr_fp_clamp') ? 1 : 0; this.twK = cr('fp_twist') || cr('fp_valve') ? .35 : 1;
     const t = D('tunnel') ? 0 : st.tr.tunnel || 0, t2 = D('pull') ? 0 : st.tr.pull || 0, on = t > 0 || t2 > 0 ? 1 : 0, tt = t > 0 ? t : 1 - t2; if (on !== this.bp.on || on && Math.abs(tt - this.bp.t) > .012) { this.bp.on = on; this.bp.t = tt; this.dirty = 1; }
     const cuts = [['art_f', 'femart', ig && !D('art_f')], ['art_p', 'popart', id && !D('art_p')]]; for (const [i, k, ok] of cuts) { const f = tr(i), v = ok && f > 0, nm = 'ln_' + i + (i === 'art_p' ? o : ''); if (v && !this.o[nm]) this.add(nm, pipe(this.path(k), .045, this.cutMat ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.10, .004, .004), roughness: .25, clearcoat: 1 }), 60, 6), 'none'); const m = this.o[nm]; if (m) { m.visible = v; m.geometry.setDrawRange(0, Math.floor(60 * f) * 36); } } void bk; void off;

@@ -7,6 +7,25 @@ import { hm, low } from './game.js';
 import { sfx } from './sfx.js';
 const $ = i => document.getElementById(i), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 
+// finestra "Sources and credits": serve anche sui telefoni, dove la sala operatoria non viene caricata
+export function fillSources(proc) {
+  // Rebuild medical sources bibliography
+  $('s_l').replaceChildren();
+  for (const k in proc.SRC) {
+    const li = el('li'), a = el('a', proc.SRC[k].n); a.href = proc.SRC[k].u; a.target = '_blank'; a.rel = 'noopener';
+    li.append(a); $('s_l').append(li);
+  }
+  // Quanto spesso capitano davvero le emergenze di questo caso, con la fonte di ogni numero
+  $('s_inc').replaceChildren();
+  for (const c of COMPLICATIONS) if (applies(c, proc.id, proc.technique)) for (const r of ratesOf(c, proc.id, proc.technique)) {
+    const li = el('li', `${r.label || c.short}, ${r.txt}. ${r.what}. `);
+    if (r.url) { const a = el('a', r.by); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
+    $('s_inc').append(li);
+  }
+  const st = $('s_case');
+  if (st) st.textContent = `${proc.code} — ${proc.title}`;
+}
+
 export class UI {
   constructor(icons) {
     this.icons = icons; this.ov = $('ov'); this.g = this.ov.getContext('2d'); this.msgs = []; this.anc = null;
@@ -42,22 +61,8 @@ export class UI {
       const l = el('li'); l.title = p; $('pha_s').append(l);
       if (fromEl) { const o = el('option', p); o.value = i; fromEl.append(o); }
     });
-    // Rebuild medical sources bibliography
-    $('s_l').replaceChildren();
-    for (const k in proc.SRC) {
-      const li = el('li'), a = el('a', proc.SRC[k].n); a.href = proc.SRC[k].u; a.target = '_blank'; a.rel = 'noopener';
-      li.append(a); $('s_l').append(li);
-    }
-    // Quanto spesso capitano davvero le emergenze di questo caso, con la fonte di ogni numero
-    $('s_inc').replaceChildren();
-    for (const c of COMPLICATIONS) if (applies(c, proc.id, proc.technique)) for (const r of ratesOf(c, proc.id, proc.technique)) {
-      const li = el('li', `${r.label || c.short}, ${r.txt}. ${r.what}. `);
-      if (r.url) { const a = el('a', r.by); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
-      $('s_inc').append(li);
-    }
+    fillSources(proc);
     const cv = $('l_cvp'); if (cv) cv.textContent = proc.chan?.label || 'CVP';
-    const st = $('s_case');
-    if (st) st.textContent = `${proc.code} — ${proc.title}`;
     this.tk = null;
   }
 
@@ -165,12 +170,13 @@ export class UI {
   close() { $('pop').hidden = true; this.anc?.setAttribute('aria-expanded', 'false'); this.anc = null; }
 
   // --- messaggi
-  say(w, t, ms = 7500) { const s = $('say'), p = el('p'); p.append(el('b', w), document.createTextNode(t)); [...s.children].forEach(c => c.classList.add('old')); s.append(p); while (s.children.length > 3) s.firstChild.remove(); setTimeout(() => p.remove(), ms); }
+  say(w, t, ms = 7500) { const s = $('say'), p = el('p'); p.append(el('b', w), document.createTextNode(t)); [...s.children].forEach(c => c.classList.add('old')); s.append(p); while (s.children.length > 3) s.firstChild.remove(); let end = performance.now() + ms, id = setTimeout(() => p.remove(), ms);
+    this.voices?.say(w, t, sec => { const till = performance.now() + sec * 1000; if (till > end) { end = till; clearTimeout(id); id = setTimeout(() => p.remove(), sec * 1000); } }); }
   banner(cls, t, m, ms) { const b = $('ban'); b.className = cls; b.replaceChildren(el('b', t), document.createTextNode(m || '')); void b.offsetWidth; b.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => b.classList.remove('on'), ms); }
   phase(t) { this.banner('ph', t, '', 1900); }
   fail(f, a, m) {
     if (f.sev < 3) { this.banner(f.sev === 2 ? '' : 'warn', f.t, m, 5200 + m.length * 22); return; }
-    this.wean(false); $('f_t').textContent = f.t; $('f_m').textContent = m;
+    this.voices?.stop(); this.wean(false); $('f_t').textContent = f.t; $('f_m').textContent = m;
     $('f_r').textContent = (f.out || 'The patient died on the table.') + ' Your next attempt starts right before the mistake.';
     clearTimeout(this.ft); this.ft = setTimeout(() => $('d_fail').showModal(), 2600);
   }

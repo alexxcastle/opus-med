@@ -89,7 +89,7 @@ const SAY = {
   sgonfia: 'Gas is off. The belly is soft again.',
 };
 
-const V_OPEN = [['pyl', 'Field'], ['pyl_near', 'Pylorus'], ['pyl_skin', 'Belly']];
+const V_OPEN = [['pyl', 'Field'], ['pyl_near', 'Pylorus'], ['pyl_all', 'Patient'], ['pyl_skin', 'Belly']];
 const V_LAP = [['pyl_scope', 'Camera'], ['pyl_scope_near', 'Pylorus'], ['pyl_skin', 'Belly']];
 const T_OPEN = [['bisturi', 'bovie', 'pinza', 'aspira'], ['bisturi', 'bovie', 'pinza', 'aspira'], ['pinza', 'bisturi', 'aprip', 'p50', 'aspira'], ['pinza', 'p50', 'aspira'], ['p40', 'p50', 'pinza', 'aspira']];
 const T_LAP = [['trocar', 'lgrasp', 'aspira'], ['trocar', 'lgrasp', 'lknife', 'aspira'], ['lgrasp', 'lknife', 'lsprd', 'p50', 'aspira'], ['lgrasp', 'p50', 'aspira'], ['p40', 'p50', 'lgrasp']];

@@ -10,7 +10,7 @@ import { U } from './tissue.js';
 export class Stage {
   constructor(canvas, q = 'alta') {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false;
-    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(.004, .012, .015); this.cam = new THREE.PerspectiveCamera(31, 1, 2, 300);
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(.004, .012, .015); this.cam = new THREE.PerspectiveCamera(31, 1, 2, 600);
     this.#env(); this.#lights(); this.q = q; this.scale = 1;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.comp = new EffectComposer(r, rt);
     this.ao = new N8AOPass(this.scene, this.cam, 4, 4); Object.assign(this.ao.configuration, { aoRadius: 1.6, distanceFalloff: 1.2, intensity: 3.2, color: new THREE.Color(.05, .004, .002), gammaCorrection: false, halfRes: true, depthAwareUpsampling: true, aoSamples: 12, denoiseSamples: 6, denoiseRadius: 10, transparencyAware: false }); this.ao.beautyRenderTarget && (this.ao.beautyRenderTarget.samples = 4);
@@ -19,7 +19,7 @@ export class Stage {
       fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse,tZ,uN,uN2;uniform vec2 uR;uniform float uTap,uT,uFlash,uDark,uExp,uFoc,uDof,uLens;
       vec3 aces(vec3 v){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081);return clamp(b*v,0.,1.);}
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+uT)*43758.5453);}
-      float zl(vec2 q){float d=texture2D(tZ,q).r;return 600./(300.-d*298.);}
+      float zl(vec2 q){float d=texture2D(tZ,q).r;return 1200./(600.-d*598.);}
       // cerchio di confusione in pixel: a fuoco il campo, morbido cio' che sta vicino all'obiettivo
       float coc(vec2 q){float z=zl(q);return clamp((abs(1./z-1./uFoc)-.0022)*uDof,0.,1.);}
       // gocce sulla visiera: x copertura, yz spostamento
@@ -47,5 +47,7 @@ export class Stage {
     const f = this.fill = new THREE.SpotLight(0xe2edff, .62, 0, .26, .95, 0); f.position.set(40, 74, -10); f.target.position.set(0, -2, 0);
     const h = this.head = new THREE.SpotLight(0xffffff, .42, 0, .20, .95, 0); this.scene.add(k, k.target, f, f.target, h, h.target);
   }
+  // la lampada segue il campo quando il distretto e' lungo (z) e si allarga quando si guarda da lontano (h)
+  aim(z, h) { for (const [l, a] of [[this.key, .275], [this.fill, .26]]) { l.position.z = (l === this.key ? 30 : -10) + z; l.target.position.z = z; l.angle = a + THREE.MathUtils.clamp((h - 62) * .0048, 0, .33); } }
   render(t) { const u = this.fin.uniforms; if (this.dz) u.tZ.value = this.ao.beautyRenderTarget.depthTexture; U.uKey.value.copy(this.key.position).sub(this.key.target.position).normalize(); u.uT.value = t % 7; this.head.position.copy(this.cam.position); this.r.info.reset(); this.comp.render(); }
 }

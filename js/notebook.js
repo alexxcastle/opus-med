@@ -7,6 +7,9 @@ import { sfx } from './sfx.js';
 import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario, applies, badgeOf, sourceOf } from './scenarios.js';
 import { resolveTechnique } from './procedures/index.js';
 
+// guide scritte (cartella procedures/), leggibili anche dove non si puo' operare
+const GUIDE = { 'heart-transplant': 'heart-transplant', cabg: 'cabg', 'carotid-cea': 'carotid-endarterectomy', 'fempop-bypass': 'femoro-popliteal-bypass', coarctation: 'neonatal-coarctation-repair', pyloromyotomy: 'pyloromyotomy' };
+
 export function mountNotebook({
   container,
   cases,
@@ -49,7 +52,7 @@ export function mountNotebook({
   let detailCase = openCaseId ? (cases.find(c => c.id === openCaseId) || null) : null;
   if (detailCase) cur = returnPage = Math.max(3, PAGES.findIndex(p => p.specs?.includes(detailCase.specialty)));
 
-  let ready = false;
+  let ready = false, blocked = null;   // blocked: motivo per cui qui non si opera ({ title, body }), vedi js/device.js
   let turning = false;
   let flipTimer = 0;
   let plannedNotice = '';
@@ -175,6 +178,8 @@ export function mountNotebook({
       </div>`;
   }
 
+  const blockedHTML = proc => `<div class="nb-blocked" role="note"><b>${blocked.title}</b><span>${blocked.body}</span>${GUIDE[proc.id] ? `<a href="/procedures/${GUIDE[proc.id]}">Read the written guide</a>` : ''}</div>`;
+
   function renderDetailHTML(proc) {
     const saved = hasSave?.(proc.id);
     const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
@@ -188,7 +193,7 @@ export function mountNotebook({
         <p class="nb-l-lead">${proc.lead}</p>
         ${done ? `<p class="nb-l-best"><b>Best score ${done.best}</b> as ${done.mode === 'primario' ? 'chief surgeon' : 'resident'}${bestTech ? ` · ${bestTech}` : ''}. Completed ${done.n === 1 ? 'once' : `${done.n} times`}.</p>` : ''}
 
-        ${renderTechniqueHTML(proc)}
+        ${blocked ? blockedHTML(proc) : `${renderTechniqueHTML(proc)}
         ${renderScenarioHTML(proc)}
 
         <div class="nb-launch-modes">
@@ -205,13 +210,13 @@ export function mountNotebook({
         <label class="nb-l-field">
           <span>Start from phase</span>
           <select id="nb_from"${disAttr}>${phaseOptions}</select>
-        </label>
+        </label>`}
 
         <div class="nb-l-actions">
-          ${saved ? `<button type="button" class="nb-resume" data-resume="1"${disAttr}>Resume saved operation</button>` : ''}
+          ${saved && !blocked ? `<button type="button" class="nb-resume" data-resume="1"${disAttr}>Resume saved operation</button>` : ''}
           <button type="button" class="nb-src-btn" data-sources="1">Sources &amp; clinical references</button>
         </div>
-        ${ready ? '' : '<div class="nb-loading-note">Preparing 3D operating theatre…</div>'}
+        ${ready || blocked ? '' : '<div class="nb-loading-note">Preparing 3D operating theatre…</div>'}
       </div>
       <div class="nb-pfoot">
         <button type="button" class="nb-nav" data-back="1">← Back to ${PAGES[returnPage].tab}</button>
@@ -546,6 +551,7 @@ export function mountNotebook({
 
   return {
     sync() { if (!turning) renderCurrent(); },
+    setBlocked(v) { blocked = v; if (!turning && detailCase) renderCurrent(); },
     setReady(v) { ready = !!v; if (!turning && detailCase) renderCurrent(); },
     goTo,
     openDetail,

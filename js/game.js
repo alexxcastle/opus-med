@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CASES, resolveTechnique } from './procedures/index.js';
 import { TOOLS, TB } from './tools.js';
-import { CAMS } from './scene.js';
+import { CAMS, WIDE } from './scene.js';
 import { DEFAULT_SCENARIO, normalizeScenario, rollScenario, scenarioSummary } from './scenarios.js';
 const V3 = THREE.Vector3, { clamp, lerp, smoothstep } = THREE.MathUtils;
 
@@ -181,12 +181,13 @@ export class Game {
     this.tray = Object.keys(TOOLS).filter(k => tr.has(k));
     if (!this.tray.includes(this.tool)) this.tray.push(this.tool);
 
-    const ck = st.bench ? 'bench' : f?.cam || (proc.homeCam ? proc.homeCam(this.D, this.phase) : f?.type === 'request' || !f
+    // cams: un'inquadratura per ogni punto da toccare, quando i punti sono in ferite lontane fra loro
+    const fc = f?.cams?.[f.cams.findIndex((_, i) => !st.part[f.id]?.[i])] || f?.cam, ck = st.bench ? 'bench' : fc || (proc.homeCam ? proc.homeCam(this.D, this.phase) : f?.type === 'request' || !f
       ? (this.D('divarica') && !this.D('chiudi') ? (proc.hasBench && this.D('espianto') && !this.D('cuffia') ? 'well' : 'main') : 'chest')
       : 'main');
-    const vw = this.view && !st.bench ? (f && this.inView(this.view, f.cam) ? f.cam : this.view) : ck;
+    const vw = this.view && !st.bench ? (f && this.inView(this.view, fc) ? fc : this.view) : ck;
     this.camW = proc.VIEWS.find(([k]) => this.inView(k, vw))?.[0];
-    if (vw !== this.camK) { this.camK = vw; this.cam.px = this.cam.pz = 0; }
+    if (vw !== this.camK) { this.camK = vw; this.cam.px = this.cam.pz = 0; this.zoomTo(Math.min(this.cam.zoom, 1.35)); }
     this.w.tool = this.tool;
     this.w.sync(st, f?.id);
     if (this.w.crankAt && this.byId.divarica) this.byId.divarica.at = this.w.crankAt;
@@ -194,6 +195,11 @@ export class Game {
   }
 
   look(v) { this.view = v; this.refresh(); }
+  get wide() { return WIDE[this.proc.region] || 'chest_all'; }
+  // zoom = moltiplicatore della distanza: indietro si arriva a vedere tutto il paziente (nella veduta laparoscopica la pelle non c'e')
+  zoomTo(z) { const d = k => Math.hypot(...CAMS[k][0].map((v, i) => v - CAMS[k][1][i])); this.cam.zoom = clamp(z, .55, this.w.reg?.scope || !CAMS[this.camK] ? 1.35 : Math.max(Math.min(1.35, 240 / d(this.camK)), d(this.wide) / d(this.camK))); }
+  // apertura: prima il paziente intero, poi la camera scende sul campo
+  opening() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; this.camK = this.wide; this.cam.zoom = 1; this.camSnap = true; this.#camera(0); this.introT = 3.4; this.camK = null; this.refresh(); }
   setTool(k) { if (this.hold || this.drag) return; if (k !== this.tool) this.view = null; this.tool = k; this.hand.set(k); this.snd.click(); this.refresh(); }
 
   // --- esiti
@@ -332,7 +338,7 @@ export class Game {
     if (id === 'vent_on' || id === 'vent_on2') st.vent = 1;
     if (id === 'clamp' || id === 'unclamp') this.snd.clack();
     if (id === 'lima_harv') this.ui.say('First assistant', 'LIMA pedicle mobilized cleanly with strong arterial flow.');
-    if (id === 'art_rca' || id === 'art_lad') { this.w.ooze(this.tip, .45, .06, 6); }
+    if (id === 'art_rca' || id === 'art_lad') { this.w.ooze(this.tip, .22, .05, 5); }
     if (id === 'aortotomy') { this.snd.snip(); this.w.ooze(this.tip, .35, .05, 5); }
     if (id === 'unclamp') {
       this.w.v.jolt = .5; this.slow = 2.6;
@@ -633,11 +639,11 @@ export class Game {
       this.snd.run(T === 'sega' ? 'sega' : T === 'bovie' ? 'bovie' : null, T === 'sega' || (T === 'bovie' && on));
       d.out = !on;
       if (on) {
-        const spd = a.spd || (this.proc.region && /^(arterio|art_|transez|piano|core)/.test(a.id)) ? a.spd || 4 : a.id === 'sterno' ? 7 : a.path === 'rca_cut' || a.path === 'lad_cut' ? 3.5 : a.path === 'cuff' ? 12 : 13;
+        const spd = a.spd || (this.proc.region && /^(arterio|art_|transez|piano|core)/.test(a.id)) ? a.spd || 4 : a.id === 'sterno' ? 7 : a.path === 'rca_cut' || a.path === 'lad_cut' ? 1.2 : a.path === 'cuff' ? 12 : 13;
         const nf = Math.min(b[1], f0 + dt * spd);
         if (nf > f0 + 1e-3) {
           const q = st.qs[a.id]; q[0] += b[0] * (nf - f0); q[1] += nf - f0; d.f = nf / P.L; st.tr[a.id] = d.f;
-          const at = P.pts[Math.max(0, P.cum.findIndex(c => c >= nf))]; this.w.sync(st, a.id);
+          const at = P.pts[Math.max(0, P.cum.findIndex(c => c >= nf))]; if (a.path === 'peri') this.w.p.sac.tip = this.hpT.x; this.w.sync(st, a.id);
           this.cutFx = (this.cutFx || 0) + dt;
           if (this.cutFx > .07) {
             this.cutFx = 0;
@@ -761,8 +767,8 @@ export class Game {
     const asp = innerWidth / innerHeight, fit = clamp(1.25 / asp, 1, 2.5), l = new V3(...k[1]), p = new V3(...k[0]).sub(l).multiplyScalar(fit * c.zoom).add(l);
     if (!this.run && !this.dead) { p.x += Math.sin(this.t * .12) * 3; p.z += Math.cos(this.t * .1) * 1.6; }
     p.x += c.px; p.z += c.pz; l.x += c.px; l.z += c.pz;
-    const r = 1 - Math.exp(-dt * (this.camSnap ? 1e3 : 2.7)); this.camSnap = false;
-    c.p.lerp(p, r); c.l.lerp(l, r); S.cam.position.copy(c.p); S.cam.up.set(0, 0, -1); S.cam.lookAt(c.l); S.head.target.position.copy(c.l);
+    this.introT = Math.max(0, (this.introT || 0) - dt); const r = this.camSnap ? 1 : 1 - Math.exp(-dt * (this.introT ? 2.7 * smoothstep(3 - this.introT, 0, 2) : 2.7)); this.camSnap = false;
+    c.p.lerp(p, r); c.l.lerp(l, r); S.cam.position.copy(c.p); S.cam.up.set(0, 0, -1); S.cam.lookAt(c.l); S.head.target.position.copy(c.l); S.aim(this.w.reg?.lamp ? Math.max(0, c.l.z - 9.4) : 0, c.p.y);
   }
 
   report() {

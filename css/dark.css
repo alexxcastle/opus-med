@@ -74,6 +74,7 @@ html.dark:not([data-sim]){color-scheme:dark;background:#111111;
 .dark .menu .is-paper .nb-mini-seg button[aria-pressed=true]{background:#c22d1f;border-color:#c22d1f;color:#ffffff}
 .dark .menu .is-paper .nb-m-res{background:#272624;border-color:#f3f3f1;color:#f3f3f1}.dark .menu .is-paper .nb-m-res:hover:not(:disabled){background:#33322f}
 .dark .menu .is-paper .nb-m-res span{color:#cfcec8}
+.dark .menu .is-paper .nb-blocked{border-color:#f3f3f1;color:#f3f3f1}.dark .menu .is-paper .nb-blocked span{color:#cfcec8}
 .dark .menu .nb-curl:not(.on-cover){background:linear-gradient(135deg,transparent 48%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.06) 100%)}
 .dark .menu #load i{background:#3a3a3a}.dark .menu #load u{background:#f3f3f1}
 /* finestre e guida della landing */

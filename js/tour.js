@@ -25,7 +25,7 @@ function getVisibleTarget(selector) {
   return null;
 }
 
-export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
+export function mountTour({ notebook, replayStartBtn, replayOrBtn, canOperate = () => true }) {
   // Build lightweight fixed overlay layer once
   const shield = document.createElement('div');
   shield.className = 'tour-shield';
@@ -78,6 +78,7 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
       prefer: 'left',
       pad: 10,
       onEnter: () => notebook?.openDetail('heart-transplant'),
+      operate: true,   // saltato dove non si puo' operare
       settleMs: 560,
     },
     {
@@ -91,6 +92,8 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
       settleMs: 540,
     },
   ];
+
+  const startSteps = () => START_STEPS.filter(s => !s.operate || canOperate());
 
   const OR_STEPS = [
     {
@@ -349,7 +352,7 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
   if (replayStartBtn) {
     replayStartBtn.onclick = () => {
       sfx.click();
-      open(START_STEPS, START_KEY);
+      open(startSteps(), START_KEY);
     };
   }
   if (replayOrBtn) {
@@ -365,7 +368,7 @@ export function mountTour({ notebook, replayStartBtn, replayOrBtn }) {
       if (!readFlag(START_KEY)) {
         setTimeout(() => {
           if (document.body.classList.contains('menu') && !activeSteps) {
-            open(START_STEPS, START_KEY);
+            open(startSteps(), START_KEY);
           }
         }, 420);
       }

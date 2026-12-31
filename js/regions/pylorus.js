@@ -1,16 +1,18 @@
 // Addome di un lattante di cinque settimane. Due vedute dello stesso piloro:
 //  - 'open': piccola incisione nel quadrante superiore destro, il piloro viene portato fuori dalla ferita
 //  - 'lap': tre trocar, poi la telecamera; cute e teli spariscono e resta la cavita' addominale
-// Testa in alto (-z), destra del paziente = -x (duodeno), sinistra = +x (stomaco). Ingrandito circa due volte.
+// Testa in alto (-z), destra del paziente = -x (duodeno), sinistra = +x (stomaco). Tutto e' ingrandito 2.4 volte rispetto alle misure di BABY (0-3 mesi).
 import * as THREE from 'three';
 import { MAT, pipe } from '../tools.js';
 import { tissue } from '../tissue.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, shell, lumen } from './base.js';
+import { limb, egg, trunk, head, headAxes, BABY, rad } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 export const PYLORUS_CAMS = {
-  pyl_skin: [[.6, 31, 9.5], [.6, .4, .6]],
+  pyl_skin: [[1.6, 34, 10.5], [1.6, .4, .6]],
+  pyl_all: [[3.7, 196, 56], [3.7, -8, -9]],
   pyl: [[.1, 17, 7.2], [.1, .9, .1]],
   pyl_near: [[0, 11, 5.2], [0, 1.6, 0]],
   pyl_scope: [[.4, 12.5, 10.5], [.3, .7, -.5]],
@@ -21,17 +23,30 @@ const FLOOR = -2.4, WALL = .40, DROP = 2.7;
 const AX = [[-5.0, -2.6, .35, .62], [-3.9, -.5, .22, .74], [-2.7, .62, .10, .70], [-1.55, .92, 0, .98], [0, 1.0, 0, 1.20], [1.5, 1.0, -.05, 1.10], [2.9, .72, -.15, 1.0], [4.3, -.5, -.3, 1.15], [5.5, -2.5, -.4, 1.3]];
 const X0 = -1.62, X1 = 1.95, XE = 2.65;   // inizio e fine della miotomia, estensione sull'antro
 const mid = x => .06 * Math.sin(x * 1.6);
-const UMB = [3.7, 4.7], PORTS = [UMB, [-4.9, 2.9], [5.6, -1.9]];
+const UMB = [3.7, 4.7], PORTS = [UMB, [-4.9, 2.9], [10.4, -1.9]], ZOOM = 2.4, MX = UMB[0];
 
 export class Pylorus extends Region {
   setup() {
-    this.B = [-9.5, 10, -8.5, 9.5]; this.win = [-7.4, 7.9, -6.0, 7.2]; this.fall = .30; this.infl = 0;
-    this.pads = [[-9.4, 4.6, 4.4, 4.0, .4, 2.3], [10.2, -4.2, 4.2, 4.6, -.3, 5.1]];
+    this.B = [-8.5, 16, -14.5, 14]; this.win = [-7.4, 7.9, -6.0, 7.2]; this.fall = .30; this.infl = 0;
+    this.pads = [[-9.0, 5.4, 4.4, 4.0, .4, 2.3], [16.2, -5.2, 4.2, 4.6, -.3, 5.1]];
     this.c = new Cut({ x: .1, z: 0, dir: [1, .04], L: 4.6, W: 1.75, floor: -3.0, dip: .3, fat: .7, gape: .45, side: [3.1, 3.0], mark: 1 }); this.cuts = [this.c];
     this.rate = { del: 1.5, infl: 1.0 };
   }
-  skinY(x, z) { const u = x - .6, v = z - .6; return .75 - .020 * u * u - .0004 * u ** 4 - .010 * v * v - .55 * Math.exp(-((x - UMB[0]) ** 2 + (z - UMB[1]) ** 2) / .20) + .10 * Math.exp(-((Math.hypot(x - UMB[0], z - UMB[1]) - .62) ** 2) / .06); }
-  bump(x, z) { const W = this.win, e = Math.min(x - W[0], W[1] - x, z - W[2], W[3] - z); return (this.infl || 0) * 1.7 * ss(e, 0, 4.5); }
+  // il lattante intero, supino. Ombelico a circa il 62% fra xifoide e pube (Onal 2010); braccia lungo i fianchi e gambe divaricate sono una scelta mia
+  anatomy() {
+    const A = Object.fromEntries(Object.entries(BABY).map(([k, v]) => [k, v * ZOOM])), M = MX, y1 = 1, y0 = y1 - A.chestD + .4, zu = UMB[1], zp = zu + 4.52 * 1.127 * ZOOM, zx = zu - 7.41 * 1.127 * ZOOM, zr = zp + 2.2 * ZOOM, zv = zr - A.crownRump, s = A.headL / 19.2, H = head([M, y0 + 10.6 * s, zv + 10.8 * s], headAxes(0, .04), s, 1);
+    const ra = rad(A.armC), rf = rad(A.forearmC), rt = rad(A.thigh), rc = rad(A.calf), rk = rad(A.ankle), rn = rad(A.neck), zs = zx - 5.2 * ZOOM, wb = A.waistB / 2, cb = A.chestB / 2, hb = A.hipB / 2, sh = A.shoulder / 2, S = f => [1, -1].map(f);
+    const belly = trunk(M, [[zs - 2, -6.5, y0 + 4, 7], [zs + 3, -1.4, y0, cb - 1], [zx - 5, y1 + .3, y0, cb], [zx + 2, y1 + .2, y0, cb - .2], [-4, y1, y0, wb + .3], [2, y1, y0, wb], [8, y1 - .1, y0, wb + .2], [13, y1 - 1.0, y0, hb - .4], [zp, y1 - 3.4, y0, hb], [zr, y1 - 8, y0 + 1, hb - 1.5]], 3);
+    return {
+      parts: [belly, limb([[M, y0 + 10, zs - 9, rn], [M, y0 + 10, zs + 2, rn + .5]], 4)], y0, R: 70, Z: 72, table: [M, 38, -70, 72], lift: .6, sag: .035, it: 160, shade: 1.1, band: .42, relief: (x, z) => this.ombelico(x, z), win: [[M - 10.4, -13], [M + 10.4, -13], [M + 10, 12.4], [M - 10, 12.4]],
+      core: (x, z) => 1.3 - Math.hypot((x - .9) / 7, (z - 1) / 6.5),
+      over: [H[0], H[1], H[4], ...S(i => limb([[M + i * (sh - ra), y0 + 9.5, zs + 2.5, ra + .8], [M + i * (sh + 2.5), y0 + 6, zs + 2.5 + A.upperArm * .9, rf], [M + i * (sh - .5), y0 + 5, zs + A.upperArm * .9 + A.lowerArm * .75, rk * .85], [M + i * (sh - 1), y0 + 5, zs + A.upperArm * .9 + A.lowerArm, rk * .85]], 3)),
+        ...S(i => limb([[M + i * (hb - rt), y0 + rt + 1.6, zp - 1, rt + 1.4], [M + i * (hb + 1), y0 + rt + 2.4, zp + A.rumpKnee * .36, rt + .9], [M + i * (hb + 4.4), y0 + rt + 2.4, zp + A.rumpKnee * .70, rc + 1.4], [M + i * (hb + 2.4), y0 + rc + 1, zp + A.rumpKnee * .72 + A.kneeSole * .36, rc + 1.1], [M + i * (hb - 3), y0 + rk + .5, zp + A.rumpKnee * .72 + A.kneeSole * .86, rk], [M + i * (hb - .5), y0 + rk + 5, zp + A.rumpKnee * .72 + A.kneeSole * .95, 3.6]], 3))],
+    };
+  }
+  skin0(x, z) { const d = Math.min(.96, Math.abs(x - MX) / (BABY.waistB * ZOOM / 2)); return 1 - BABY.chestD * ZOOM / 2 * (1 - (1 - d ** 2.5) ** .4) + this.ombelico(x, z); }
+  ombelico(x, z) { return -.55 * Math.exp(-((x - UMB[0]) ** 2 + (z - UMB[1]) ** 2) / .20) + .10 * Math.exp(-((Math.hypot(x - UMB[0], z - UMB[1]) - .62) ** 2) / .06); }
+  bump(x, z) { const e = this.inside(x, z); return (this.infl || 0) * 1.7 * ss(e, 0, 4.5); }
   // nella veduta della telecamera non ci sono piu' cute ne' teli: il fondo e' la cavita'
   skinH(x, z) { return this.scope ? FLOOR : super.skinH(x, z); }
   ground(x, z) { return this.scope ? FLOOR - .3 : super.ground(x, z); }
@@ -66,7 +81,7 @@ export class Pylorus extends Region {
     { const g = new THREE.Group(), a = this.on(-2.75, .1, .02), b = V(-15, 9, 4.5), q = a.clone().lerp(b, .07); g.add(pipe([q, a.clone().lerp(b, .5), b], .15, MAT.black, 40, 12)); for (const s of [1, -1]) g.add(pipe([q, q.clone().lerp(a, .5).add(V(0, .02, .16 * s)), a.clone().add(V(.05, -.06, .20 * s))], .065, MAT.fieldSteel, 16, 8)); this.add('presaL', g, 'metal'); }
 
     // trocar piantati nella parete
-    const blu = new THREE.MeshPhysicalMaterial({ color: 0x2a5d9c, roughness: .35, clearcoat: .6 }), cyl = (r0, r1, h, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 24), m); o.position.y = y; return o; }; this.tr = PORTS.map(([x, z], i) => { const k = i ? .62 : .8, g = this.group(cyl(.26, .26, 1.6, .5, MAT.clear), cyl(.55, .68, .7, 1.6, blu), cyl(.68, .68, 1.3, 2.5, blu), cyl(.5, .5, .3, 3.25, MAT.black)); g.scale.setScalar(k); g.rotation.set(-z * .03, 0, x * .05); return this.add('tr' + i, g, 'metal'); });
+    const blu = new THREE.MeshPhysicalMaterial({ color: 0x2a5d9c, roughness: .35, clearcoat: .6 }), cyl = (r0, r1, h, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 24), m); o.position.y = y; return o; }; this.tr = PORTS.map(([x, z], i) => { const k = i ? .62 : .8, g = this.group(cyl(.26, .26, 1.6, .5, MAT.clear), cyl(.55, .68, .7, 1.6, blu), cyl(.68, .68, 1.3, 2.5, blu), cyl(.5, .5, .3, 3.25, MAT.black)); g.scale.setScalar(k); g.rotation.set(-z * .03, 0, Math.min(.3, x * .05)); return this.add('tr' + i, g, 'metal'); });
     this.add('tubo', pipe([[.5, 2, 0], [1.6, 2.2, .6], [3.2, 1.0, 1.8], [6, .2, 4], [14, -2, 8]].map(([x, y, z]) => V(x + UMB[0], y + 1.6, z + UMB[1])), .16, MAT.clear, 60, 10), 'none');
     this.ps = PORTS.map((p, i) => { const g = new THREE.Group(); for (const d of [-.12, .12]) g.add(pipe([[-.2, -.02, d], [0, .10, d], [.2, -.02, d]], .03, MAT.prolene, 10, 6)); return this.add('ps' + i, g, 'none'); });
     // divaricatore autostatico piccolo
@@ -105,7 +120,7 @@ export class Pylorus extends Region {
     S('p0', vis && !some); S('p1', vis && some && !full); S('p2', vis && full && !ext); S('p3', vis && full && ext); S('m1', vis && some && !full); S('m2', vis && full); S('vene', vis);
     const pf = C.py_perf; S('buco', vis && pf === 'active' && !D('cr_pf_fix')); S('ppt', vis && D('cr_pf_fix') && !D('cr_pf_om')); S('omen', vis && D('cr_pf_om'));
     for (const n of this.cave) S(n, this.scope); S('presaL', this.scope && D('presa'));
-    this.skin.visible = !this.scope; this.drape.visible = !this.scope; for (const t of this.towels) t.visible = !this.scope; for (const g of this.gauze) g.visible = !this.scope && (D('muscoli') || D('porto'));
+    this.skin.visible = !this.scope; this.drape.visible = !this.scope; for (const t of [...this.towels, ...(this.fixed || [])]) t.visible = !this.scope; for (const g of this.gauze) g.visible = !this.scope && (D('muscoli') || D('porto'));
     const out = lap && !this.scope && !D('sgonfia'); this.tr.forEach((g, i) => S('tr' + i, out && (i ? part('porti', i - 1) : D('porto')))); S('tubo', out && D('gas')); this.ps.forEach((g, i) => S('ps' + i, lap && part('pelle', i)));
     for (const [id, k, ok] of [['incidi', 'mio', !some], ['cr_ext', 'estendi', !ext]]) { const f = D(id) ? 1 : tr(id), on = !!(vis && ok && f > 0), key = 'ln_' + id; if (on && !this.o[key]) this.add(key, pipe(this.path(k), .05, this.cutMat ??= new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.12, .006, .006), roughness: .25, clearcoat: 1 }), 60, 6), 'none'); const m = this.o[key]; if (m) { m.visible = on; m.geometry.setDrawRange(0, Math.floor(60 * f) * 36); } }
   }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, tissue } from '../tissue.js';
 import { MAT, pipe } from '../tools.js';
 import { net, topY } from '../iso.js';
+import { Body } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 export const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const to = (v, t, r, dt) => { const d = t - v; return Math.abs(d) < 1e-3 ? t : v + d * (1 - Math.exp(-r * dt)); };
@@ -31,10 +32,10 @@ export function belt(pts, rx, ry, mat, seg = 60, rad = 20) {
 }
 
 export class Region {
-  constructor(p, hand) {
-    this.p = p; this.hand = hand; this.g = new THREE.Group(); this.g.visible = false; p.g.parent.add(this.g); this.o = {}; this.solid = new Set(); this.metal = new Set(); this.v = {}; this.tg = {}; this.pins = Array.from({ length: 6 }, () => new THREE.Vector4(0, -90, 0, 0)); this.rims = {}; this.dirty = 1; this.sheaths = [];
+  constructor(p, hand, variant) {
+    this.p = p; this.hand = hand; this.variant = variant; this.g = new THREE.Group(); this.g.visible = false; p.g.parent.add(this.g); this.o = {}; this.solid = new Set(); this.metal = new Set(); this.v = {}; this.tg = {}; this.pins = Array.from({ length: 6 }, () => new THREE.Vector4(0, -90, 0, 0)); this.rims = {}; this.dirty = 1; this.sheaths = [];
     this.un = { uPul: { value: new THREE.Vector2() }, uPin: { value: this.pins }, uAth: { value: new THREE.Vector4(0, -90, 0, 1) }, uAthK: { value: 0 } };
-    this.setup(); this.#skin(); this.cuts.forEach(c => this.#wall(c)); this.#drapes(); this.#pool(); this.build(); this.sheaths.forEach(s => this.#sheath(s));
+    this.setup(); this.body = this.anatomy ? new Body(this.anatomy(), (x, z) => this.skin0(x, z)) : null; this.#skin(); if (this.body) this.#around(); this.cuts.forEach(c => this.#wall(c)); this.#drapes(); this.#pool(); this.build(); this.sheaths.forEach(s => this.#sheath(s));
     this.bs = this.cuts.flatMap(c => Array.from({ length: Math.round(c.L * 3) }, (_, i) => ({ c, v: lerp(-.92, .92, Math.random()), q: i % 2 ? 1 : -1, w: .10 + Math.random() ** 5 * (c.small ? .8 : 2.6), f: Math.random() * 6, t: 0 })));
     this.refresh(); this.g.updateMatrixWorld(true);
   }
@@ -72,14 +73,23 @@ export class Region {
 
   // --- cute
   lift(x, z) { let y = 0; for (const c of this.cuts) { if (c.b + c.s < .01) continue; const [u, v] = c.uv(x, z), t = v / c.L; if (Math.abs(t) > 1.05) continue; const w = c.w(t), d = Math.abs(u) - w; if (d < 3) y += c.prof(t) * (.30 * c.b + .06 * c.s) * Math.exp(-d * d / 1.7) * (w > .02 ? 1 : 0); } return y; }
+  // skin0 e' la cute del distretto; attorno continua il corpo
+  skinY(x, z) { return this.body ? this.body.skin(x, z) : this.skin0(x, z); }
+  // distanza dal bordo della finestra nei teli, positiva dentro
+  inside(x, z) { if (this.body) return this.body.inside(x, z); const W = this.win; return Math.min(x - W[0], W[1] - x, z - W[2], W[3] - z); }
   skinH(x, z) { return this.skinY(x, z) + this.lift(x, z) + (this.bump?.(x, z) || 0); }
   #skin() {
-    const [x0, x1, z0, z1] = this.B, S = .25, nx = Math.round((x1 - x0) / S) + 1, nz = Math.round((z1 - z0) / S) + 1, g = new THREE.BufferGeometry(), n = nx * nz, W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4 + 3] = 1; this.sk = { nx, nz, S, x0, z0 };
+    const [x0, x1, z0, z1] = this.B, S = .25, nx = Math.round((x1 - x0) / S) + 1, nz = Math.round((z1 - z0) / S) + 1, g = new THREE.BufferGeometry(), n = nx * nz, W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4 + 3] = 1;
+    // quote a riposo, calcolate una volta sola. on: 0 dove la pelle la disegna il volume pieno del corpo
+    const y = new Float32Array(n), on = new Uint8Array(n).fill(1); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i; y[q] = this.skinY(x, z) - 3 * ss(-this.inside(x, z), .22, 1.2); if (this.body?.solid && this.body.own(x, z) < -.8) on[q] = 0; } this.sk = { nx, nz, S, x0, z0, y, on };
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('_w', new THREE.BufferAttribute(W, 4));
     const vec = () => Array.from({ length: 4 }, () => new THREE.Vector4()); this.su = { uCA: { value: vec() }, uCB: { value: vec() }, uInk: { value: new THREE.Vector4() }, uMap: { value: new THREE.Vector4() }, uMapOn: { value: 0 } }; this.cuts.forEach((c, i) => this.su.uCA.value[i].set(c.x, c.z, c.sn, c.cs));
     this.skin = new THREE.Mesh(g, tissue('cute', this.su, { ...DS, wet: .75, ccr: .2 })); this.skin.castShadow = this.skin.receiveShadow = true; this.skin.frustumCulled = false; this.g.add(this.skin);
     const h = new THREE.BufferGeometry(); h.setAttribute('position', g.attributes.position); this.skinHm = new THREE.Mesh(h, this.skin.material); this.skinHm.visible = false; this.g.add(this.skinHm);
   }
+  // --- il corpo oltre la griglia delle incisioni
+  #around() { const m = this.skin.material; for (const [f, h] of this.body.solids || []) this.still(this.iso(f, h, m, () => [0, 0, 0, 1])); if (!this.body.solid) this.still(new THREE.Mesh(this.body.around(this.B), m)); }
+  still(m) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.g.add(m); (this.fixed ??= []).push(m); return m; }
   // --- pareti e fondo
   #wall(c) {
     const NV = c.small ? 40 : 96, L = []; for (let j = 0; j < 4; j++) L.push(.80 + j * .085); for (let j = 0; j < 9; j++) L.push(1.25 + j * .125); for (let j = 0; j < 3; j++) L.push(2.42 + j * .11); for (let j = 0; j < 8; j++) L.push(3); const NU = L.length, NB = 26, nW = NV * NU * 2, n = nW + NV * NB, A = new Float32Array(n), W = new Float32Array(n * 4), I = [];
@@ -123,26 +133,32 @@ export class Region {
   }
 
   // --- teli: finestra sterile, asciugamani arrotolati, pezze
-  ground(x, z) { const [a, b, c, d] = this.win, dx = Math.max(a - x, 0, x - b), dz = Math.max(c - z, 0, z - d), r = Math.hypot(dx, dz), s = this.skinY(clamp(x, a, b), clamp(z, c, d)); return s - (this.fall ?? .16) * r - .012 * r * r * (r < 14 ? 1 : 14 / r) + clamp(r / 5, 0, 1) * (.32 * Math.sin(x * .42 + Math.sin(z * .21) * 1.7) + .26 * Math.sin(z * .37 + x * .13)); }
+  ground(x, z) { if (this.body) return this.body.cloth(x, z);
+    const [a, b, c, d] = this.win, dx = Math.max(a - x, 0, x - b), dz = Math.max(c - z, 0, z - d), r = Math.hypot(dx, dz), s = this.skinY(clamp(x, a, b), clamp(z, c, d)); return s - (this.fall ?? .16) * r - .012 * r * r * (r < 14 ? 1 : 14 / r) + clamp(r / 5, 0, 1) * (.32 * Math.sin(x * .42 + Math.sin(z * .21) * 1.7) + .26 * Math.sin(z * .37 + x * .13)); }
   #drapes() {
-    const p = this.p, cl = p.cloth, W = this.win, add = (m, sh = true) => { m.castShadow = sh; m.receiveShadow = true; this.g.add(m); return m; };
-    { const N = 124, R = 62, xs = Array.from({ length: N + 1 }, (_, i) => { const t = i / N * 2 - 1; return Math.sign(t) * Math.pow(Math.abs(t), 1.35) * R; }), P = [], I = []; for (const z of xs) for (const x of xs) P.push(x, Math.max(this.ground(x, z), -24) - .05, z); const M = N + 1, ins = (x, z) => x > W[0] + 1.2 && x < W[1] - 1.2 && z > W[2] + 1.2 && z < W[3] - 1.2; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (ins(xs[i], xs[j]) && ins(xs[i + 1], xs[j + 1])) continue; const a = j * M + i; I.push(a, a + M, a + 1, a + 1, a + M, a + M + 1); }
+    const p = this.p, cl = p.cloth, W = this.win, B = this.body, add = (m, sh = true) => { m.castShadow = sh; m.receiveShadow = true; this.g.add(m); return m; };
+    if (B) { this.drape = add(new THREE.Mesh(B.sheet(), p.sheetMat)); this.towels = B.towels().map(g => add(new THREE.Mesh(g, p.towelMat))); } else {
+    { const N = 124, R = 62, xs = Array.from({ length: N + 1 }, (_, i) => { const t = i / N * 2 - 1; return Math.sign(t) * Math.pow(Math.abs(t), 1.35) * R; }), P = [], I = []; for (const z of xs) for (const x of xs) P.push(x, Math.max(this.ground(x, z), B ? -70 : -24) - .05, z); const M = N + 1, ins = (x, z) => !B?.solid && this.inside(x, z) > 1.2 && (!B || B.skin(x, z) - B.under(x, z) > 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (ins(xs[i], xs[j]) && ins(xs[i + 1], xs[j + 1]) && ins(xs[i], xs[j + 1]) && ins(xs[i + 1], xs[j])) continue; const a = j * M + i; I.push(a, a + M, a + 1, a + 1, a + M, a + M + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I); g.computeVertexNormals();
       // sotto il bordo della finestra il telo passa sotto la cute
-      const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); const d = Math.min(x - W[0], W[1] - x, z - W[2], W[3] - z) + .45; if (d > 0) q.setY(i, q.getY(i) - Math.min(7, .5 + d * 5)); } this.drape = add(new THREE.Mesh(g, this._cl ??= cl({ k: 'plain', c: [.018, .115, .165], w: 62 }))); }
-    this.towels = []; for (let side = 0; side < 4; side++) { const vert = side < 2, sg = side % 2 ? 1 : -1, L = 64, N = 13, a0 = vert ? W[2] - 5 : W[0] - 5, a1 = vert ? W[3] + 5 : W[1] + 5, e = W[side], P = [], T = [], I = [], rr = side * 7.1 + W[0];
-      for (let i = 0; i <= L; i++) { const s = lerp(a0, a1, i / L), wob = .16 * Math.sin(s * .55 + rr) + .10 * Math.sin(s * 1.37 + rr * 2) + .05 * Math.sin(s * 3.1 + rr), fat = .30 + .07 * Math.sin(s * .8 + rr); for (let j = 0; j < N; j++) { let o, h; if (j < 6) { const t = j / 5 * Math.PI * .92; o = fat * (1 - Math.cos(t)); h = -.05 + fat * 1.12 * Math.sin(t); } else { const k = (j - 5) / (N - 6); o = fat * 2 + k * 6.2; h = .16 + .05 * Math.sin(s * .9 + k * 5 + rr) * k + .10 * Math.sin(k * 9 + s * .4) * k * (1 - k) * 2 + .025 * Math.sin(s * 2.1 + j + rr); } const c = e + sg * o + wob, x = vert ? c : s, z = vert ? s : c; P.push(x, this.ground(x, z) + h + .10 + (vert ? .07 : 0), z); T.push(s, j < 6 ? j * .16 : .8 + o); } }
+      const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i); const d = this.inside(x, z) + .45; if (d > 0) q.setY(i, B ? Math.max(B.under(x, z), Math.min(q.getY(i), B.skin(x, z)) - Math.min(7, .5 + d * 5)) : q.getY(i) - Math.min(7, .5 + d * 5)); }
+      if (B) { g.computeVertexNormals(); const c = new Float32Array(q.count * 3); B.ao.forEach((v, i) => c.fill(v, i * 3, i * 3 + 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); } this.drape = add(new THREE.Mesh(g, this._cl ??= cl({ k: B ? 'corpo' : 'plain', c: [.018, .115, .165], w: 62, v: !!B }))); }
+    const E = B ? B.edges.filter(e => !B.noTowel?.includes(e.i)) : [0, 1, 2, 3].map(i => { const v = i < 2, e = W[i]; return { i, n: v ? [i ? 1 : -1, 0] : [0, i % 2 ? 1 : -1], a: v ? [e, W[2]] : [W[0], e], b: v ? [e, W[3]] : [W[1], e], l: v ? W[3] - W[2] : W[1] - W[0] }; });
+    this.towels = []; for (const { a: A, b: Z, n, l, i: side } of E) { const vert = Math.abs(n[0]) > Math.abs(n[1]), L = Math.round(Math.max(64, (l + 10) * 2.6)), N = 13, dx = (Z[0] - A[0]) / l, dz = (Z[1] - A[1]) / l, P = [], T = [], I = [], rr = side * 7.1 + A[0];
+      for (let i = 0; i <= L; i++) { const s = lerp(-5, l + 5, i / L), wob = .16 * Math.sin(s * .55 + rr) + .10 * Math.sin(s * 1.37 + rr * 2) + .05 * Math.sin(s * 3.1 + rr), fat = .30 + .07 * Math.sin(s * .8 + rr); for (let j = 0; j < N; j++) { let o, h; if (j < 6) { const t = j / 5 * Math.PI * .92; o = fat * (1 - Math.cos(t)); h = -.05 + fat * 1.12 * Math.sin(t); } else { const k = (j - 5) / (N - 6); o = fat * 2 + k * 6.2; h = .16 + .05 * Math.sin(s * .9 + k * 5 + rr) * k + .10 * Math.sin(k * 9 + s * .4) * k * (1 - k) * 2 + .025 * Math.sin(s * 2.1 + j + rr); } const x = A[0] + dx * s + n[0] * (o + wob), z = A[1] + dz * s + n[1] * (o + wob); P.push(x, this.ground(x, z) + h + .10 + (vert ? .07 : 0), z); T.push(s, j < 6 ? j * .16 : .8 + o); } }
       for (let i = 0; i < L; i++) for (let j = 0; j < N - 1; j++) { const a = i * N + j, b = a + 1, c = a + N, d = c + 1; I.push(a, c, b, b, c, d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.computeVertexNormals(); this.towels.push(add(new THREE.Mesh(g, p.towelMat))); }
+    }
     this.gauze = (this.pads || []).map(([cx, cz, w, d, rot, sd]) => { const g = new THREE.PlaneGeometry(w, d, 40, 30), P = g.attributes.position, T = g.attributes.uv, c = Math.cos(rot), s = Math.sin(rot); for (let i = 0; i < P.count; i++) { let x = P.getX(i), z = P.getY(i); T.setXY(i, x, z + d / 2); const f = Math.sin(x * 1.5 + sd + Math.sin(z * .9 + sd) * 1.3), f2 = Math.sin(z * 2.1 + x * .6 + sd * 2), ed = Math.min(1, (w / 2 - Math.abs(x)) * 1.6, (d / 2 - Math.abs(z)) * 1.6), h = .20 + (.24 * f * f + .15 * f2 * f2 + .10 * Math.abs(Math.sin(x * 3.3 + z * 1.4 + sd))) * (.35 + .65 * ed); x += .22 * Math.sin(z * 1.2 + sd); z += .18 * Math.sin(x * 1.1 + sd * 3); const X = cx + x * c - z * s, Z = cz + x * s + z * c; P.setXYZ(i, X, this.ground(X, Z) + h * .8 + .50, Z); } g.computeVertexNormals(); return add(new THREE.Mesh(g, p.gauzeMat)); });
   }
-  #pool() { const [a, b, c, d] = this.B, g = new THREE.PlaneGeometry(b - a, d - c); g.rotateX(-Math.PI / 2); this.pool = new THREE.Mesh(g, this.p.pool.material); this.pool.position.set((a + b) / 2, -9, (c + d) / 2); this.pool.receiveShadow = true; this.pool.renderOrder = 2; this.g.add(this.pool); }
+  // il sangue raccolto sta nelle ferite: la lamina copre solo le incisioni, non i fianchi del corpo
+  #pool() { const C = this.cuts.flatMap(c => [-1, 1].flatMap(i => [-1, 1].map(j => [c.X(i * (c.W + .5), j * (c.L + .4)), c.Z(i * (c.W + .5), j * (c.L + .4))]))), m = (i, q) => Math[q](...C.map(p => p[i])), [a, b, c, d] = this.body ? [m(0, 'min'), m(0, 'max'), m(1, 'min'), m(1, 'max')] : this.B, g = new THREE.PlaneGeometry(b - a, d - c); g.rotateX(-Math.PI / 2); this.pool = new THREE.Mesh(g, this.p.pool.material); this.pool.position.set((a + b) / 2, -9, (c + d) / 2); this.pool.receiveShadow = true; this.pool.renderOrder = 2; this.g.add(this.pool); }
 
   // --- aggiornamento delle superfici quando un taglio cambia
   refresh() {
-    const { nx, nz, S, x0, z0 } = this.sk, P = this.skin.geometry.attributes.position, N = this.skin.geometry.attributes.normal, I = [], J = [], st = new Uint8Array(nx * nz), H = new Float32Array(nx * nz);
+    const { nx, nz, S, x0, z0, y: Y, on } = this.sk, P = this.skin.geometry.attributes.position, N = this.skin.geometry.attributes.normal, I = [], J = [], st = new Uint8Array(nx * nz), H = new Float32Array(nx * nz);
     this.cuts.forEach((c, i) => { this.su.uCB.value[i].set(c.L, c.half, c.front, c.close); });
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i, W = this.win; H[q] = this.skinH(x, z) - 3 * ss(Math.max(W[0] - x, x - W[1], W[2] - z, z - W[3]), .22, 1.2); P.setXYZ(q, x, H[q], z); for (const c of this.cuts) { const [u, v] = c.uv(x, z), w = c.w(v / c.L); if (w > .02 && Math.abs(u) < w) st[q] = 1; } }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, gx = H[q + (i < nx - 1 ? 1 : 0)] - H[q - (i ? 1 : 0)], gz = H[q + (j < nz - 1 ? nx : 0)] - H[q - (j ? nx : 0)], l = Math.hypot(gx, 2 * S, gz); N.setXYZ(q, -gx / l, 2 * S / l, -gz / l); if (i < nx - 1 && j < nz - 1) { const k = st[q] + st[q + 1] + st[q + nx] + st[q + nx + 1], t = [q, q + nx, q + 1, q + 1, q + nx, q + nx + 1]; if (k < 4) I.push(...t); if (!k) J.push(...t); } }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i; H[q] = Y[q]; if (on[q]) H[q] += this.lift(x, z) + (this.bump?.(x, z) || 0); P.setXYZ(q, x, H[q], z); if (on[q]) for (const c of this.cuts) { const [u, v] = c.uv(x, z), w = c.w(v / c.L); if (w > .02 && Math.abs(u) < w) st[q] = 1; } }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, gx = H[q + (i < nx - 1 ? 1 : 0)] - H[q - (i ? 1 : 0)], gz = H[q + (j < nz - 1 ? nx : 0)] - H[q - (j ? nx : 0)], l = Math.hypot(gx, 2 * S, gz); N.setXYZ(q, -gx / l, 2 * S / l, -gz / l); if (i < nx - 1 && j < nz - 1) { const k = st[q] + st[q + 1] + st[q + nx] + st[q + nx + 1], t = [q, q + nx, q + 1, q + 1, q + nx, q + nx + 1]; if (!on[q] || !on[q + 1] || !on[q + nx] || !on[q + nx + 1]) continue; if (k < 4) I.push(...t); if (!k) J.push(...t); } }
     P.needsUpdate = N.needsUpdate = true; this.skin.geometry.setIndex(I); this.skinHm.geometry.setIndex(J); this.cuts.forEach(c => this.#wallUp(c)); this.sheaths.forEach(s => this.#sheathUp(s));
     for (const G of this.wt || []) { const { cut: c, arms, tip, dz, y } = G.userData, w = c.w(tip / c.L) + .10, yt = this.skinH(c.X(w, tip), c.Z(w, tip)) + .26; for (const [A, q, L] of arms) { A.rotation.y = q * dz * Math.atan2(w, L); A.rotation.x = -dz * Math.atan2(yt - y - .5, L); } }
     this.hd = 1; this.grid();
@@ -150,15 +166,16 @@ export class Region {
 
   // --- altezze: griglia CPU per il cursore e per la mano (la seconda comprende i ferri)
   grid() {
-    const S = .25, X = -11, Z = -18, NX = 89, NZ = 145, A = new Float32Array(NX * NZ), v = V(0, 0, 0); this.h = { S, X, Z, NX, NZ, A };
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X + i * S, z = Z + j * S; let y = x > this.win[0] && x < this.win[1] && z > this.win[2] && z < this.win[3] ? this.skinH(x, z) : this.ground(x, z) + .3; for (const c of this.cuts) { const [u, w0] = c.uv(x, z), t = w0 / c.L; if (Math.abs(t) >= 1) continue; const F = this.floor(c, t), a = Math.abs(u); if (a >= F.w || F.w < .05) continue; y = a < F.wf ? this.bedY(c, u, t, F) : lerp(F.y - F.d, y, (a - F.wf) / (F.w - F.wf)); for (const s of this.sheaths) if (s.cut === c && !s.off && c.b > .05 && s.m < .5 && a < F.wf) y = Math.max(y, this.sheathY(s, u, t)); } A[j * NX + i] = y; }
+    const S = .25, X = -11, Z = -18, NX = 89, NZ = Math.round((Math.max(18, this.B[3]) - Z) / S) + 1, A = new Float32Array(NX * NZ), v = V(0, 0, 0); this.h = { S, X, Z, NX, NZ, A };
+    const Y = this._y0 ??= Float32Array.from(A, (_, q) => { const x = X + q % NX * S, z = Z + (q / NX | 0) * S; return this.inside(x, z) > 0 ? this.skinY(x, z) : 1e3 + this.ground(x, z) + .3; });
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = X + i * S, z = Z + j * S, s0 = Y[j * NX + i]; let y = s0 > 500 ? s0 - 1e3 : s0 + this.lift(x, z) + (this.bump?.(x, z) || 0); for (const c of this.cuts) { const [u, w0] = c.uv(x, z), t = w0 / c.L; if (Math.abs(t) >= 1) continue; const F = this.floor(c, t), a = Math.abs(u); if (a >= F.w || F.w < .05) continue; y = a < F.wf ? this.bedY(c, u, t, F) : lerp(F.y - F.d, y, (a - F.wf) / (F.w - F.wf)); for (const s of this.sheaths) if (s.cut === c && !s.off && c.b > .05 && s.m < .5 && a < F.wf) y = Math.max(y, this.sheathY(s, u, t)); } A[j * NX + i] = y; }
     const put = (set, H) => { for (const o of set) if (o.visible) o.traverse(m => { const g = m.isMesh && m.geometry.attributes.position; if (!g) return; m.updateWorldMatrix(true, false); for (let i = 0; i < g.count; i++) { v.fromBufferAttribute(g, i).applyMatrix4(m.matrixWorld); const a = Math.round((v.x - X) / S), b = Math.round((v.z - Z) / S); if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; const q = b * NX + a; if (v.y > H[q]) H[q] = v.y; } }); };
     put(this.solid, A); this.h.B = new Float32Array(A); put(this.metal, this.h.B);
   }
   #at(H, x, z) { const { S, X, Z, NX, NZ } = this.h, a = clamp((x - X) / S, 0, NX - 1.01), b = clamp((z - Z) / S, 0, NZ - 1.01), i = a | 0, j = b | 0, u = a - i, w = b - j, q = j * NX + i; return [lerp(lerp(H[q], H[q + 1], u), lerp(H[q + NX], H[q + NX + 1], u), w), ((H[q + 1] - H[q]) * (1 - w) + (H[q + NX + 1] - H[q + NX]) * w) / S, ((H[q + NX] - H[q]) * (1 - u) + (H[q + NX + 1] - H[q + 1]) * u) / S]; }
   height(x, z) { return this.#at(this.h.A, x, z)[0]; }
   near() { return this._F ??= Object.assign(q => { const [y, gx, gz] = this.#at(this.h.B, q.x, q.z); return (q.y - y - .05) / Math.sqrt(1 + gx * gx + gz * gz); }, { top: 2 }); }
-  heightList() { const L = [[this.skinHm], [this.drape, 1], ...this.towels.map(t => [t, 1]), ...this.gauze.filter(g => g.visible).map(g => [g, 1])]; for (const c of this.cuts) if (c.mesh.visible) L.push([c.mesh]); for (const s of this.sheaths) if (s.mesh.visible) L.push([s.mesh]); for (const o of this.solid) if (o.visible) o.traverse(m => m.isMesh && L.push([m])); return L; }
+  heightList() { const L = [[this.skinHm], ...(this.fixed || []).map(m => [m]), [this.drape, 1], ...this.towels.map(t => [t, 1]), ...this.gauze.filter(g => g.visible).map(g => [g, 1])]; for (const c of this.cuts) if (c.mesh.visible) L.push([c.mesh]); for (const s of this.sheaths) if (s.mesh.visible) L.push([s.mesh]); for (const o of this.solid) if (o.visible) o.traverse(m => m.isMesh && L.push([m])); return L; }
 
   // --- stato
   show(k, v) { const o = this.o[k]; if (o && o.visible !== !!v) { o.visible = !!v; this.gd = 1; } }

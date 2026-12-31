@@ -134,7 +134,7 @@ const TRAY = [
   ['bovie', 'p60', 'drenaggio', 'seta', 'p50', 'p40', 'aspira'],
 ];
 
-const VIEWS = [['coa', 'Field'], ['coa_iso', 'Coarctation'], ['coa_arch', 'Arch'], ['coa_desc', 'Descending aorta'], ['coa_skin', 'Chest']];
+const VIEWS = [['coa', 'Field'], ['coa_iso', 'Coarctation'], ['coa_arch', 'Arch'], ['coa_desc', 'Descending aorta'], ['coa_all', 'Patient'], ['coa_skin', 'Chest']];
 
 export const COARCTATION = {
   id: 'coarctation',
