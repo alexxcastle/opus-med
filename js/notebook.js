@@ -5,6 +5,7 @@
 
 import { sfx } from './sfx.js';
 import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario } from './scenarios.js';
+import { resolveTechnique } from './procedures/index.js';
 
 export function mountNotebook({
   container,
@@ -27,6 +28,7 @@ export function mountNotebook({
     ...upcoming.map((c, i) => ({ ...c, num: String(cases.length + i + 1).padStart(2, '0'), playable: false })),
   ];
 
+  const liveIn = (page) => cases.filter(c => PAGES[page].specs.includes(c.specialty)).length;
   const bySpec = (specs) => all.filter(c => specs.includes(c.specialty));
 
   const PAGES = [
@@ -34,7 +36,7 @@ export function mountNotebook({
     { id: 'preface',     tab: 'Pref.', running: 'PREFACE', folio: '01' },
     { id: 'index',       tab: 'Index', running: 'TABLE OF CONTENTS', folio: '02' },
     { id: 'cardiac',     tab: 'I',     running: 'CH. I · CARDIAC SURGERY', folio: '03', specs: ['Cardiac Surgery'] },
-    { id: 'pedvasc',     tab: 'II',    running: 'CH. II · PEDIATRIC & VASCULAR', folio: '04', specs: ['Pediatric Cardiac', 'Vascular & Aortic'] },
+    { id: 'pedvasc',     tab: 'II',    running: 'CH. II · PEDIATRIC & VASCULAR (2 live)', folio: '04', specs: ['Pediatric Cardiac', 'Vascular & Aortic'] },
     { id: 'traumaneuro', tab: 'III',   running: 'CH. III · TRAUMA & NEURO', folio: '05', specs: ['Trauma Surgery', 'Neurosurgery'] },
   ];
 
@@ -43,7 +45,7 @@ export function mountNotebook({
   let cur = 0; // Starts closed on the ultra-minimal matte-black cover
   let returnPage = 3;
   let detailCase = openCaseId ? (cases.find(c => c.id === openCaseId) || null) : null;
-  if (detailCase) cur = 3;
+  if (detailCase) cur = returnPage = Math.max(3, PAGES.findIndex(p => p.specs?.includes(detailCase.specialty)));
 
   let ready = false;
   let turning = false;
@@ -103,6 +105,22 @@ export function mountNotebook({
       </div>`;
   }
 
+  const techOf = (proc) => proc.techniques?.find(t => t.id === scenario.tech?.[proc.id]) || proc.techniques?.[0];
+
+  // Two techniques, one exposure: patch vs eversion, above vs below the knee
+  function renderTechniqueHTML(proc) {
+    if (!proc.techniques) return '';
+    const cur = techOf(proc);
+    return `
+      <div class="nb-scen nb-tech">
+        <div class="nb-sc-head"><span>Technique</span></div>
+        <div class="nb-seg nb-seg2" role="group" aria-label="Surgical technique">
+          ${proc.techniques.map(t => `<button type="button" data-tech="${t.id}" aria-pressed="${t.id === cur.id}">${t.label}</button>`).join('')}
+        </div>
+        <div class="nb-scen-note">${cur.desc}</div>
+      </div>`;
+  }
+
   function renderScenarioHTML(proc) {
     const sc = scenario;
     const comps = COMPLICATIONS.filter(c => c.cases.includes(proc.id));
@@ -114,7 +132,7 @@ export function mountNotebook({
     } else if (sc.preset === 'advanced') {
       const pills = comps.map(c => `<span class="nb-pill">${c.short} <b>${c.badge}</b></span>`).join('');
       body = `
-        <div class="nb-scen-note">Randomized emergencies weighted by clinical incidence (poor aortic sutures also trigger leaks):</div>
+        <div class="nb-scen-note">Randomized emergencies ${proc.region ? 'weighted by frequency (a badly sewn suture line also leaks)' : 'weighted by clinical incidence (poor aortic sutures also trigger leaks)'}:</div>
         <div class="nb-pills">${pills}</div>`;
     } else {
       const rows = comps.map(c => `
@@ -158,12 +176,14 @@ export function mountNotebook({
     const saved = hasSave?.(proc.id);
     const phaseOptions = proc.PHASES.map((ph, i) => `<option value="${i}">${i + 1}. ${ph}</option>`).join('');
     const disAttr = ready ? '' : ' disabled';
-    return `${interiorNav(returnPage, proc)}
+    const steps = proc.techniques ? resolveTechnique(proc, techOf(proc).id).stepsCount : proc.stepsCount;
+    return `${interiorNav(returnPage, { ...proc, stepsCount: steps })}
       <div class="nb-pbody nb-launch">
         <div class="nb-l-meta">${proc.specialty} · ${proc.estTime}</div>
         <h3>${proc.title}</h3>
         <p class="nb-l-lead">${proc.lead}</p>
 
+        ${renderTechniqueHTML(proc)}
         ${renderScenarioHTML(proc)}
 
         <div class="nb-launch-modes">
@@ -221,7 +241,7 @@ export function mountNotebook({
         <div class="nb-pbody nb-preface">
           <h3>Preface</h3>
           <p><strong>Opus Med</strong> is an interactive 3D surgical monograph created for studying real operative sequence, clinical prerequisites, and hemodynamic consequences directly in the browser.</p>
-          <p>Each procedure follows peer-reviewed clinical guidelines (ACC/AHA, EACTS/MMCTS, ISHLT, WHO). Hand mechanics are simplified so attention stays on anatomical order, anticoagulation, and surgical judgment.</p>
+          <p>Each procedure follows peer-reviewed clinical guidelines (ACC/AHA, EACTS/MMCTS, ISHLT, ESVS, SVS, WHO). Hand mechanics are simplified so attention stays on anatomical order, anticoagulation, and surgical judgment.</p>
           <blockquote class="nb-quote">Educational simulation only — never a substitute for accredited medical education, clinical supervision, or certified surgical training.</blockquote>
           <div class="nb-sig">
             <span>Alex Castle · PolyForm Noncommercial 1.0.0</span>
@@ -236,8 +256,8 @@ export function mountNotebook({
           <h3>Table of Contents</h3>
           <div class="nb-toc">
             <button type="button" class="nb-toc-row" data-goto="1"><span><em>01</em> Preface &amp; Charter</span><i></i><b>p. 01</b></button>
-            <button type="button" class="nb-toc-row" data-goto="3"><span><em>I</em> Cardiac Surgery <small>(2 live)</small></span><i></i><b>p. 03</b></button>
-            <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric &amp; Vascular</span><i></i><b>p. 04</b></button>
+            <button type="button" class="nb-toc-row" data-goto="3"><span><em>I</em> Cardiac Surgery <small>(${liveIn(3)} live)</small></span><i></i><b>p. 03</b></button>
+            <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric &amp; Vascular <small>(${liveIn(4)} live)</small></span><i></i><b>p. 04</b></button>
             <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 05</b></button>
           </div>
           <div class="nb-sec-label">Live Procedures · Click to Prepare OR</div>
@@ -319,6 +339,15 @@ export function mountNotebook({
         if (scenario.preset === p) return;
         sfx.tab();
         scenario = { ...scenario, preset: p };
+        emitScenario();
+        renderCurrent();
+      };
+    });
+    root.querySelectorAll('[data-tech]').forEach(btn => {
+      btn.onclick = () => {
+        if (!detailCase || techOf(detailCase).id === btn.dataset.tech) return;
+        sfx.tab();
+        scenario = { ...scenario, tech: { ...scenario.tech, [detailCase.id]: btn.dataset.tech } };
         emitScenario();
         renderCurrent();
       };

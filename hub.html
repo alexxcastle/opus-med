@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Opus Med — Community Hub, Updates &amp; Clinical Feedback</title>
-<meta name="description" content="Opus Med is an interactive 3D surgical procedure simulator in the browser. Watch the preview, get notified about new surgeries, star on GitHub, and suggest clinical corrections or new procedures.">
+<meta name="description" content="Opus Med community hub: explore 4 live 3D browser surgeries — Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), and Femoro-Popliteal Bypass — get release alerts, star on GitHub, and submit clinical corrections.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="https://opusmed.app/hub">
 <link rel="icon" type="image/png" sizes="96x96" href="assets/logo/favicon-96.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/logo/favicon.svg">
@@ -13,7 +14,7 @@
 <meta property="og:site_name" content="Opus Med">
 <meta property="og:url" content="https://opusmed.app/hub">
 <meta property="og:title" content="Opus Med — Interactive 3D Surgical Atlas &amp; Community Hub">
-<meta property="og:description" content="Perform real surgical procedures in the browser. Sign up for new surgery releases, star on GitHub, or suggest procedures and clinical corrections.">
+<meta property="og:description" content="Explore 4 live 3D browser surgeries (Heart Transplant, CABG, Carotid Endarterectomy TEA/EEA, Femoro-Popliteal Bypass), subscribe to new releases, star on GitHub, or submit clinical feedback.">
 <meta property="og:image" content="https://opusmed.app/og-hub.png">
 <meta property="og:image:secure_url" content="https://opusmed.app/og-hub.png">
 <meta property="og:image:type" content="image/png">
@@ -23,11 +24,54 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://opusmed.app/hub">
 <meta name="twitter:title" content="Opus Med — Interactive 3D Surgical Atlas &amp; Community Hub">
-<meta name="twitter:description" content="Perform real surgical procedures in the browser. Sign up for new surgery releases, star on GitHub, or suggest procedures and clinical corrections.">
+<meta name="twitter:description" content="Explore 4 live 3D browser surgeries (Heart Transplant, CABG, Carotid Endarterectomy TEA/EEA, Femoro-Popliteal Bypass), subscribe to new releases, star on GitHub, or submit clinical feedback.">
 <meta name="twitter:image" content="https://opusmed.app/og-hub.png">
 <meta name="twitter:image:alt" content="Opus Med — Community Hub, Release Alerts & Clinical Feedback">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://opusmed.app/hub#page",
+      "name": "Opus Med — Community Hub, Updates & Clinical Feedback",
+      "url": "https://opusmed.app/hub",
+      "description": "Opus Med community hub: explore 4 live 3D browser surgeries — Heart Transplant, CABG, Carotid Endarterectomy (TEA/EEA), and Femoro-Popliteal Bypass — subscribe to releases and submit clinical feedback.",
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "Opus Med",
+        "url": "https://opusmed.app/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Opus Med", "item": "https://opusmed.app/" },
+        { "@type": "ListItem", "position": 2, "name": "Community Hub", "item": "https://opusmed.app/hub" }
+      ]
+    },
+    {
+      "@type": "VideoObject",
+      "name": "Opus Med — Interactive 3D Surgical Procedure Simulator Preview",
+      "description": "Preview of Opus Med performing step-by-step cardiothoracic and vascular surgical procedures directly in the browser with real clinical sequences and physiological monitoring.",
+      "thumbnailUrl": "https://opusmed.app/assets/demo-poster.jpg",
+      "contentUrl": "https://opusmed.app/assets/demo.mp4",
+      "embedUrl": "https://opusmed.app/hub",
+      "uploadDate": "2026-12-30",
+      "duration": "PT12S",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Opus Med",
+        "url": "https://opusmed.app/"
+      }
+    }
+  ]
+}
+</script>
 <style>
   :root {
     --bg: #ffffff;
@@ -233,6 +277,23 @@
   }
   .pill-tag svg { width: 13px; height: 13px; color: #f59e0b; }
 
+  /* Compact procedure guide strip */
+  .guide-strip {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+    padding: 11px 14px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .guide-strip span { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10.5px; margin-right: 4px; }
+  .guide-strip a {
+    padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: #ffffff;
+    color: var(--ink); text-decoration: none; font-weight: 600;
+    transition: border-color .15s, background .15s;
+  }
+  .guide-strip a:hover { border-color: var(--ink); background: var(--surface-subtle); }
+
   /* Section titles & forms */
   .sec-head { margin-bottom: 14px; }
   .sec-kicker {
@@ -435,6 +496,40 @@
       </span>
       <span class="pill-tag">Open →</span>
     </a>
+
+    <a class="link-btn" href="/?case=carotid-cea">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22v-7L6 9V2"/><path d="M14 22v-7l4-6V2"/><path d="M10 2v5l2 3 2-3V2"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Case 03 · Carotid Endarterectomy (TEA / EEA)</strong>
+          <span>Patch or eversion · 38 clinical steps · EEG &amp; shunt</span>
+        </span>
+      </span>
+      <span class="pill-tag">Open →</span>
+    </a>
+
+    <a class="link-btn" href="/?case=fempop-bypass">
+      <span class="link-left">
+        <span class="link-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2c0 7 1 13 0 20"/><path d="M8 5c9 1 9 13 0 14"/></svg>
+        </span>
+        <span class="link-meta">
+          <strong>Case 04 · Femoro-Popliteal Bypass</strong>
+          <span>Reversed saphenous vein · 40 clinical steps · Above or below knee</span>
+        </span>
+      </span>
+      <span class="pill-tag">Open →</span>
+    </a>
+
+    <div class="guide-strip" aria-label="Written surgical protocol guides">
+      <span>Protocol guides</span>
+      <a href="/procedures/heart-transplant">Heart Transplant</a>
+      <a href="/procedures/cabg">CABG</a>
+      <a href="/procedures/carotid-endarterectomy">Carotid TEA / EEA</a>
+      <a href="/procedures/femoro-popliteal-bypass">Fem-Pop Bypass</a>
+    </div>
 
     <a class="link-btn coffee" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer">
       <span class="link-left">

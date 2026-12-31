@@ -2,13 +2,15 @@
 
 **Interactive 3D Surgical Procedure Simulator in the Browser**
 
-Perform real cardiothoracic procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
+Perform real cardiac and vascular procedures step by step in WebGL 2 — following peer-reviewed operative protocols, clinical prerequisites, live hemodynamics, and anatomical 3D models.
 
 - **Live 3D Simulator:** https://opusmed.app
 - **Community Hub, Updates & Clinical Feedback:** https://opusmed.app/hub
 - **Direct Links:**
   - Case 01 — Orthotopic Heart Transplantation (*Four Hours*, 58 steps): https://opusmed.app/?case=heart-transplant
   - Case 02 — Coronary Artery Bypass Graft (*CABG: LIMA–LAD & SVG–RCA*, 42 steps): https://opusmed.app/?case=cabg
+  - Case 03 — Carotid Endarterectomy (*TEA with patch* or *eversion EEA*, 38 / 37 steps): https://opusmed.app/?case=carotid-cea
+  - Case 04 — Femoro-Popliteal Bypass (*reversed saphenous vein, above or below the knee*, 40 steps): https://opusmed.app/?case=fempop-bypass
 - **Support Development:** https://buymeacoffee.com/alex.castle
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
@@ -25,13 +27,22 @@ Perform real cardiothoracic procedures step by step in WebGL 2 — following pee
 - **42 clinical steps** across 6 operative phases: sternotomy & internal mammary artery mobilization, cardiopulmonary bypass with a single two-stage right-atrial venous cannula, antegrade cardioplegic arrest & coronary arteriotomies, distal microvascular anastomoses in **7-0 Prolene** (SVG→RCA, LIMA→LAD) + proximal aortic anastomosis in **6-0 Prolene**, reperfusion / transit-time flowmetry (TTF) / TEE / weaning, and closure.
 - Live ischemic ST-depression pre-bypass, diastolic cardioplegic arrest (`HR 0`), cross-clamp timer, and reperfusion physiology.
 
+### 03 · Carotid Endarterectomy (*TEA with patch* or *eversion EEA*)
+- **38 clinical steps** (37 by eversion) across 6 operative phases on a dedicated 3D neck: exposure along the sternocleidomastoid, vagus and hypoglossal nerve identification, vessel loops, heparin and pressure augmentation, clamping with EEG/SSEP check, plaque removal and distal endpoint, Dacron patch or reimplantation in **6-0 Prolene**, flushing, ordered declamping (external → common → internal last), duplex, and closure.
+- EEG symmetry on the monitor, carotid clamp timer, ACT target 250 s. Emergencies: carotid sinus reflex, EEG drop with shunt, distal intimal flap, suture line leak.
+
+### 04 · Femoro-Popliteal Bypass (*reversed great saphenous vein*)
+- **40 clinical steps** across 6 operative phases on a dedicated 3D leg: groin exposure, vein harvest through skip incisions, reversal and ink marking, above-knee or below-knee popliteal exposure, tunneling, femoral anastomosis in **5-0** and popliteal anastomosis in **6-0 Prolene**, flushing, declamping, Doppler and completion imaging, and closure in layers.
+- Graft flow on the monitor, limb clamp timer. Emergencies: popliteal vein bleeding, anastomotic leak, twisted graft, stuck valve with a missed branch.
+
 ---
 
 ## Architecture & Tech Stack
 
 - **Zero-build vanilla ES Modules** (`js/`) + **Three.js `0.187.0`** + **N8AO** ambient occlusion
 - **Custom WebGL shaders:** GPU blood heightfield simulation (`js/blood.js`), Beer-Lambert layered tissue rendering (`js/tissue.js`), articulated 3D surgical hand & instrument rig (`js/tools.js`, `js/grip.js`)
-- **Modular procedure registry:** `js/procedures/index.js` — each operation defines its clinical step graph, prerequisites, lethal errors, camera views, team orders, and peer-reviewed bibliography
+- **Modular procedure registry:** `js/procedures/index.js` — each operation defines its clinical step graph, prerequisites, lethal errors, camera views, team orders, and peer-reviewed bibliography; vascular cases also declare their technique variants, clamp clock, ACT target and emergencies as data
+- **Anatomical regions:** `js/scene.js` switches between the thorax and the procedural neck / leg fields in `js/regions/`, built on first use from implicit surfaces (`js/iso.js`)
 - **Serverless backend (Vercel):**
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
   - `api/hub.js` — private Vercel Blob persistence for email updates and clinician/student feedback submitted from `/hub`
@@ -60,7 +71,7 @@ Drop an MP4 clip at `assets/demo.mp4` (or set `VIDEO_EMBED_URL` near the bottom 
 - **Anatomical 3D models:** Derived from [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, licensed under [CC Attribution-Share Alike 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified meshes (`assets/anatomy-3d.json`) are shared under the same license.
 - **Hand skeleton:** WebXR Input Profiles (Amazon, MIT License).
 - **Rendering:** Three.js & N8AO.
-- **Clinical references:** Cited per step inside the simulator and in the in-app *Sources and credits* dialog (ACC/AHA, EACTS/MMCTS, ISHLT, BJA Education, WHO).
+- **Clinical references:** Cited per step inside the simulator and in the in-app *Sources and credits* dialog (ACC/AHA, EACTS/MMCTS, ISHLT, ESVS, SVS, BJA Education, WHO). Steps with no single guideline behind them are labeled as standard operative practice.
 
 ---
 
@@ -68,7 +79,7 @@ Drop an MP4 clip at `assets/demo.mp4` (or set `VIDEO_EMBED_URL` near the bottom 
 
 **Free to use and study for non-commercial purposes. For commercial use, contact me.**
 
-This project's source code is licensed under the **PolyForm Noncommercial License 1.0.0** — see [LICENSE](./LICENSE) for the complete unmodified license text.
+This project is **source-available (free for non-commercial use)**. Its source code is licensed under the **PolyForm Noncommercial License 1.0.0** — see [LICENSE](./LICENSE) for the complete unmodified license text.
 
 - **Copyright:** Copyright (c) 2026 Alex Castle
 - **Commercial inquiries & institutional licensing:** Reach out via [X (@Alexxcastlee)](https://x.com/Alexxcastlee) or the [Opus Med Hub](https://opusmed.app/hub).

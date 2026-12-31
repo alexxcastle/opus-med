@@ -1,22 +1,18 @@
 import * as THREE from 'three';
 import { Stage } from './stage.js';
 import { loadAll, Patient } from './anatomy.js';
-import { Hand, metalEnv, TOOLS } from './tools.js';
+import { Hand, metalEnv } from './tools.js';
 import { World } from './scene.js';
 import { Physio, Monitor, Sound } from './physio.js';
 import { Game } from './game.js';
 import { UI, icons } from './ui.js';
 import { U } from './tissue.js';
-import { CASES, UPCOMING_CASES, getCase } from './procedures/index.js';
+import { CASES, UPCOMING_CASES, getCase, resolveTechnique } from './procedures/index.js';
 import { mountGeometricBg } from './geom-bg.js';
 import { mountNotebook } from './notebook.js';
 import { sfx } from './sfx.js';
 import { mountTour } from './tour.js';
 import { mountCookieBanner } from './cookie.js';
-
-// Register fine microvascular sutures for CABG before Hand & icon init
-TOOLS.p60 = { ...TOOLS.p50, n: '6-0 Prolene' };
-TOOLS.p70 = { ...TOOLS.p50, n: '7-0 Prolene' };
 
 const $ = i => document.getElementById(i);
 const KEY = 'opusmed-v1';
@@ -102,19 +98,29 @@ async function boot(data) {
 
   G.persist = s => { store.set(saveKey(G.proc.id), s); notebook.sync(); };
 
+  // The vascular fields are modelled on first use (about a second on a laptop, a few on a phone): say so instead of freezing silently
+  const prep = document.createElement('div'); prep.id = 'prep'; prep.hidden = true; prep.setAttribute('role', 'status'); prep.textContent = 'Preparing the operative field…'; document.body.append(prep);
+  let busy = false;
   begin = (mode, phase, saved, scenario = null) => {
+    if (busy) return;
     tour.close();
     if (saved?.caseId && saved.caseId !== G.proc.id) selectCase(saved.caseId);
     snd.start(); $('start').scrollTop = 0;
-    G.start(mode, phase, saved, scenario);
-    mon.size(); G.camSnap = true;
-    if (G.st.flow) snd.pumpOn(1);
-    tour.openOrIfFirstVisit();
+    const go = () => {
+      G.start(mode, phase, saved, scenario);
+      mon.size(); G.camSnap = true;
+      if (G.st.flow) snd.pumpOn(1);
+      tour.openOrIfFirstVisit();
+    };
+    const tech = saved ? saved.tech : scenario?.tech?.[G.proc.id];
+    if (!w.needs(resolveTechnique(G.proc, tech))) { go(); return; }
+    busy = true; prep.hidden = false;
+    setTimeout(() => { try { go(); } finally { busy = false; prep.hidden = true; } }, 60);
   };
 
   // Title background scene
   const title = () => {
-    clearTimeout(ui.ft);
+    clearTimeout(ui.ft); G.setProc(getCase(G.proc.id));
     G.run = G.dead = false; G.x.flow = 0; G.x.vent = 1; G.x.wean = false; G.endCam = 'title';
     G.st = {
       caseId: G.proc.id, mode: 'guida',
@@ -182,7 +188,7 @@ async function boot(data) {
   const pos = e => { pt.x = e.clientX / innerWidth * 2 - 1; pt.y = 1 - (e.clientY - (e.pointerType === 'touch' ? lift : 0)) / innerHeight * 2; };
   let pan = null; const tp = new Map();
   gl.addEventListener('pointermove', e => {
-    if (pan && e.pointerId === pan.id) { const k = .045 * G.cam.zoom; G.cam.px = Math.max(-6, Math.min(6, G.cam.px - (e.clientX - pan.x) * k)); G.cam.pz = Math.max(-6, Math.min(6, G.cam.pz - (e.clientY - pan.y) * k)); pan.x = e.clientX; pan.y = e.clientY; return; }
+    if (pan && e.pointerId === pan.id) { const k = .045 * G.cam.zoom; const lz = G.proc.region === 'fempop' ? 13 : 6; G.cam.px = Math.max(-6, Math.min(6, G.cam.px - (e.clientX - pan.x) * k)); G.cam.pz = Math.max(-lz, Math.min(lz, G.cam.pz - (e.clientY - pan.y) * k)); pan.x = e.clientX; pan.y = e.clientY; return; }
     if (e.pointerType === 'touch' && tp.size > 1) { const o = tp.get(e.pointerId); if (o) { const other = [...tp].find(([i]) => i !== e.pointerId)[1], d0 = Math.hypot(o.x - other.x, o.y - other.y); o.x = e.clientX; o.y = e.clientY; const d1 = Math.hypot(o.x - other.x, o.y - other.y); G.cam.zoom = Math.max(.55, Math.min(1.35, G.cam.zoom * d0 / Math.max(d1, 1))); } return; }
     pos(e);
   });

@@ -63,6 +63,36 @@ export const TOOLS = {
   aspira: { n: 'Suction', node: 'suction', grip: 'aspira', ext: 3 },
   drenaggio: { n: 'Drain', grip: 'canna', ext: 2.5, extra: 'drain' },
   filo: { n: 'Steel wire', node: 'needleholder', grip: 'portaaghi', ext: 4.5, needle: 'wire' },
+  p60: { n: '6-0 Prolene', node: 'needleholder', grip: 'portaaghi', ext: 4.5, needle: 'prolene' },
+  p70: { n: '7-0 Prolene', node: 'needleholder', grip: 'portaaghi', ext: 4.5, needle: 'prolene' },
+  // chirurgia vascolare
+  weit: { n: 'Self-retainer', node: 'needleholder', grip: 'portaaghi', ext: 4.5, extra: 'weit' },
+  laccio: { n: 'Vessel loop', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'laccio' },
+  bulldog: { n: 'Bulldog clamp', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'bulldog' },
+  vclamp: { n: 'Vascular clamp', node: 'clamp', grip: 'clamp', open: .10, piv: 4.2 },
+  spatola: { n: 'Elevator', grip: 'bisturi', ext: 1.5, extra: 'spatola' },
+  shunt: { n: 'Carotid shunt', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'shunt' },
+  toppa: { n: 'Dacron patch', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'toppa' },
+  siringa: { n: 'Heparin saline', grip: 'canna', ext: 3, extra: 'siringa' },
+  penna: { n: 'Marking pen', grip: 'bisturi', ext: 1, extra: 'penna' },
+  tunnel: { n: 'Tunneler', grip: 'canna', ext: 4.5, extra: 'tunnel' },
+  valvulo: { n: 'Valvulotome', grip: 'bisturi', ext: 3, extra: 'valvulo' },
+  doppler: { n: 'Doppler probe', grip: 'bisturi', ext: 1.5, extra: 'doppler' },
+};
+// strumenti vascolari fatti di solidi semplici, punta nell'origine e manico verso +Y
+const turn = (pts, m, n = 24) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n), m), brick = (w, h, d, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.z = rz; return o; };
+const VASC = {
+  weit: () => [1, -1].flatMap(s => [pipe([[.15 * s, 6, 0], [.5 * s, 4.2, 0], [1.25 * s, 2.6, 0], [1.35 * s, 1.1, 0]], .15, MAT.steel, 30, 8), ...[-.35, 0, .35].map(z => pipe([[1.35 * s, 1.2, z * .4], [1.45 * s, .6, z], [1.75 * s, 0, z], [2.0 * s, .1, z]], .075, MAT.steel, 14, 6))]),
+  laccio: () => [pipe([[-.2, .1, 0], [.4, -1.1, .2], [1.7, -1.3, .8], [3.6, .5, 2.2], [8, 2, 7]], .085, std({ color: 0xc4281c, roughness: .34, clearcoat: .5 }), 50, 7)],
+  bulldog: () => [brick(1.7, .1, .2, MAT.steel, -.2, .10, 0), brick(1.7, .1, .2, MAT.steel, -.2, -.12, 0), brick(1.1, .12, .18, MAT.steel, 1.05, .16, 0, .18), brick(1.1, .12, .18, MAT.steel, 1.05, -.18, 0, -.18), pipe([[.6, .12, 0], [.85, .3, 0], [1.0, 0, 0], [.85, -.3, 0], [.6, -.14, 0]], .05, MAT.steel, 16, 6)],
+  spatola: () => { const b = brick(.42, 1.3, .07, MAT.steel, 0, .62, .10); b.rotation.x = -.18; return [b, turn([[0, .9], [.10, 1], [.12, 3.2], [.24, 4.2], [.34, 5], [.34, 12.5], [.26, 14], [0, 14.2]], MAT.steel)]; },
+  shunt: () => [pipe([[-.1, 0, 0], [-.6, -.9, .2], [.3, -1.9, .6], [2.0, -1.8, 1.2], [3.2, -.4, 1.4], [3.0, 1.0, 1.0]], .15, tubeMat([.52, .016, .012], 0), 60, 10), ...[[-.1, 0, 0, .3], [3.0, 1.0, 1.0, .24]].map(([x, y, z, r]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), MAT.clear); m.position.set(x, y, z); return m; })],
+  toppa: () => { const n = 20, P = [], I = []; for (let i = 0; i <= n; i++) { const k = i / n * 2 - 1, w = .5 * Math.sqrt(Math.max(0, 1 - k * k)); P.push(k * 2.4 + .9, -.15 + .25 * k * k, -w, k * 2.4 + .9, -.15 + .25 * k * k, w); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return [new THREE.Mesh(g, std({ color: 0xf0eee6, roughness: .9, side: THREE.DoubleSide }))]; },
+  siringa: () => [turn([[.05, 0], [.07, .1], [.07, 3], [.16, 3.3], [.2, 3.9], [.5, 4.2]], MAT.steel), turn([[.5, 4.2], [.54, 4.3], [.54, 11.6], [.85, 11.7], [.85, 11.9], [.54, 11.95]], MAT.clear), turn([[0, 4.3], [.47, 4.35], [.47, 9.2], [0, 9.25]], std({ color: 0xd7e6ea, roughness: .1, transparent: true, opacity: .55, clearcoat: 1 })), turn([[0, 9.2], [.48, 9.25], [.48, 9.7], [.18, 9.8], [.18, 14], [.62, 14.1], [.62, 14.3], [0, 14.35]], MAT.white)],
+  penna: () => [turn([[.04, 0], [.10, .25], [.16, .7]], std({ color: 0x3a1c6e, roughness: .6 })), turn([[.16, .7], [.38, 1.6], [.42, 2.4], [.42, 12.6], [.36, 13.4], [0, 13.5]], MAT.white), turn([[.43, 9.4], [.43, 12.7], [.37, 13.5], [0, 13.62]], std({ color: 0x4b2a86, roughness: .4, clearcoat: .5 }))],
+  tunnel: () => [turn([[0, 0], [.16, .12], [.30, .5], [.34, 1], [.30, 1.6], [.27, 2.4], [.27, 13]], MAT.steel), turn([[.27, 12], [.5, 12.4], [.62, 13.4], [.62, 19], [.5, 19.8], [0, 20]], MAT.steel_dark)],
+  valvulo: () => [pipe([[.32, .5, 0], [.26, .1, 0], [0, 0, 0], [0, .8, 0], [0, 6, 0]], .06, MAT.steel, 40, 7), turn([[.06, 5], [.2, 5.4], [.34, 6], [.34, 13], [.24, 13.8], [0, 14]], MAT.steel)],
+  doppler: () => [turn([[0, 0], [.16, .03], [.2, .3], [.2, 1.8]], MAT.steel), turn([[.2, 1.6], [.36, 2.6], [.42, 3.4], [.42, 11.6], [.3, 12.4], [0, 12.6]], MAT.white), turn([[.43, 4.2], [.43, 4.7]], MAT.yellow), pipe([[0, 12.4, 0], [.3, 14.5, .2], [3, 18, 2], [9, 19, 5], [22, 18, 9]], .13, MAT.black, 60, 8)],
 };
 export class Hand {
   constructor(got) {
@@ -74,11 +104,12 @@ export class Hand {
   make(k) {
     const t = TOOLS[k], g = new THREE.Group(), add = n => { const o = this.src[n]?.clone(); if (o) { o.position.set(0, 0, 0); g.add(o); } return o; };
     if (t.node) { if (this.src[t.node]) add(t.node); else { g.a = this.#pivot(g, add(t.node + '_a'), t.piv || 0); g.b = this.#pivot(g, add(t.node + '_b'), t.piv || 0); } }
-    if (t.needle) { const n = add('needle'); n.scale.setScalar(t.needle === 'silk' || t.needle === 'wire' ? 1.25 : k === 'p30' ? 1.15 : k === 'p50' ? .8 : .95); n.position.set(0, .3, 0); g.needle = n; const m = t.needle === 'wire' ? MAT.wire : MAT[t.needle]; g.add(pipe([[.6, .3, 0], [1.4, -.1, .3], [2.6, .4, 1.2], [4.6, 2, 2.2], [9, 3, 7]], t.needle === 'wire' ? .04 : .018, m, 40, 6)); }
+    if (t.needle) { const n = add('needle'); n.scale.setScalar(t.needle === 'silk' || t.needle === 'wire' ? 1.25 : k === 'p30' ? 1.15 : k === 'p50' ? .8 : k === 'p60' || k === 'p70' ? .62 : .95); n.position.set(0, .3, 0); g.needle = n; const m = t.needle === 'wire' ? MAT.wire : MAT[t.needle]; g.add(pipe([[.6, .3, 0], [1.4, -.1, .3], [2.6, .4, 1.2], [4.6, 2, 2.2], [9, 3, 7]], t.needle === 'wire' ? .04 : .018, m, 40, 6)); }
     if (t.extra === 'tape') g.add(pipe([[0, 0, 0], [.4, -1.2, .2], [1.8, -1.4, .8], [3.6, .4, 2.2], [8, 2, 7]], .13, MAT.cotton, 50, 6));
     if (t.extra === 'canArt') g.add(pipe([[-.9, .2, -.3], [-.2, .3, 0], [0, 1.6, 0], [0, 5, 0], [0, 11, 0], [2, 17, 1], [9, 22, 4], [22, 22, 8]], .38, tubeMat([.36, .012, .01])));
     if (t.extra === 'canVen') g.add(pipe([[.2, -.6, 1.3], [0, .1, .4], [0, 1.6, 0], [0, 6, 0], [0, 12, 0], [2, 18, 1], [9, 23, 4], [22, 23, 8]], .5, tubeMat([.13, .006, .012])));
     if (t.extra === 'vent' || t.extra === 'drain') { const r = t.extra === 'vent' ? .2 : .45; g.add(pipe([[0, 0, 0], [0, 2, 0], [0, 7, 0], [0, 12, 0], [2, 17, 1], [9, 21, 4], [22, 21, 8]], r, t.extra === 'vent' ? tubeMat([.3, .01, .01], 0) : std({ color: 0xe9ecea, roughness: .3, clearcoat: .5, transparent: true, opacity: .8 }))); }
+    if (VASC[t.extra]) g.add(...VASC[t.extra]());
     g.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); return g;
   }
   #pivot(g, o, y) { const p = new THREE.Group(); p.position.y = y; o.position.y = -y; p.add(o); g.add(p); return p; }

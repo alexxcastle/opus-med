@@ -6,9 +6,9 @@ function hubCard() {
   const rows = [
     ['01', 'Heart Transplant', '58 steps · Live', true],
     ['02', 'CABG Bypass', '42 steps · Live', true],
-    ['03', 'Aortic Valve (SAVR)', 'Planned', false],
-    ['04', 'Pediatric VSD Closure', 'Planned', false],
-    ['05', 'Type A Dissection', 'Planned', false],
+    ['03', 'Carotid TEA / EEA', '38 steps · Live', true],
+    ['04', 'Fem-Pop Bypass', '40 steps · Live', true],
+    ['05', 'Aortic Valve (SAVR)', 'Planned', false],
   ];
 
   return new ImageResponse(
@@ -424,45 +424,32 @@ export default function handler(req) {
                     children: 'Perform real surgical procedures in the browser, step by step.',
                   },
                 },
-                {
+                // Live cases, two per row (Satori lays out flex children, so each row is its own box)
+                ...[
+                  ['01  Heart Transplant', '02  CABG Bypass'],
+                  ['03  Carotid TEA / EEA', '04  Fem-Pop Bypass'],
+                ].map((row, r) => ({
                   type: 'div',
                   props: {
-                    style: { display: 'flex', gap: '14px', marginBottom: '28px' },
-                    children: [
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            padding: '10px 18px',
-                            borderRadius: '8px',
-                            backgroundColor: '#111418',
-                            color: '#ffffff',
-                            fontSize: '18px',
-                            fontWeight: 700,
-                          },
-                          children: '01  Heart Transplant',
+                    style: { display: 'flex', gap: '12px', marginBottom: r ? '26px' : '12px' },
+                    children: row.map((label, c) => ({
+                      type: 'div',
+                      props: {
+                        style: {
+                          display: 'flex',
+                          padding: '9px 16px',
+                          borderRadius: '8px',
+                          backgroundColor: r || c ? '#ffffff' : '#111418',
+                          border: r || c ? '1.5px solid rgba(17,20,24,0.22)' : '1.5px solid #111418',
+                          color: r || c ? '#111418' : '#ffffff',
+                          fontSize: '18px',
+                          fontWeight: 700,
                         },
+                        children: label,
                       },
-                      {
-                        type: 'div',
-                        props: {
-                          style: {
-                            display: 'flex',
-                            padding: '10px 18px',
-                            borderRadius: '8px',
-                            backgroundColor: '#ffffff',
-                            border: '1.5px solid rgba(17,20,24,0.22)',
-                            color: '#111418',
-                            fontSize: '18px',
-                            fontWeight: 700,
-                          },
-                          children: '02  CABG Bypass',
-                        },
-                      },
-                    ],
+                    })),
                   },
-                },
+                })),
                 {
                   type: 'div',
                   props: {

@@ -1,9 +1,12 @@
-// Scena dinamica multi-procedura (Heart Transplant & CABG): sync(st) ricostruisce la scena dallo stato.
+// Scena dinamica multi-procedura: sync(st) ricostruisce la scena dallo stato.
+// Il torace (Heart Transplant & CABG) vive qui; collo e gamba sono distretti a parte in js/regions, scelti da proc.region.
 import * as THREE from 'three';
 import { U } from './tissue.js';
 import { X0, XM, Z0, Z1, WB } from './anatomy.js';
 import { MAT, pipe, tubeMat } from './tools.js';
 import { Fluid } from './blood.js';
+import { Neck, NECK_CAMS } from './regions/neck.js';
+import { Leg, LEG_CAMS } from './regions/leg.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const to = (v, t, r, dt) => { const d = t - v; return Math.abs(d) < 1e-4 ? t : v + d * (1 - Math.exp(-r * dt)); };
 export const HINGE = V(2.15, -6.05, 0);
@@ -31,6 +34,9 @@ export const CAMS = {
   aortotomy: [[-1.1, 23.0, 6.5], [-.95, -1.1, -3.2]],
 };
 
+Object.assign(CAMS, NECK_CAMS, LEG_CAMS);
+const REGIONS = { carotid: Neck, fempop: Leg };
+
 class Threads {
   constructor(mat, n, r) { const g = new THREE.CylinderGeometry(r, r, 1, 6, 1, true); this.m = new THREE.InstancedMesh(g, mat, n); this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.n = n; this.o = new THREE.Object3D(); }
   set(segs) { const Y = V(0, 1, 0); this.m.count = Math.min(segs.length, this.n); for (let i = 0; i < this.m.count; i++) { const [a, b] = segs[i], d = b.clone().sub(a), L = d.length() || 1e-3; this.o.position.copy(a).lerp(b, .5); this.o.quaternion.setFromUnitVectors(Y, d.divideScalar(L)); this.o.scale.set(1, L, 1); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); } this.m.instanceMatrix.needsUpdate = true; }
@@ -43,7 +49,7 @@ export class World {
     this.procId = 'heart-transplant'; this.isCabg = false;
     this.fluid = new Fluid(r); const rn = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4021); this.rnd = rn; this.jets = []; this.leak = {}; this.hw = null; this.baseK = 1;
     this.bs = Array.from({ length: 46 }, (_, i) => ({ z: lerp(Z0 + .7, Z1 - .5, rn()), q: i % 2 ? 1 : -1, w: .10 + rn() ** 5 * 3.6, f: rn() * 6, t: 0 }));
-    this.p = p; this.hand = hand; this.info = p.info; this.ray = new THREE.Raycaster(); this.field = new THREE.Group(); p.g.add(this.field); this.anim = []; this.o = {};
+    this.p = p; this.hand = hand; this.info = p.info; this.ray = new THREE.Raycaster(); this.field = new THREE.Group(); this.fxg = new THREE.Group(); p.g.add(this.field, this.fxg); this.reg = null; this.regs = {}; this.anim = []; this.o = {};
     this.v = { b: 0, s: 0, p: 0, sickTh: 0, roll: 0, dTh: 1.9, dLift: 5, dX: 0, cpb: 0, vent: 0, tight: 0, jolt: 0, pool: 0, base: 0, gone: 0, graft: 0 };
     this.gap = { ao: 0, pa: 0, svc: 0, ivc: 0 }; this.sickOff = V(0, 0, 0);
     this.rims = {};
@@ -58,7 +64,23 @@ export class World {
     for (const k in this.lines) { this.lines[k].parent?.remove(this.lines[k]); }
     this.lines = {};
     this.leak = {};
+    this.#region(null);
   }
+
+  // si entra in sala: qui, e non alla scelta del caso, si costruisce il distretto (la prima volta serve circa un secondo)
+  needs(proc) { const r = this.regs[proc.region]; return !!REGIONS[proc.region] && (!r || !!r.lazy?.[proc.technique]); }
+  enter(proc) { this.#region(proc); this.reg?.setVariant(proc.technique); }
+
+  // distretto: torace oppure collo/gamba. Gli effetti (gocce, fumo, fili) seguono la radice attiva
+  #region(proc) {
+    const C = REGIONS[proc?.region]; for (const k in this.regs) this.regs[k].g.visible = false;
+    this.reg = C ? (this.regs[proc.region] ??= new C(this.p, this.hand)) : null;
+    (this.reg ? this.reg.g : this.p.g).add(this.fxg);
+    if (this.reg) { this.reg.g.visible = true; this.reg.acts = Object.fromEntries(proc.ACTIONS.map(a => [a.id, a])); }
+    this.p.g.visible = !this.reg; this.bench.visible = this.ben = false; this.hf = null; this.gk = null; this.jets.length = 0;
+  }
+  height(x, z) { return this.reg ? this.reg.height(x, z) : this.p.height(x, z); }
+  get isOpen() { return this.reg ? this.reg.isOpen : this.p.o.b > .3; }
 
   hit(objs, x, z, dy = 0) { this.ray.set(V(x, 20, z), V(0, -1, 0)); const h = this.ray.intersectObjects(objs, false)[0]; return V(x, (h ? h.point.y : -4) + dy, z); }
 
@@ -113,6 +135,7 @@ export class World {
 
   // --- bersagli e percorsi, in coordinate mondo
   targets(kind) {
+    if (this.reg) return this.reg.targets(kind);
     const P = this.P, d = this.p.donor, loc = (g, v) => v.clone().applyMatrix4(g.matrixWorld);
     switch (kind) {
       case 'stay': return [[-5, -1], [-5, 1], [3.6, -1], [3.6, 1]].map(([z, q]) => this.edge(z, q));
@@ -142,6 +165,7 @@ export class World {
   }
 
   path(kind, id) {
+    if (this.reg) return this.reg.path(kind, id);
     const p = this.p, out = [], sick = v => this.deform(v.clone()).applyMatrix4(p.sick.matrixWorld);
     if (kind === 'midline' || kind === 'closing') { for (let z = Z0 + .1; z <= Z1 - .1; z += .45) out.push(V(X0, id === 'sterno' ? p.bone(clamp(z, -9.5, 8)) + .1 : p.skin(X0, z) - (id === 'fascia' ? .7 : 0), z)); return out; }
     if (kind === 'peri') { for (let z = -7.6; z <= 7; z += .45) { out.push(V(XM, Math.max(p.topS(XM, z) + .25, p.bone(clamp(z, -9.5, 8)) - 3.4), z)); } return out; }
@@ -170,6 +194,7 @@ export class World {
   }
 
   bites(kind, n) {
+    if (this.reg) return this.reg.bites(kind, n);
     const R = this.rims[kind], pts = R.pts, c = pts.length; let s = 0, dir = 1;
     if (kind === 'la') s = 19;
     else if (kind === 'svg_d' || kind === 'lima_d' || kind === 'svg_p') s = 0; // start at heel (cranial end)
@@ -233,7 +258,7 @@ export class World {
     const dm = new THREE.MeshPhysicalMaterial({ color: 0xe6ebea, roughness: .22, clearcoat: .8, transparent: true, opacity: .78 });
     add('drain0', pipe([V(-4.9, -3.4, -3), V(-5.1, -2.6, 2), V(-4.4, -.4, 6), V(-3.7, 2.4, 9.4), sk(-4.4, 11.6, .5), V(-6, 3, 17), V(-9, 1, 32)], .42, dm, 110, 14)); add('drain1', pipe([V(3.4, .2, -3), V(3.2, .9, 1), V(2.2, 1.2, 5.4), V(1.2, 2.7, 9.4), sk(1.6, 11.6, .5), V(3, 3, 17), V(5, 1, 32)], .42, dm, 110, 14));
     this.targets('wires').forEach((c, i) => { const z = c.z, y = c.y, sgn = i % 2 ? 1 : -1; add('wire' + i, G(pipe([V(X0 - 1.15, y - .9, z - .1), V(X0 - 1.05, y - .1, z - .08), V(X0 - .5, y + .1, z - .04), V(X0, y + .14, z), V(X0 + .5, y + .1, z + .04), V(X0 + 1.05, y - .1, z + .08), V(X0 + 1.15, y - .9, z + .1)], .05, MAT.wire, 50, 8), pipe(Array.from({ length: 15 }, (_, k) => V(X0 + Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 + Math.sin(k * 1.5) * .06, z + Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6), pipe(Array.from({ length: 15 }, (_, k) => V(X0 - Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 - Math.sin(k * 1.5) * .06, z - Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6))); });
-    this.th = new Threads(MAT.prolene, 320, .034); this.sk = new Threads(MAT.prolene, 160, .045); F.add(this.th.m, this.sk.m);
+    this.th = new Threads(MAT.prolene, 320, .034); this.sk = new Threads(MAT.prolene, 160, .045); this.fxg.add(this.th.m, this.sk.m);
     this.lineMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.07, .003, .003), roughness: .25, clearcoat: 1 }); this.lines = {};
   }
 
@@ -252,12 +277,12 @@ export class World {
   }
 
   #fx() {
-    const N = 760, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.22, .006, .004), roughness: .06, clearcoat: 1, clearcoatRoughness: .03 }), N); m.frustumCulled = false; m.castShadow = true; m.count = N; this.drops = Array.from({ length: N }, () => ({ l: 0, p: V(0, -90, 0), v: V(0, 0, 0), r: .05 })); this.dm = m; this.dN = 0; this.field.add(m);
+    const N = 760, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.22, .006, .004), roughness: .06, clearcoat: 1, clearcoatRoughness: .03 }), N); m.frustumCulled = false; m.castShadow = true; m.count = N; this.drops = Array.from({ length: N }, () => ({ l: 0, p: V(0, -90, 0), v: V(0, 0, 0), r: .05 })); this.dm = m; this.dN = 0; this.fxg.add(m);
     const bm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.24, .005, .004), roughness: .1, clearcoat: 1 }), ch = new THREE.MeshStandardMaterial({ color: new THREE.Color(.045, .014, .007), roughness: .95, transparent: true, depthWrite: false, map: null }); { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 14 * Math.sqrt(i / 60), g = x.createRadialGradient(32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 0, 32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 5 + (i * 7 % 6)); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } ch.alphaMap = null; ch.map = new THREE.CanvasTexture(c); }
     this.bl = this.bleedP.map(c => { const a = new THREE.Mesh(new THREE.SphereGeometry(.42, 18, 12), bm), b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ch); a.scale.y = .35; a.position.copy(c); b.position.copy(c).add(V(0, .04, 0)); b.rotation.x = -Math.PI / 2; a.visible = b.visible = false; this.field.add(a, b); return { a, b, c }; });
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); const tx = new THREE.CanvasTexture(cv);
-    this.smoke = Array.from({ length: 26 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: new THREE.Color(.55, .58, .6), transparent: true, opacity: 0, depthWrite: false })); s.l = 0; s.visible = false; this.field.add(s); return s; });
-    this.spark = new THREE.PointLight(0x9fc4ff, 0, 9, 1.6); this.field.add(this.spark);
+    this.smoke = Array.from({ length: 26 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: new THREE.Color(.55, .58, .6), transparent: true, opacity: 0, depthWrite: false })); s.l = 0; s.visible = false; this.fxg.add(s); return s; });
+    this.spark = new THREE.PointLight(0x9fc4ff, 0, 9, 1.6); this.fxg.add(this.spark);
   }
 
   drop(p, vx, vy, vz, r) { const d = this.drops[this.dN = (this.dN + 1) % this.drops.length]; d.l = 1.6; d.r = r; d.p.copy(p); d.v.set(vx, vy, vz); return d; }
@@ -265,9 +290,10 @@ export class World {
   jet(at, v, rate = 140, T = .6, pulse = 0, sp = .09, big = 1) { this.jets.push({ at: at.clone(), v: v.clone(), rate, T, T0: T, pulse, sp, big, a: 0, t: 0 }); }
   ooze(at, r = .5, a = .08, n = 5) { for (let i = 0; i < n; i++) { const t = Math.random() * 6.283, k = Math.sqrt(Math.random()) * r; this.fluid.add(at.x + Math.cos(t) * k, at.z + Math.sin(t) * k, .12 + Math.random() * .22, a); } }
   suckAt(p, dt) { for (let i = 0; i < 3; i++) this.fluid.add(p.x + (Math.random() - .5) * .8, p.z + (Math.random() - .5) * .8, .85, -dt * .9); this.baseK = Math.max(0, this.baseK - dt * .45); }
-  surf(x, z) { return Math.abs(x + 1) > 10 || Math.abs(z) > 11.5 ? this.p.ground(x, z) + .2 : this.p.height(x, z); }
+  surf(x, z) { return this.reg ? this.reg.height(x, z) : Math.abs(x + 1) > 10 || Math.abs(z) > 11.5 ? this.p.ground(x, z) + .2 : this.p.height(x, z); }
 
   #heights() {
+    if (this.reg) { this.reg.g.updateMatrixWorld(true); this.fluid.heights(this.reg.heightList(), null); this.reg.hd = this.hd = 0; return; }
     const p = this.p, O = this.o, o = p.o, L = [[p.wound], [p.drape, 1], [p.st, 1], ...p.towels.map(t => [t, 1])], mv = [p.sick, p.donor, p.parts.ao, p.parts.pa]; if (o.saw > 20) p.gauze.forEach(g => L.push([g, 1]));
     if (o.b > .02) { L.push([p.cradle], [p.peri]); for (const k in p.parts) L.push([p.parts[k]]); if (!p.sick.gone) L.push([p.sick.body]); else if (p.donor.seated && !this.ben) L.push([p.donor.body]); if (O.ret_l.visible) for (const k of ['ret_l', 'ret_r']) O[k].traverse(m => m.isMesh && L.push([m])); }
     const keep = mv.map(m => [m.position.clone(), m.quaternion.clone()]); mv.forEach(m => { m.position.set(0, 0, 0); m.quaternion.identity(); }); p.g.updateMatrixWorld(true);
@@ -275,10 +301,11 @@ export class World {
   }
 
   flow(dt) {
-    if (!this.st) return; if (this.hd || this.seed) this.#heights(); if (this.seed) { this.seed = 0; this.#preseed(); } if (!this.ben) this.fluid.step(Math.min(dt, .05), 3);
+    if (!this.st) return; if (this.reg?.hd) this.hd = 1; if (this.hd || this.seed) this.#heights(); if (this.seed) { this.seed = 0; this.#preseed(); } if (!this.ben) this.fluid.step(Math.min(dt, .05), 3);
   }
 
   #preseed() {
+    if (this.reg) { this.fluid.clear(); this.reg.bs.forEach(b => b.t = 0); this.fluid.step(.02, 1); this.reg.preseed(this.fluid, id => id in this.st.done); return; }
     const F = this.fluid, R = this.rnd, D = id => id in this.st.done, o = this.p.o; F.clear(); this.bs.forEach(b => b.t = 0); if (!D('cute')) { F.step(.02, 1); return; }
     const n = D('sterno') ? 95 : 26; for (let i = 0; i < 9; i++) { const q = R() < .5 ? -1 : 1, z = lerp(Z0 + 2, Z1 - 2, R()), rr = this.p.rim(z); F.add(rr.cx + q * (rr.s + 1 + R() * 3), z, .10 + R() * .16, .022 + R() * .03, q * (3 + R() * 3), (R() - .5) * 4); }
     for (let i = 0; i < n; i++) { const q = R() < .5 ? -1 : 1, z = lerp(Z0, Z1 + 1, R()), rr = this.p.rim(clamp(z, Z0 + .3, Z1 - .3)); F.add(rr.cx + q * (rr.s + .3 + R() ** 1.6 * 6.5), z + (R() - .5) * 3, .018 + R() ** 7 * .34, .03 + R() * .08, R() * 1.8 * q, (R() - .5)); }
@@ -287,6 +314,12 @@ export class World {
   }
 
   #bleed(dt, t, D, beat) {
+    if (this.reg) {
+      const r = this.reg, st = this.st, F = this.fluid, R = Math.random; r.bleed(F, dt, t, D('protamina') ? .5 : 1);
+      // punti radi: gemizio dalla linea di sutura quando torna il flusso, finche' non si chiude
+      for (const k in r.rims) { const S = r.rims[k], B = st.bites[S.id]; if (!B || !D(S.id) || !S.flow?.(D)) continue; const L = this.leak[k] ??= r.bites(k, B.length).map(b => ({ p: b.w.clone(), o: b.o.clone() })), pr = .35 + beat.sys; B.forEach((q, i) => { const w = Math.max(0, .84 - q) * 1.4 + .02, l = L[i]; if (!l) return; F.add(l.p.x + l.o.x * .1, l.p.z + l.o.z * .1, .08, w * dt * .22 * pr); if (q < .7 && R() < dt * 10 * w * pr) this.drop(l.p, l.o.x * 4 + (R() - .5) * 2, 4 + R() * 4, l.o.z * 4 + (R() - .5) * 2, .02 + R() * .03); }); }
+      return;
+    }
     const p = this.p, o = p.o, st = this.st, F = this.fluid, R = Math.random; if (this.ben || !(D('cute') || st.tr.cute)) return; const heal = D('protamina') ? .35 : 1, inside = o.b > .25;
     for (const b of this.bs) { if (b.z > o.scalp - .15 || b.z < o.close + .3) { b.t = 0; continue; } b.t += dt; const r = p.rim(b.z), cau = b.z < U.uZBovie.value ? .42 : 1, k = b.w * (1.5 * Math.exp(-b.t / 4.5) + .16 * Math.exp(-b.t / 70) + .018) * cau * heal * (.62 + .38 * Math.sin(t * 1.1 + b.f * 3));
       F.add(r.cx + b.q * (r.s + .06 + R() * .16), b.z + (R() - .5) * .14, .09 + R() * .06, k * dt * .62); if (!inside) F.add(r.cx + b.q * r.s * R(), b.z + (R() - .5) * .8, .12 + R() * .1, k * dt * .30); else F.add(r.cx + b.q * (r.b - .10 - R() * .3), b.z + (R() - .5) * .2, .13, b.w * dt * heal * (.050 * Math.exp(-b.t / 90) + .012)); }
@@ -306,6 +339,7 @@ export class World {
   // --- stato -> scena
   sync(st, focus) {
     this.st = st; this.focus = focus; const D = id => id in st.done, part = (id, i) => D(id) || !!st.part[id]?.[i], p = this.p, O = this.o, tr = id => D(id) ? 1 : st.tr[id] || 0, zf = f => lerp(Z0 - .2, Z1 + .2, f);
+    if (this.reg) { this.tg = this.reg.tg; this.tg.pool = st.pool || 0; this.reg.focus = focus; this.reg.tool = this.tool; this.reg.sync(st, D, part, tr); U.uZBovie.value = -40; U.uRaw.value = D('cute') || st.tr.cute ? 1 : 0; for (const k in this.reg.rims) if (!D(this.reg.rims[k].id)) delete this.leak[k]; return; }
     p.o.scalp = D('cute') ? 40 : st.tr.cute ? zf(tr('cute')) : Z0 - 2; U.uZBovie.value = D('fascia') ? 40 : st.tr.fascia ? zf(tr('fascia')) : -40; p.o.saw = D('sterno') ? 40 : st.tr.sterno ? zf(tr('sterno')) : Z0 - 2; p.o.peri = D('pericardio') ? 40 : st.tr.pericardio ? lerp(-8, 7.6, tr('pericardio')) : -40; p.o.close = D('pelle') ? 40 : st.tr.pelle ? zf(tr('pelle')) : -99;
     this.tg = {
       b: D('chiudi') ? 0 : D('divarica') ? 1 : st.crank || 0,
@@ -390,6 +424,7 @@ export class World {
 
   step(dt, t, beat) {
     const v = this.v, g = this.tg, p = this.p, st = this.st, O = this.o; if (!g) return;
+    if (this.reg) { this.reg.step(dt, t, beat, this.first); this.first = 0; U.uBlood.value = 0; this.th.set(this.reg.segs(st)); this.sk.set(this.reg.closing()); this.#particles(dt, t, id => id in st.done, beat); return; }
     const D = id => id in st.done, k = this.first ? 1e4 : 1; if (this.first) dt = Math.max(dt, .016);
     let ch = this.dirty; const S = (n, r) => { const o = v[n]; v[n] = to(o, g[n], r * k, dt); if (Math.abs(o - v[n]) > 2e-5) return true; };
     if (S('b', D('chiudi') ? 1.6 : 7)) ch = 1; if (S('s', 2)) ch = 1; if (S('p', 1.6)) ch = 1;
@@ -429,6 +464,7 @@ export class World {
   knob() { const c = this.o.ret_crank, a = c.rotation.y; return new THREE.Matrix4().makeTranslation(c.position.x + 1.5 * Math.cos(a), c.position.y, c.position.z - 1.5 * Math.sin(a)); }
 
   near(t) {
+    if (this.reg) return this.reg.near();
     const N = 49, S = .5, p = this.p, O = this.o; if (!this.hf || t - this.hfT > .1 || t < this.hfT) {
       const H = this.hf ??= new Float32Array(N * N), ret = O.ret_l.visible, L = p.rim(-1); this.hfT = t;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i - 24) * S, z = (j - 24) * S; if (this.ben) { H[j * N + i] = 4.6; continue; } let h = p.height(clamp(x, -11, 11), clamp(z, -11.5, 12)) + .1; if (ret) { if (Math.abs(Math.abs(x - L.cx) - L.b - 1.35) < 1.3 && z > -6.4 && z < 13.4) h = Math.max(h, this.retY + 1.2); if (z > 12) h = Math.max(h, this.retY + 1.2); } H[j * N + i] = h; }
@@ -483,6 +519,6 @@ export class World {
     const o = this.dO ??= new THREE.Object3D(), Y = V(0, 1, 0), dv = V(0, 0, 0); this.drops.forEach((d, i) => { if (d.l > 0) { d.l -= dt * .9; d.v.y -= 62 * dt; d.p.addScaledVector(d.v, dt); const g = d.v.y < 0 ? this.surf(d.p.x, d.p.z) : -99; if (d.p.y < g) { d.l = 0; const h = Math.hypot(d.v.x, d.v.z), e = Math.min(2.2, h * .16), r = d.r * (1.7 + R() * .9); F.add(d.p.x, d.p.z, r, .03 + d.r * .75, d.v.x / (h || 1) * e, d.v.z / (h || 1) * e); if (d.r > .05 && R() < .6) for (let n = 0; n < 3; n++) F.add(d.p.x + d.v.x * .03 + (R() - .5) * .9, d.p.z + d.v.z * .03 + (R() - .5) * .9, .025 + R() * .04, .03); } }
       if (d.l <= 0) { o.position.set(0, -90, 0); o.scale.setScalar(.001); o.quaternion.identity(); } else { const L = d.v.length(); o.position.copy(d.p); o.quaternion.setFromUnitVectors(Y, dv.copy(d.v).divideScalar(L || 1)); o.scale.set(d.r * .85, d.r * (1 + Math.min(2.6, L * .055)), d.r * .85); } o.updateMatrix(); this.dm.setMatrixAt(i, o.matrix); }); this.dm.instanceMatrix.needsUpdate = true;
     this.smoke.forEach(s => { if (s.l > 0) { s.l -= dt * .8; s.position.y += dt * 4; s.position.x += s.vx * dt; s.scale.setScalar(.5 + (1 - s.l) * 3); s.material.opacity = Math.max(0, s.l) * .22; s.visible = s.l > 0; } }); this.spark.intensity *= Math.exp(-dt * 18);
-    this.bl.forEach((b, i) => { if (b.a.visible) { b.a.scale.setScalar(1 + .15 * Math.sin(t * 5 + i)); b.a.scale.y = .35; F.add(b.c.x + (R() - .5) * .3, b.c.z + (R() - .5) * .3, .22, dt * .5); if (Math.random() < dt * 5) this.spurt(b.c, 2, 4); } });
+    if (!this.reg) this.bl.forEach((b, i) => { if (b.a.visible) { b.a.scale.setScalar(1 + .15 * Math.sin(t * 5 + i)); b.a.scale.y = .35; F.add(b.c.x + (R() - .5) * .3, b.c.z + (R() - .5) * .3, .22, dt * .5); if (Math.random() < dt * 5) this.spurt(b.c, 2, 4); } });
   }
 }

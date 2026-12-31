@@ -47,6 +47,7 @@ export class UI {
       const li = el('li'), a = el('a', proc.SRC[k].n); a.href = proc.SRC[k].u; a.target = '_blank'; a.rel = 'noopener';
       li.append(a); $('s_l').append(li);
     }
+    const cv = $('l_cvp'); if (cv) cv.textContent = proc.chan?.label || 'CVP';
     const st = $('s_case');
     if (st) st.textContent = `${proc.code} — ${proc.title}`;
     this.tk = null;
@@ -60,9 +61,9 @@ export class UI {
     const proc = this.proc;
     if (!game.st.from && !Object.keys(game.st.done).length) {
       this.phase(proc.PHASES[0]);
-      const intro = proc.id === 'cabg'
+      const intro = proc.intro || (proc.id === 'cabg'
         ? 'Patient is asleep, 75 kg, critical proximal LAD and RCA stenoses. Ready whenever you are.'
-        : 'Patient is asleep, 75 kilos. Whenever you want.';
+        : 'Patient is asleep, 75 kilos. Whenever you want.');
       this.say('Anesthesia', intro);
     }
     if (!this.told) {
@@ -78,7 +79,7 @@ export class UI {
     card.hidden = !guide || !n || G.x.wean;
     $('help').hidden = guide;
     document.body.classList.toggle('prim', !guide);
-    const op = 'pericardio' in st.done && !('chiudi' in st.done);
+    const op = proc.viewsOpen ? proc.viewsOpen(G.D) : 'pericardio' in st.done && !('chiudi' in st.done);
     $('views').hidden = guide || st.bench || !op;
     for (const b of $('views').children) {
       b.setAttribute('aria-pressed', b.dataset.v === G.camW);
@@ -89,8 +90,10 @@ export class UI {
       const parts = n.pts ? [(st.part[n.id] || []).filter(Boolean).length, G.w.targets(n.pts).length] : n.rim ? [st.bites[n.id]?.length || 0, n.n] : null;
       $('c_h').textContent = n.how + (parts && parts[1] > 1 && parts[0] ? ` ${parts[0]} of ${parts[1]} done.` : '');
       $('c_w').textContent = n.why;
-      const s = proc.SRC[n.src];
-      $('c_s').textContent = 'Source: ' + s.n; $('c_s').href = s.u;
+      // passi senza una linea guida specifica: lo diciamo, invece di attribuirli a una fonte che non li tratta
+      const s = proc.SRC[n.src], cs = $('c_s');
+      cs.textContent = s ? 'Source: ' + s.n : 'Standard operative practice, no single guideline';
+      if (s) cs.href = s.u; else cs.removeAttribute('href');
     }
     const tb = $('tray');
     if (this.tk !== G.tray.join()) {
@@ -110,7 +113,7 @@ export class UI {
     const cnt = proc.PHASES.map(() => [0, 0]);
     for (const a of proc.ACTIONS) {
       if (a.crisis) continue;
-      if (a.iff && !(a.iff === 'hasPFO' && st.pfo)) continue;
+      if (a.iff && !(a.iff === 'hasPFO' && st.pfo)) continue;   // le tecniche alternative sono gia' risolte in proc.ACTIONS
       cnt[a.ph][1]++; if (a.id in st.done) cnt[a.ph][0]++;
     }
     [...$('pha_s').children].forEach((l, i) => l.style.setProperty('--p', (cnt[i][1] ? cnt[i][0] / cnt[i][1] : 0) * 100 + '%'));
@@ -143,7 +146,7 @@ export class UI {
   doses(a) {
     const p = $('pop'), b = [...$('who').children].find(q => q.dataset.w === a.who);
     this.anc = b;
-    const prompt = a.id === 'inotropi' || a.id === 'cplegia' || a.id === 'cr_rv_drug' ? 'With what?' : 'How much?';
+    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro'].includes(a.id) ? 'With what?' : 'How much?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
       const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
@@ -159,7 +162,7 @@ export class UI {
   fail(f, a, m) {
     if (f.sev < 3) { this.banner(f.sev === 2 ? '' : 'warn', f.t, m, 5200 + m.length * 22); return; }
     this.wean(false); $('f_t').textContent = f.t; $('f_m').textContent = m;
-    $('f_r').textContent = 'The patient died on the table. Your next attempt starts right before the mistake.';
+    $('f_r').textContent = (f.out || 'The patient died on the table.') + ' Your next attempt starts right before the mistake.';
     clearTimeout(this.ft); this.ft = setTimeout(() => $('d_fail').showModal(), 2600);
   }
   done() {}
@@ -178,13 +181,19 @@ export class UI {
     const p = G.ph, proc = this.proc, S = (i, v) => { if ($(i).textContent !== v) $(i).textContent = v; };
     S('v_hr', p.rh === 'vf' ? 'VF' : p.hr < 8 ? '0' : String(Math.round(p.hr)));
     S('v_bp', p.amp * (1 - p.flow / 5) > .05 ? `${p.sbp}/${p.dbp}` : String(Math.round(p.map)));
-    S('v_cvp', String(Math.round(p.cvp)));
+    S('v_cvp', p.chan === 'eeg' ? Math.round((p.eeg ?? 1) * 100) + '%' : p.chan === 'flow' ? String(Math.round(p.graft || 0)) : String(Math.round(p.cvp)));
     S('v_sp', String(Math.round(p.spo2)));
     S('v_t', p.temp.toFixed(1));
     S('v_act', String(Math.round(p.act)));
 
     const D = G.D, i = G.st.isch, re = D('unclamp'), c = $('clk');
-    if (proc.clockMode === 'xclamp') {
+    if (proc.clock) {
+      const k = proc.clock, on = D(k.from), off = D(k.to);
+      S('clk_l', !on ? k.wait : off ? k.end : k.run);
+      S('clk_t', on ? hm(i) : '0:00');
+      $('clk_b').style.width = (on ? Math.min(100, i / k.full * 100) : 0) + '%';
+      c.classList.toggle('hot', on && !off && i > k.hot);
+    } else if (proc.clockMode === 'xclamp') {
       const clamped = D('clamp');
       S('clk_l', !clamped ? 'Aortic cross-clamp' : re && !D('svezza') ? 'Reperfusion' : re ? 'Total cross-clamp' : 'Cross-clamp time');
       S('clk_t', !clamped ? '0:00' : re && !D('svezza') ? hm(G.st.perf) : hm(i));
@@ -247,7 +256,7 @@ export class UI {
     const s = r.score, proc = this.proc, T = proc.endTitles;
     $('e_t').textContent = s >= 88 ? T[0] : s >= 70 ? T[1] : s >= 50 ? T[2] : T[3];
     const crTxt = r.crisesTotal ? ` · ${r.crisesHandled}/${r.crisesTotal} emergencies resolved` : '';
-    $('e_s').textContent = `${s} points out of 100, as ${r.mode === 'guida' ? 'resident' : 'chief surgeon'} · ${r.scenarioLabel || 'Basic'}${crTxt}${r.from ? `, starting from “${proc.PHASES[r.from]}”` : ''}.`;
+    $('e_s').textContent = `${s} points out of 100, as ${r.mode === 'guida' ? 'resident' : 'chief surgeon'}${r.tech ? ` · ${r.tech}` : ''} · ${r.scenarioLabel || 'Basic'}${crTxt}${r.from ? `, starting from “${proc.PHASES[r.from]}”` : ''}.`;
     $('e_d').replaceChildren(...[
       [proc.clockMetricLabel, r.isch],
       ['Precision', r.prec + '%'],

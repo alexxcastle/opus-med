@@ -7,6 +7,7 @@ canvas{display:block}#gl{position:fixed;inset:0;width:100%;height:100%;touch-act
 .boot #gl,.menu #gl{opacity:0;pointer-events:none}
 #bg3d{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none}.menu #bg3d{display:block}.boot #bg3d{display:none}
 #splash{position:fixed;inset:0;z-index:1000;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:1;visibility:visible;transition:opacity .45s cubic-bezier(.22,1,.36,1),visibility .45s ease}
+#prep{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;padding:14px 20px;border-radius:8px;background:#111418;color:#ffffff;font-size:15px;font-weight:650;box-shadow:0 12px 34px rgba(17,20,24,.28)}#prep[hidden]{display:none}
 #splash.out{opacity:0;visibility:hidden;pointer-events:none}
 .splash-logo{display:block;width:88px;height:88px}
 .splash-title{font-size:clamp(24px,3vw,30px);font-weight:800;font-stretch:112%;letter-spacing:-.025em;color:#0d1117}
@@ -160,6 +161,7 @@ body.menu::before,body.boot::before{content:"";position:fixed;inset:0;z-index:2;
 .nb-scen{display:grid;gap:6px;padding:8px 9px;border-radius:8px;border:1px solid rgba(17,20,24,0.12);background:rgba(255,255,255,0.88)}
 .nb-sc-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#4b5563}
 .nb-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.nb-seg2{grid-template-columns:repeat(2,1fr)}
 .nb-seg button{min-height:30px;padding:4px 6px;border-radius:6px;border:1px solid rgba(17,20,24,0.14);background:#ffffff;color:#374151;font-size:12px;font-weight:700;backdrop-filter:none}
 .nb-seg button:hover{border-color:#111418;color:#111418}
 .nb-seg button[aria-pressed=true]{background:#111418;color:#ffffff;border-color:#111418}

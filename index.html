@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Opus Med — Interactive 3D Surgical Procedure Simulator</title>
-<meta name="description" content="Perform real surgical procedures in the browser, step by step — Heart Transplant (Four Hours) and Coronary Artery Bypass Graft (CABG) — with clinical prerequisites, consequences, and medical literature sources.">
+<meta name="description" content="Perform real surgical procedures in the browser, step by step — Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA) and Femoro-Popliteal Bypass — with clinical prerequisites, consequences, and medical literature sources.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="https://opusmed.app/">
 <link rel="artifact-thumbnail" href="og-image.png">
 <link rel="icon" type="image/png" sizes="96x96" href="assets/logo/favicon-96.png">
@@ -15,7 +16,7 @@
 <meta property="og:site_name" content="Opus Med">
 <meta property="og:url" content="https://opusmed.app/">
 <meta property="og:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
-<meta property="og:description" content="Perform real surgical procedures in the browser, step by step: Orthotopic Heart Transplantation (Four Hours) and Coronary Artery Bypass Graft (CABG).">
+<meta property="og:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA) and Femoro-Popliteal Bypass.">
 <meta property="og:image" content="https://opusmed.app/og-image.png">
 <meta property="og:image:secure_url" content="https://opusmed.app/og-image.png">
 <meta property="og:image:type" content="image/png">
@@ -25,12 +26,88 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://opusmed.app/">
 <meta name="twitter:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
-<meta name="twitter:description" content="Perform real surgical procedures in the browser, step by step: Orthotopic Heart Transplantation (Four Hours) and Coronary Artery Bypass Graft (CABG).">
+<meta name="twitter:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA) and Femoro-Popliteal Bypass.">
 <meta name="twitter:image" content="https://opusmed.app/og-image.png">
 <meta name="twitter:image:alt" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
 <link rel="stylesheet" href="css/game.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://opusmed.app/#website",
+      "name": "Opus Med",
+      "url": "https://opusmed.app/",
+      "description": "Interactive 3D surgical procedure simulator built around peer-reviewed clinical protocols, prerequisites, and live physiological monitoring."
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://opusmed.app/#app",
+      "name": "Opus Med",
+      "alternateName": "Opus Med 3D Surgical Atlas",
+      "url": "https://opusmed.app/",
+      "image": "https://opusmed.app/og-image.png",
+      "applicationCategory": "EducationalApplication",
+      "applicationSubCategory": "Medical & Surgical Simulation",
+      "operatingSystem": "Any (WebGL 2 Browser)",
+      "browserRequirements": "Requires WebGL 2 and JavaScript",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "license": "https://polyformproject.org/licenses/noncommercial/1.0.0/",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Alex Castle",
+        "url": "https://github.com/alexxcastle"
+      },
+      "sameAs": [
+        "https://github.com/alexxcastle/opus-med"
+      ]
+    },
+    {
+      "@type": "ItemList",
+      "@id": "https://opusmed.app/#procedures",
+      "name": "Opus Med Live Surgical Procedures",
+      "numberOfItems": 4,
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Orthotopic Heart Transplantation (Four Hours)",
+          "url": "https://opusmed.app/procedures/heart-transplant"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Coronary Artery Bypass Graft (CABG — LIMA-LAD & SVG-RCA)",
+          "url": "https://opusmed.app/procedures/cabg"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Carotid Endarterectomy (TEA Patch & Eversion EEA)",
+          "url": "https://opusmed.app/procedures/carotid-endarterectomy"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Femoro-Popliteal Leg Bypass (Above-Knee & Below-Knee)",
+          "url": "https://opusmed.app/procedures/femoro-popliteal-bypass"
+        }
+      ]
+    }
+  ]
+}
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","postprocessing":"./js/pp-stub.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@2.1.1/dist/N8AO.js"}}</script>
 </head>
 <body class="boot">
@@ -44,7 +121,7 @@
 
 <section id="hud" aria-label="Operating theatre">
   <div id="mon"><canvas id="ecg" aria-hidden="true"></canvas><dl>
-    <div class="e"><dt>HR</dt><dd id="v_hr">0</dd></div><div class="a"><dt>BP</dt><dd id="v_bp">0</dd></div><div class="v"><dt>CVP</dt><dd id="v_cvp">0</dd></div>
+    <div class="e"><dt>HR</dt><dd id="v_hr">0</dd></div><div class="a"><dt>BP</dt><dd id="v_bp">0</dd></div><div class="v"><dt id="l_cvp">CVP</dt><dd id="v_cvp">0</dd></div>
     <div><dt>SpO₂</dt><dd id="v_sp">0</dd></div><div><dt>Temp</dt><dd id="v_t">0</dd></div><div><dt>ACT</dt><dd id="v_act">0</dd></div></dl></div>
   <div id="say" aria-live="polite"></div>
   <div id="side">
@@ -94,6 +171,18 @@
       <div class="nb-leaf is-cover"><div class="nb-cover-hit"><div class="nb-cover-top">VOL. I · 2026</div><div class="nb-cover-center"><img class="nb-cover-logo" src="assets/logo/logo-cover.svg" width="230" height="230" alt=""><div class="nb-cover-title">OPUS MED</div><div class="nb-cover-sub">Surgical Casebook &amp; Operative Index</div></div></div></div>
     </aside>
   </div>
+  <noscript>
+    <nav aria-label="Surgical procedure guides">
+      <h2>Available Surgical Procedure Guides</h2>
+      <ul>
+        <li><a href="/procedures/heart-transplant">Case 01 · Orthotopic Heart Transplantation (Four Hours) — 58 steps</a></li>
+        <li><a href="/procedures/cabg">Case 02 · Coronary Artery Bypass Graft (CABG) — 42 steps</a></li>
+        <li><a href="/procedures/carotid-endarterectomy">Case 03 · Carotid Endarterectomy (TEA / EEA) — 38 steps</a></li>
+        <li><a href="/procedures/femoro-popliteal-bypass">Case 04 · Femoro-Popliteal Leg Bypass — 40 steps</a></li>
+        <li><a href="/hub">Opus Med Community Hub &amp; Clinical Feedback</a></li>
+      </ul>
+    </nav>
+  </noscript>
 </main>
 
 <dialog id="d_fail"><h2 id="f_t"></h2><p id="f_m"></p><p id="f_r"></p><button id="f_b" type="button">Retry from the last step</button><button id="f_x" type="button" class="alt">Back to Opus Med</button></dialog>

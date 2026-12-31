@@ -3,6 +3,7 @@
 //   - 'basic'    : Canonical protocol without randomized intraoperative crises
 //   - 'advanced' : Randomized intraoperative crises weighted by real clinical incidence
 //   - 'custom'   : Full user control over individual complications and trigger probability
+import { carotidPack, fempopPack } from './procedures/vascular-crises.js';
 
 export const COMPLICATIONS = [
   {
@@ -44,6 +45,87 @@ export const COMPLICATIONS = [
     cases: ['heart-transplant', 'cabg'],
     desc: 'Unplanned TEE discovery before weaning requiring targeted rescue and repeat echo.',
   },
+  // --- Vascular cases. `last` = latest phase you can start from and still meet the emergency.
+  {
+    id: 'cea_brady',
+    title: 'Carotid sinus reflex (heart rate 38)',
+    short: 'Carotid sinus reflex',
+    badge: '18% sim',
+    incidence: 0.18,
+    cases: ['carotid-cea'],
+    last: 0,
+    desc: 'Sudden bradycardia and hypotension while dissecting the bifurcation: stop the traction, then atropine and a vasopressor.',
+  },
+  {
+    id: 'cea_eeg_drop',
+    title: 'EEG drop after clamping',
+    short: 'EEG drop',
+    badge: '14% sim',
+    incidence: 0.14,
+    cases: ['carotid-cea'],
+    last: 2,
+    desc: 'The hemisphere does not tolerate the clamp: raise the pressure at once and insert a carotid shunt.',
+  },
+  {
+    id: 'cea_flap',
+    title: 'Loose distal intimal flap',
+    short: 'Intimal flap',
+    badge: '10% sim',
+    incidence: 0.10,
+    cases: ['carotid-cea'],
+    last: 3,
+    desc: 'The step at the end of the plaque lifts with flow and has to be tacked with 7-0 Prolene before closing.',
+  },
+  {
+    id: 'cea_patch_leak',
+    title: 'Suture line leak after declamping',
+    short: 'Suture line leak',
+    badge: '10% sim',
+    incidence: 0.10,
+    cases: ['carotid-cea'],
+    last: 4,
+    desc: 'Arterial jet from the patch or from the reimplanted artery: ease the pressure down and place a 6-0 rescue stitch.',
+  },
+  {
+    id: 'fp_pop_bleed',
+    title: 'Popliteal vein bleeding',
+    short: 'Popliteal vein bleeding',
+    badge: '15% sim',
+    incidence: 0.15,
+    cases: ['fempop-bypass'],
+    last: 2,
+    desc: 'Dark blood fills the popliteal space during exposure: finger pressure, suction, and a 6-0 lateral repair.',
+  },
+  {
+    id: 'fp_anast_leak',
+    title: 'Proximal anastomosis leak',
+    short: 'Anastomosis leak',
+    badge: '12% sim',
+    incidence: 0.12,
+    cases: ['fempop-bypass'],
+    last: 4,
+    desc: 'The vein hood sprays when the clamps come off: clamp the common femoral briefly and place a 6-0 rescue stitch.',
+  },
+  {
+    id: 'fp_twist',
+    title: 'Graft twisted in the tunnel',
+    short: 'Twisted graft',
+    badge: '10% sim',
+    incidence: 0.10,
+    cases: ['fempop-bypass'],
+    last: 4,
+    desc: 'Weak Doppler and an ink line that spirals around the vein: turn the graft back and check it again.',
+  },
+  {
+    id: 'fp_valve',
+    title: 'Stuck valve & missed branch',
+    short: 'Stuck valve',
+    badge: '12% sim',
+    incidence: 0.12,
+    cases: ['fempop-bypass'],
+    last: 4,
+    desc: 'A scarred leaflet narrows the vein and an open branch steals flow: valvulotome, 2-0 silk, repeat Doppler.',
+  },
 ];
 
 export const DEFAULT_SCENARIO = () => ({
@@ -54,8 +136,17 @@ export const DEFAULT_SCENARIO = () => ({
     dissection: true,
     leak: true,
     tee_crisis: true,
+    cea_brady: true,
+    cea_eeg_drop: true,
+    cea_flap: true,
+    cea_patch_leak: true,
+    fp_pop_bleed: true,
+    fp_anast_leak: true,
+    fp_twist: true,
+    fp_valve: true,
   },
   pfo: 'auto',            // 'auto' (25% HTx) | 'on' | 'off'
+  tech: {},               // chosen technique per case, e.g. { 'carotid-cea': 'eea' }
 });
 
 export function normalizeScenario(raw) {
@@ -70,13 +161,18 @@ export function normalizeScenario(raw) {
       if (c.id in raw.flags) flags[c.id] = !!raw.flags[c.id];
     }
   }
-  return { preset, trigger, flags, pfo };
+  const tech = {};
+  if (raw.tech && typeof raw.tech === 'object') {
+    for (const k in raw.tech) if (/^[a-z-]{3,30}$/.test(k) && /^[a-z]{2,8}$/.test(raw.tech[k])) tech[k] = raw.tech[k];
+  }
+  return { preset, trigger, flags, pfo, tech };
 }
 
 /**
  * Resolves which complications are armed for a given run based on preset, incidence weights,
  * and starting phase.
- * Returns { pfo: 0|1, armed: { suckdown, dissection, leak, tee_air, tee_rv } }
+ * Returns { pfo: 0|1, armed: { suckdown, dissection, leak, tee_air, tee_rv } } for cardiac cases,
+ * and { armed: { <complication id>: bool } } for cases whose crises are declared in CRISES.
  */
 export function rollScenario(scenarioInput, proc, startPhase = 0) {
   const sc = normalizeScenario(scenarioInput);
@@ -98,6 +194,7 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   const eligible = (id) => {
     const def = COMPLICATIONS.find(c => c.id === id);
     if (!def || !def.cases.includes(proc.id)) return false;
+    if (def.last !== undefined && startPhase > def.last) return false;
     // Skip crises whose trigger phase was already skipped by "Start from phase"
     if (id === 'dissection' && startPhase > 1) return false;
     if (id === 'suckdown' && startPhase > 2) return false;
@@ -131,6 +228,11 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
     }
   }
 
+  if (proc.CRISES) {
+    for (const k in proc.CRISES) armed[k] = !!chosen[k];
+    return { pfo, armed };
+  }
+
   armed.suckdown = !!chosen.suckdown;
   armed.dissection = !!chosen.dissection;
   armed.leak = !!chosen.leak;
@@ -143,20 +245,22 @@ export function rollScenario(scenarioInput, proc, startPhase = 0) {
   return { pfo, armed };
 }
 
-export function scenarioSummary(raw) {
+export function scenarioSummary(raw, procId = null) {
   const sc = normalizeScenario(raw);
   if (sc.preset === 'basic') return 'Basic (standard protocol)';
   if (sc.preset === 'advanced') return 'Advanced (incidence-weighted crises)';
-  const active = COMPLICATIONS.filter(c => sc.flags[c.id]).map(c => c.short);
+  const active = COMPLICATIONS.filter(c => sc.flags[c.id] && (!procId || c.cases.includes(procId))).map(c => c.short);
   const modeLbl = sc.trigger === 'always' ? 'drill' : 'weighted %';
   return active.length ? `Custom (${active.length} · ${modeLbl})` : 'Custom (no crises)';
 }
 
 /**
  * Build procedure-compatible crisis actions, orders, failure definitions, and voice lines
- * so every procedure (Heart Transplant & CABG) natively supports all 4 emergencies.
+ * so every procedure natively supports its own emergencies: 4 for the cardiac cases, 4 for each vascular case.
  */
 export function buildCrisisPack(procId) {
+  if (procId === 'carotid-cea') return carotidPack();
+  if (procId === 'fempop-bypass') return fempopPack();
   const isCabg = procId === 'cabg';
   const phBypass = 1;
   const phChatter = 2;
