@@ -157,7 +157,7 @@ async function boot(data) {
   if ($('start_snd')) $('start_snd').onclick = toggleSnd;
 
   // Subtle tactile clicks on start-screen action links
-  document.querySelectorAll('#start .bmc-row a, #start .start-utils .bmc').forEach(a => {
+  document.querySelectorAll('#start .bmc-row a, #start .start-utils .bmc, #start .om-theme').forEach(a => {
     a.addEventListener('pointerdown', () => sfx.click());
   });
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-sim>
 <head>
 <meta charset="utf-8">
 <title>Opus Med — Interactive 3D Surgical Procedure Simulator</title>
@@ -108,6 +108,8 @@
   ]
 }
 </script>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/dark.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","postprocessing":"./js/pp-stub.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@2.1.1/dist/N8AO.js"}}</script>
 </head>
 <body class="boot">
@@ -146,10 +148,11 @@
 <main id="start">
   <a class="start-brand" href="/" aria-label="Opus Med"><img src="assets/logo/logo.svg" width="44" height="44" alt=""></a>
   <div class="start-utils">
-    <a class="bmc" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Buy me a coffee</b></span></a>
+    <a class="bmc" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><g class="steam" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8.2 4.6c-1.1-1.2 1.1-2.2 0-3.6"/><path d="M12.4 4.6c-1.1-1.2 1.1-2.2 0-3.6"/></g></svg><span><b>Buy me a coffee</b></span></a>
     <button id="start_tour" class="start-ico" type="button" aria-label="How to use Opus Med" title="How to use Opus Med">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     </button>
+    <button class="start-ico om-theme" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false"></button>
     <button id="start_snd" class="start-ico" type="button" aria-pressed="true" aria-label="Toggle interface sound" title="Toggle sound">
       <svg id="start_snd_ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
     </button>

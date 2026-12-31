@@ -194,6 +194,9 @@
     border: 1px solid var(--border); background: #ffffff;
     color: var(--ink); text-decoration: none; font-size: 13.5px; font-weight: 600;
   }
+  .om-theme { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--border); background: transparent; cursor: pointer; }
+  .om-theme:hover { border-color: var(--border-strong); }
+  .om-theme svg { width: 18px; height: 18px; }
   .nav-link:hover { border-color: var(--border-strong); background: var(--subtle); }
   .cta {
     display: inline-flex; align-items: center; gap: 7px;
@@ -341,9 +344,12 @@
     .card { padding: 18px; }
     .phase { padding: 14px; }
     .top { padding: 9px 11px; }
-    .nav-link { display: none; }
+    .nav-link, .brand-text span { display: none; }
+    .top .cta { padding: 8px 12px; font-size: 13px; line-height: 1.25; }
   }
 </style>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/dark.css">
 </head>
 <body>
 <div class="wrap">
@@ -357,6 +363,7 @@
     </a>
     <nav class="top-nav" aria-label="Primary navigation">
       <a class="nav-link" href="/hub">Community Hub</a>
+      <button class="om-theme" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false"></button>
       <a class="cta" href="/?case=fempop-bypass">Launch 3D Simulation →</a>
     </nav>
   </header>

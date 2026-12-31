@@ -105,7 +105,7 @@
   }
   .ico:hover { border-color: var(--border-strong); }
   .ico svg { width: 18px; height: 18px; }
-  .ico[aria-pressed="false"] { color: var(--muted); }
+  .ico:not(.om-theme)[aria-pressed="false"] { color: var(--muted); }
   .cols {
     width: min(1180px, 100%); display: grid; align-items: center;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr); gap: clamp(28px, 4.4vw, 60px);
@@ -263,7 +263,7 @@
 
   /* Forum: due colonne che scorrono da sole, la pagina resta ferma */
   .talk { grid-column: 1 / -1; }
-  .tease { display: grid; margin-top: 8px; }
+  .talk, .tease { grid-template-columns: minmax(0, 1fr); } .tease { display: grid; margin-top: 8px; }
   .tease .tz { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--border); color: var(--ink); font-size: 14px; }
   .tease em { font-style: normal; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tease small { flex: none; color: var(--muted); font-size: 13px; }
   .bar-r { display: flex; gap: 8px; }
@@ -303,6 +303,11 @@
   .join-pk { display: grid; gap: 8px; justify-items: center; } .join-pk > span { width: 100%; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); } .join-pk > span::before, .join-pk > span::after { content: ''; flex: 1; border-top: 1px solid var(--border); } .join-pk .txt { min-height: 36px; font-size: 14px; }
   .fo-code { font-variant-numeric: tabular-nums; letter-spacing: .22em; }
 
+  /* Fumo dalla tazzina: due fili che salgono e svaniscono, una volta ogni 8 secondi */
+  .steam path{opacity:0;stroke-dasharray:5;stroke-dashoffset:5;animation:steam 8s ease-in-out 2s infinite}.steam path+path{animation-delay:2.35s}svg:has(.steam){overflow:visible}
+  @keyframes steam{0%{opacity:0;stroke-dashoffset:5;transform:translateY(1px)}8%{opacity:.75;stroke-dashoffset:0;transform:translateY(-.5px)}16%{opacity:.5;transform:translateY(-2px)}26%,100%{opacity:0;stroke-dashoffset:0;transform:translateY(-4.5px)}}
+  @media (prefers-reduced-motion:reduce){.steam path{animation:none}}
+
   /* Schermi bassi: si stringe prima di arrivare allo scroll */
   @media (min-width: 901px) and (max-height: 700px) {
     .hub { padding-top: 62px; padding-bottom: 14px; }
@@ -336,13 +341,16 @@
   }
   @media (prefers-reduced-motion: reduce) { dialog[open], dialog.join[open], dialog.join::backdrop { animation: none; } * { transition: none !important; } }
 </style>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/css/dark.css">
 </head>
 <body>
 <canvas id="bg3d" aria-hidden="true"></canvas>
 <main class="hub">
   <a class="brand" href="/" aria-label="Opus Med home"><img src="assets/logo/logo.svg" width="44" height="44" alt=""></a>
   <div class="utils">
-    <a class="btn" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13"/></svg>Buy me a coffee</a>
+    <a class="btn" href="https://buymeacoffee.com/alex.castle" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V7zm11 2h2a2.5 2.5 0 0 1 0 5h-2M4 20h13"/><g class="steam" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8.2 4.6c-1.1-1.2 1.1-2.2 0-3.6"/><path d="M12.4 4.6c-1.1-1.2 1.1-2.2 0-3.6"/></g></svg>Buy me a coffee</a>
+    <button class="ico om-theme" type="button" data-theme-toggle aria-label="Dark mode" aria-pressed="false"></button>
     <button id="hub-snd" class="ico" type="button" aria-pressed="true" aria-label="Toggle interface sound" title="Toggle sound">
       <svg id="hub-snd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
     </button>
@@ -527,7 +535,7 @@
   };
 
   // Tactile UI sounds across /hub navigation, links, toggles, and selects
-  document.querySelectorAll('.brand, .btn, .guides a, .txt, .open').forEach(el => {
+  document.querySelectorAll('.brand, .btn, .guides a, .txt, .open, .om-theme').forEach(el => {
     el.addEventListener('pointerdown', () => sfx.click());
   });
   document.querySelectorAll('.seg input[type="radio"]').forEach(el => {

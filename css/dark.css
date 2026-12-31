@@ -1,0 +1,88 @@
+/* Tema scuro di landing, hub e guide: grigi neutri, nessun blu. Vale solo con html.dark (js/theme.js).
+   Nella landing ogni regola e' legata a .menu/.boot, cosi' la sala operatoria resta identica. */
+html.dark:not([data-sim]){color-scheme:dark;background:#111111;
+  --bg:#111111;--surface:#1a1a1a;--subtle:#222222;--surface-subtle:#222222;--border:rgba(255,255,255,.15);--border-strong:rgba(255,255,255,.42);
+  --ink:#f3f3f1;--muted:#a9a9a5;--red:#ff6a5c;
+  --ok-bg:#12251a;--ok-bd:#24573a;--ok-ink:#9be3b5;--err-bg:#2e1614;--err-bd:#6e2a24;--err-ink:#ffb4ab}
+.dark .om-theme{color:inherit}
+/* logo con i tratti chiari */
+.dark :is(.brand img,.mark,.start-brand img,#load img,.splash-logo){object-position:-999px 0;background:url(/assets/logo/logo-cover.svg) center/contain no-repeat}
+.dark .splash-logo{background-image:url(/assets/logo/spinner-dark.svg)}
+
+/* ---- hub e guide ---- */
+.dark body:not(.menu,.boot):has(.hub,.wrap){background:#111111}
+.dark :is(.hub,.wrap,.hub~dialog,.join) :is(.ico,.btn,.box,.nav-link,.phase,.rel-card,.badge,.dz-ico,.dz-clear,.seg label){background:#1a1a1a}
+.dark :is(.hub,.hub~dialog,.wrap) :is(.btn,.nav-link,.dz-clear):hover{background:#242424}
+.dark .hub~dialog,.dark dialog.join{background:#111111;color:var(--ink)}
+.dark dialog.join{background:#1a1a1a;border:1px solid var(--border);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.dark dialog.join::backdrop{background:rgba(0,0,0,.6)}
+.dark .bar{background:#111111}.dark .film video{background:#111111}
+.dark :is(.lead,.about p,label.field,.disclaimer){color:#d2d2ce}
+.dark :is(.hub,.hub~dialog,.join) :is(input[type="email"],input[type="text"],select,textarea){background:#161616}
+.dark :is(.hub,.hub~dialog,.join) :is(input,select,textarea):focus{box-shadow:0 0 0 3px rgba(255,255,255,.14)}
+.dark :is(input,textarea)::placeholder{color:#8f8f8b}
+.dark :is(.hub,.hub~dialog,.join,.wrap) :is(.btn.main,button.submit,.cta,.seg input:checked+label){background:#f3f3f1;border-color:#f3f3f1;color:#111111}
+.dark :is(.hub,.hub~dialog,.join,.wrap) :is(.btn.main,button.submit,.cta):hover{background:#ffffff}
+.dark .dropzone{background:#161616;border-color:rgba(255,255,255,.28)}.dark .dropzone:is(:hover,.drag){background:#1e1e1e}
+.dark .dz-prog{background:#333333}.dark .fo-me-msg{color:var(--err-ink)}
+.dark .wrap .card{box-shadow:none}
+
+/* ---- avviso sui dati salvati ---- */
+.dark :is(.menu,.boot,body:has(.hub)) .om-ck{background:rgba(26,26,26,.96);color:#f3f3f1;border-color:rgba(255,255,255,.15);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.dark :is(.menu,.boot,body:has(.hub)) .om-ck :is(.om-ck-h b){color:#f3f3f1}
+.dark :is(.menu,.boot,body:has(.hub)) .om-ck :is(p,.om-ck-h span,.ck-no){color:#bdbdb9}
+.dark :is(.menu,.boot,body:has(.hub)) .om-ck .ck-no{border-color:rgba(255,255,255,.22)}.dark :is(.menu,.boot,body:has(.hub)) .om-ck .ck-no:hover{background:#2a2a2a;color:#ffffff}
+.dark :is(.menu,.boot,body:has(.hub)) .om-ck .ck-ok{background:#f3f3f1;border-color:#f3f3f1;color:#111111}
+
+/* ---- landing ---- */
+.dark body:is(.menu,.boot){color-scheme:dark;--piastra:rgba(26,26,26,.92);--riga:rgba(255,255,255,.16);--riga-strong:rgba(255,255,255,.42);--ink:#f3f3f1;--soft:#a9a9a5;--art:#ff6a5c;background:#111111;color:var(--ink)}
+.dark body:is(.menu,.boot)::before,.dark .boot #splash,.dark .menu #splash{background:#111111}
+.dark .splash-title{color:#f3f3f1}
+.dark :is(.menu,.boot) :focus-visible{outline-color:#f3f3f1}
+.dark :is(.menu,.boot) :is(.start-ico,.bmc,.gh-pill,.sel-meta){background:rgba(26,26,26,.92);box-shadow:none}
+.dark :is(.menu,.boot) :is(.start-ico,.bmc,.gh-pill):hover{background:#262626}
+.dark :is(.menu,.boot) .bmc svg{color:#f0a35c}
+.dark :is(.menu,.boot) .hub-pill{background:#f3f3f1;border-color:#f3f3f1;color:#111111}.dark :is(.menu,.boot) .hub-pill:hover{background:#ffffff}
+.dark :is(.menu,.boot) .hub-pill :is(svg,b){color:#111111}
+.dark :is(.menu,.boot) .notebook{background:#1b1b1b;border-color:#3a3a3a;box-shadow:4px 4px 0 #6d6b66,7px 7px 0 #55534f,10px 10px 0 #2a2a2a,0 38px 90px rgba(0,0,0,.7)}
+.dark :is(.menu,.boot) .notebook.closed{box-shadow:3px 3px 0 #8b8983,5px 5px 0 #6d6b66,7px 7px 0 #2a2a2a,0 26px 56px rgba(0,0,0,.6)}
+.dark :is(.menu,.boot) .nb-leaf.is-cover{background-color:#1b1b1b}
+/* pagine del taccuino: carta scura a righe */
+.dark .menu .nb-leaf.is-paper{color:#ecebe6;background-color:#1d1c1a;background-image:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,0) 18px),repeating-linear-gradient(to bottom,transparent 0,transparent 27px,rgba(255,255,255,.05) 27px,rgba(255,255,255,.05) 28px);box-shadow:inset 1px 0 0 rgba(255,106,92,.22)}
+.dark .menu .is-paper :is(h3,.nb-toc-row,.nb-foot-note a,.nb-chk strong){color:#f3f3f1}
+.dark .menu .is-paper :is(.nb-preface p,.nb-l-lead,.nb-quote,.nb-scen-note,.nb-sc-head,.nb-sc-sub,.nb-l-field,.nb-toc-row b){color:#cfcec8}
+.dark .menu .is-paper :is(.nb-phead,.nb-sig,.nb-toc-row small,.nb-sec-label,.nb-num,.nb-item em,.nb-foot-note,.nb-folio,.nb-loading-note,.nb-item.soon .nb-tag){color:#aaa9a3}
+.dark .menu .is-paper :is(.nb-toc-row em,.nb-quick b,.nb-l-meta,.nb-pill b,.nb-chk em){color:#ff7b6e}
+.dark .menu .is-paper :is(.nb-itabs,.nb-sig,.nb-foot-note,.nb-pfoot){border-color:rgba(255,255,255,.14)}
+.dark .menu .is-paper .nb-toc-row i{border-color:rgba(255,255,255,.3)}
+.dark .menu .is-paper .nb-quote{background:rgba(255,255,255,.05);border-left-color:#e0352a}
+.dark .menu .is-paper .nb-toc-row:hover{background:rgba(255,255,255,.08)}
+.dark .menu .is-paper .nb-tab{color:#bdbcb6;border-color:rgba(255,255,255,.18)}.dark .menu .is-paper .nb-tab:hover{background:rgba(255,255,255,.1);color:#ffffff}
+.dark .menu .is-paper :is(.nb-quick,.nb-item,.nb-nav,.nb-chk,.nb-seg button,.nb-mini-seg button,.nb-l-field select,.nb-src-btn){background:#272624;color:#f3f3f1;border-color:rgba(255,255,255,.17)}
+.dark .menu .is-paper :is(.nb-quick,.nb-item,.nb-chk,.nb-seg button,.nb-mini-seg button,.nb-src-btn):hover{border-color:rgba(255,255,255,.55)}
+.dark .menu .is-paper .nb-nav:hover:not(:disabled){background:#f3f3f1;border-color:#f3f3f1;color:#111111}
+.dark .menu .is-paper .nb-item.soon{background:rgba(255,255,255,.03)}
+.dark .menu .is-paper .nb-tag{color:#f3f3f1;border-color:rgba(255,255,255,.24)}
+.dark .menu .is-paper .nb-scen{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}
+.dark .menu .is-paper .nb-pill{background:#2e2d2a;border-color:rgba(255,255,255,.14);color:#ecebe6}
+.dark .menu .is-paper :is(.nb-tab[aria-selected=true],.nb-quick[aria-pressed=true],.nb-item[aria-pressed=true],.nb-seg button[aria-pressed=true],.nb-resume){background:#f3f3f1;border-color:#f3f3f1;color:#111111}
+.dark .menu .is-paper .nb-resume:hover:not(:disabled){background:#ffffff}
+.dark .menu .is-paper .nb-item[aria-pressed=true] :is(em,.nb-num){color:#4a4a47}
+.dark .menu .is-paper .nb-item[aria-pressed=true] .nb-tag{background:#111111;color:#f3f3f1;border-color:#111111}
+.dark .menu .is-paper .nb-quick[aria-pressed=true] b{color:#b91c1c}
+.dark .menu .is-paper .nb-mini-seg button[aria-pressed=true]{background:#c22d1f;border-color:#c22d1f;color:#ffffff}
+.dark .menu .is-paper .nb-m-res{background:#272624;border-color:#f3f3f1;color:#f3f3f1}.dark .menu .is-paper .nb-m-res:hover:not(:disabled){background:#33322f}
+.dark .menu .is-paper .nb-m-res span{color:#cfcec8}
+.dark .menu .nb-curl:not(.on-cover){background:linear-gradient(135deg,transparent 48%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.06) 100%)}
+.dark .menu #load i{background:#3a3a3a}.dark .menu #load u{background:#f3f3f1}
+/* finestre e guida della landing */
+.dark .menu dialog:not(#d_fail){background:#1a1a1a;color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.dark .menu dialog::backdrop{background:rgba(0,0,0,.62)}
+.dark .menu dialog:not(#d_fail) p{color:#d2d2ce}
+.dark .menu dialog:not(#d_fail) button:not(.alt){background:#f3f3f1;color:#111111}.dark .menu dialog:not(#d_fail) button:not(.alt):hover{background:#ffffff}
+.dark .menu :is(.tour-pop,.tour-arrow){background:#1f1f1f;border-color:rgba(255,255,255,.2)}
+.dark .menu .tour-body{color:#d2d2ce}.dark .menu .tour-foot{border-color:rgba(255,255,255,.12)}
+.dark .menu .tour-dot{background:#555555}.dark .menu .tour-dot[aria-current=step]{background:#f3f3f1}
+.dark .menu .tour-prev{background:#2a2a2a}.dark .menu :is(.tour-prev:hover:not(:disabled),.tour-skip:hover){background:#363636}
+.dark .menu .tour-next{background:#f3f3f1;color:#111111}.dark .menu .tour-next:hover{background:#ffffff}
+.dark .menu .tour-spot{box-shadow:0 0 0 9999px rgba(0,0,0,.6),0 0 0 4px rgba(224,53,42,.55)}

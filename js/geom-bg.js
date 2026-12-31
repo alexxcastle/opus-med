@@ -7,6 +7,7 @@ export function mountGeometricBg(canvas, opts = {}) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
 
+  const root = document.documentElement, ink = () => root.classList.contains('dark') ? '236, 236, 232' : '17, 20, 24';   // linee chiare nel tema scuro
   const opacityScale = opts.opacity ?? 1.0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -560,7 +561,7 @@ export function mountGeometricBg(canvas, opts = {}) {
     const depthShade = Math.max(0.28, Math.min(1.0, 1.55 - avgDz / 11.8));
     const alpha = (0.255 * depthShade + lift * 0.07 + settledGlow * 0.03) * opacityScale;
 
-    ctx.strokeStyle = `rgba(17, 20, 24, ${alpha.toFixed(3)})`;
+    ctx.strokeStyle = `rgba(${ink()}, ${alpha.toFixed(3)})`;
     ctx.lineWidth = (1.15 + depthShade * 0.42 + lift * 0.24);
     ctx.beginPath();
     ctx.moveTo(pA[0], pA[1]);
@@ -569,7 +570,7 @@ export function mountGeometricBg(canvas, opts = {}) {
 
     if (settledGlow > 0.1 || lift > 0.1) {
       const dotA = Math.max(settledGlow * 0.26, lift * 0.28) * depthShade * opacityScale;
-      ctx.fillStyle = `rgba(17, 20, 24, ${dotA.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${ink()}, ${dotA.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(pA[0], pA[1], 1.45, 0, Math.PI * 2);
       ctx.fill();
