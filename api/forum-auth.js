@@ -2,17 +2,15 @@
 // L'email non viene conservata: resta solo la sua impronta, con un sale proprio dell'archivio.
 import crypto from 'node:crypto';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
-import { LINK, NO_USERS, USERS, currentUser, fail, hmac, line, open, read, same, sameSite, seal, signIn, signOut, update } from './_forum-store.js';
-import { NOTIFY_TO } from './hub.js';
+import { LINK, NO_USERS, USERS, currentUser, fail, hmac, isOwnerMail, line, mailHash, open, ownerId, read, same, sameSite, seal, signIn, signOut, update } from './_forum-store.js';
 
 const ROLES = new Set(['', 'Surgeon', 'Resident', 'Anesthesia / Nursing', 'Student', 'Educator', 'Curious learner']);
 const STAFF = /opus\s*med|alex\s*castle|\b(admin|administrator|moderator|staff)\b/i;
 const MIN = 60e3, HOUR = 60 * MIN, CODE_TTL = 10 * MIN, TRIES = 5, MAX_KEYS = 10;
 
 const users = fn => update(USERS, NO_USERS, fn);
-const mailHash = (d, email) => crypto.createHash('sha256').update(`${d.salt ||= crypto.randomBytes(16).toString('hex')}:${email}`).digest('hex');
 const nameKey = n => n.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const pub = u => u && { name: u.name, role: u.role, email: !!u.mail, passkeys: u.keys.length };
+const pub = async u => u && { name: u.name, role: u.id === await ownerId() ? 'Creator' : u.role, email: !!u.mail, passkeys: u.keys.length };
 
 // Le passkey valgono per un solo dominio: opusmed.app (in locale, localhost).
 function site(req) {
@@ -41,7 +39,7 @@ function checkName(d, raw, owner = false) {
   if (d.users.some(u => nameKey(u.name) === key)) throw fail(409, 'That nickname is taken. Please choose another one.');
   return name;
 }
-const newUser = (d, id, name, role, extra) => { const u = { id, name: checkName(d, name, !!extra.mail && extra.mail === mailHash(d, NOTIFY_TO.trim().toLowerCase())), role: ROLES.has(role) ? role : '', at: Date.now(), mail: null, keys: [], ...extra }; d.users.push(u); return u; };
+const newUser = (d, id, name, role, extra) => { const u = { id, name: checkName(d, name, isOwnerMail(d, extra.mail)), role: ROLES.has(role) ? role : '', at: Date.now(), mail: null, keys: [], ...extra }; d.users.push(u); return u; };
 
 // un biglietto della passkey si usa una volta sola
 function once(d, challenge) {
@@ -108,7 +106,7 @@ const ACTIONS = {
       return owner ? { user: owner } : { h };
     });
     if (r.err) throw fail(400, r.err);
-    if (r.user) { signIn(res, r.user); return { user: pub(r.user) }; }
+    if (r.user) { signIn(res, r.user); return { user: await pub(r.user) }; }
     return { ticket: seal('join', { h: r.h }, 20 * MIN) };
   },
 
@@ -119,7 +117,7 @@ const ACTIONS = {
       if (d.users.some(x => x.mail === t.h)) throw fail(409, 'This email already has an account. Please sign in.');
       return newUser(d, crypto.randomBytes(9).toString('hex'), b.name, b.role, { mail: t.h });
     });
-    signIn(res, u); return { user: pub(u) };
+    signIn(res, u); return { user: await pub(u) };
   },
 
   // passkey: creazione di un account, o aggiunta a quello aperto
@@ -151,7 +149,7 @@ const ACTIONS = {
       limit(d, ipKey('new', req), 5);
       return newUser(d, t.id, t.name, t.role, { keys: [key] });
     });
-    signIn(res, u); return { user: pub(u) };
+    signIn(res, u); return { user: await pub(u) };
   },
 
   // passkey: accesso
@@ -174,14 +172,14 @@ const ACTIONS = {
       const u = d.users.find(x => x.keys.some(y => y.id === kid)); if (!u) throw fail(404, 'This account no longer exists.');
       u.keys.find(y => y.id === kid).n = v.authenticationInfo.newCounter; return u;
     });
-    signIn(res, u); return { user: pub(u) };
+    signIn(res, u); return { user: await pub(u) };
   },
 };
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    if (req.method === 'GET') return res.status(200).json({ user: pub(await currentUser(req)), passkeys: !!site(req) });
+    if (req.method === 'GET') return res.status(200).json({ user: await pub(await currentUser(req)), passkeys: !!site(req) });
     if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Method not allowed' }); }
     if (!sameSite(req)) throw fail(403, 'Request not allowed.');
     let b = req.body;

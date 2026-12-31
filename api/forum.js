@@ -4,7 +4,7 @@
 // con la decisione e un link firmato per cambiarla. Senza AI: chi inserisce un link resta in attesa, gli altri escono subito.
 // Per scrivere serve un account (vedi forum-auth.js): nome e qualifica arrivano da li', mai dal modulo.
 import crypto from 'node:crypto';
-import { LINK, currentUser, fail, hmac, line, read, same, sameSite, text, update } from './_forum-store.js';
+import { LINK, currentUser, fail, hmac, line, ownerId, read, same, sameSite, text, update } from './_forum-store.js';
 import { REASONS, URGENT, judge } from './_forum-ai.js';
 import { NOTIFY_TO } from './hub.js';
 
@@ -16,10 +16,10 @@ const okSig = (act, id, sig) => same(hmac(`${act}:${id}`), sig);
 const load = () => read(KEY, { threads: [] });
 const change = fn => update(KEY, { threads: [] }, fn);
 
-const post = p => ({ id: p.id, name: p.name, role: p.role, body: p.body, at: p.at });
-const view = d => d.threads.filter(t => !t.hidden).map(t => {
-  const replies = t.replies.filter(r => !r.hidden).map(post);
-  return { ...post(t), title: t.title, cat: t.cat, replies, last: replies.at(-1)?.at || t.at };
+const post = (p, owner) => ({ id: p.id, name: p.name, role: owner && p.u === owner ? 'Creator' : p.role, body: p.body, at: p.at });
+const view = (d, owner) => d.threads.filter(t => !t.hidden).map(t => {
+  const replies = t.replies.filter(r => !r.hidden).map(r => post(r, owner));
+  return { ...post(t, owner), title: t.title, cat: t.cat, replies, last: replies.at(-1)?.at || t.at };
 }).sort((a, b) => b.last - a.last);
 
 const find = (d, id) => { for (const t of d.threads) { if (t.id === id) return t; const r = t.replies.find(x => x.id === id); if (r) return r; } return null; };
@@ -67,9 +67,9 @@ export default async function handler(req, res) {
   try {
     if (req.query?.mod) return await moderate(req, res);
     if (req.method === 'GET') {
-      const { data } = await load();
+      const [{ data }, owner] = await Promise.all([load(), ownerId()]);
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ threads: view(data) });
+      return res.status(200).json({ threads: view(data, owner) });
     }
     if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'Method not allowed' }); }
 
@@ -114,7 +114,7 @@ export default async function handler(req, res) {
       return t;
     });
     await mail(p, where.title, isReply, ai);
-    return res.status(200).json({ ok: true, pending: !!p.hidden, blocked: ai?.decision === 'block' ? `Your post was not published because ${REASONS[ai.reason]}` : ai?.decision === 'urgent' ? URGENT : undefined, thread: p.hidden ? null : view({ threads: [where] })[0] });
+    return res.status(200).json({ ok: true, pending: !!p.hidden, blocked: ai?.decision === 'block' ? `Your post was not published because ${REASONS[ai.reason]}` : ai?.decision === 'urgent' ? URGENT : undefined, thread: p.hidden ? null : view({ threads: [where] }, await ownerId())[0] });
   } catch (e) {
     if (e.status) return res.status(e.status).json({ error: e.message });
     console.error('[opus-med/api/forum]', e);

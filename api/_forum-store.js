@@ -2,6 +2,7 @@
 // Il trattino basso nel nome evita che Vercel ne faccia un indirizzo pubblico.
 import { get, put } from '@vercel/blob';
 import crypto from 'node:crypto';
+import { NOTIFY_TO } from './hub.js';
 
 export const USERS = 'forum/users.json';
 export const NO_USERS = { users: [], codes: {}, used: [], hits: [] };
@@ -57,6 +58,16 @@ export async function update(key, empty, fn) {
       await new Promise(r => setTimeout(r, 40 + Math.random() * 160 * (i + 1)));
     }
   }
+}
+
+export const mailHash = (d, email) => crypto.createHash('sha256').update(`${d.salt ||= crypto.randomBytes(16).toString('hex')}:${email}`).digest('hex');
+
+// Il proprietario e' chi ha confermato la casella delle notifiche: puo' usare i nomi riservati e compare come "Creator".
+export const isOwnerMail = (d, h) => !!h && h === mailHash(d, NOTIFY_TO.trim().toLowerCase());
+let owner = null;
+export async function ownerId() {
+  if (!owner) { const { data } = await read(USERS, NO_USERS); owner = data.users.find(u => isOwnerMail(data, u.mail))?.id || null; }
+  return owner;
 }
 
 // le richieste che scrivono devono partire dal sito stesso
