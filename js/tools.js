@@ -89,6 +89,27 @@ export const TOOLS = {
   lknife: { n: 'Arthrotomy knife', grip: 'canna', ext: 3, extra: 'lknife' },
   lsprd: { n: 'Lap spreader', grip: 'canna', ext: 3, extra: 'lsprd' },
   lhook: { n: 'Hook cautery', grip: 'canna', ext: 3, extra: 'lhook' },
+  // neurochirurgia. spin: la punta gira attorno all'asse; orbit: raggio della manovella che la mano segue
+  aneste: { n: 'Local anesthetic', grip: 'canna', ext: 3, extra: 'aneste' },
+  bipolare: { n: 'Bipolar forceps', grip: 'pinza', ext: 8, extra: 'bipolare' },
+  trapano: { n: 'Hudson brace', grip: 'pugno', ext: 3.7, extra: 'trapano', dir: [.02, 1, .05], spin: 1, orbit: 5.4, via: -.30 },   // via: da che parte arriva l'avambraccio, in radianti da +x
+  perfora: { n: 'Power perforator', grip: 'sega', ext: 1.2, extra: 'perfora', dir: [.02, 1, .05], spin: 1, via: -.15 },
+  uncino: { n: 'Blunt hook', grip: 'bisturi', ext: 3, extra: 'uncino' },
+  curette: { n: 'Curette', grip: 'bisturi', ext: 3, extra: 'curette' },
+  kerr: { n: 'Kerrison rongeur', grip: 'canna', ext: 6, extra: 'kerr' },
+  osscera: { n: 'Bone wax', grip: 'bisturi', ext: 2.5, extra: 'osscera' },
+  lama: { n: 'Fresh blade', node: 'scalpel', grip: 'bisturi', ext: 3, slide: 3 },
+  fisio: { n: 'Warm saline', grip: 'canna', ext: 4.5, extra: 'fisio' },
+  drensub: { n: 'Subdural drain', grip: 'canna', ext: 3, extra: 'drensub' },
+  gelat: { n: 'Gelatin sponge', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'gelat' },
+  // derivazione ventricolo-peritoneale. sonda: l'inclinazione la decide il distretto; palpa: mano libera che segue una punta sotto la pelle
+  vpcat: { n: 'Ventricular catheter', grip: 'vpcat', ext: 3.6, extra: 'vpcat', dir: [.34, 1, .44], sonda: 1 },
+  vpsir: { n: 'Saline syringe', grip: 'canna', ext: 4.5, extra: 'fisio', dir: [-.28, .80, .53] },
+  vpprov: { n: 'Sample tube', grip: 'canna', ext: 1, extra: 'vpprov', dir: [-.50, .12, .86] },
+  vppass: { n: 'Shunt passer', grip: 'libera', free: 1, palpa: 1, extra: 'vppass' },
+  vpvalv: { n: 'Shunt valve', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'vpvalv' },
+  vpdista: { n: 'Peritoneal catheter', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'vpdista', sonda: 1 },
+  vpago: { n: 'Lap needle holder', grip: 'canna', ext: 3, extra: 'vpago' },
 };
 // strumenti vascolari fatti di solidi semplici, punta nell'origine e manico verso +Y
 const turn = (pts, m, n = 24) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n), m), brick = (w, h, d, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.z = rz; return o; };
@@ -119,6 +140,89 @@ Object.assign(VASC, {
   lsprd: () => [asta(), ...[1, -1].map(s => pipe([[0, 1.3, 0], [.22 * s, .8, 0], [.24 * s, .3, 0], [.20 * s, 0, 0]], .075, MAT.steel, 24, 8))],
   lhook: () => [asta(), pipe([[0, 1.3, 0], [0, .15, 0], [.03, 0, 0], [.16, .02, 0], [.18, .16, 0]], .045, MAT.steel, 24, 8)],
 });
+// trapano a mano, perforatore a motore e strumenti da neurochirurgia. Le parti che girano stanno nel gruppo 'spin'
+const giro = (...a) => { const g = new THREE.Group(); g.name = 'spin'; g.add(...a); return g; };
+// punta del perforatore: 14 mm fuori, 11 mm dentro, tre taglienti
+const PASTA = std({ color: 0xcdb089, roughness: .85 });   // polvere d'osso impastata nelle scanalature
+const punta = () => [turn([[0, -.02], [.06, 0], [.53, .10], [.55, .16], [.55, .30]], MAT.bareSteel, 36), turn([[.55, .28], [.69, .34], [.70, .40], [.70, 1.05], [.62, 1.2], [.34, 1.45], [.30, 2.1]], MAT.bareSteel, 36), ...[0, 1, 2].flatMap(i => { const a = i * Math.PI * 2 / 3, b = brick(.05, .30, .46, MAT.bareSteel, Math.cos(a) * .30, .10, Math.sin(a) * .30), c = brick(.16, .74, .10, PASTA, Math.cos(a + .5) * .66, .74, Math.sin(a + .5) * .66); b.rotation.y = -a + .5; c.rotation.y = -a - .5; return [b, c]; })];
+Object.assign(VASC, {
+  aneste: () => [turn([[.02, 0], [.028, .06], [.028, 3.4], [.14, 3.5], [.22, 4.1], [.42, 4.3]], MAT.steel, 12), turn([[.42, 4.3], [.46, 4.4], [.46, 10.6], [.8, 10.7], [.8, 10.9], [.46, 10.95]], MAT.clear), turn([[0, 4.4], [.40, 4.45], [.40, 8.4], [0, 8.45]], std({ color: 0xe8eef0, roughness: .1, transparent: true, opacity: .5, clearcoat: 1 })), turn([[0, 8.4], [.41, 8.45], [.41, 8.9], [.15, 9], [.15, 13], [.55, 13.1], [.55, 13.3], [0, 13.35]], MAT.white)],
+  bipolare: () => { const ins = std({ color: 0x1c4f9e, roughness: .38, clearcoat: .5 }); return [...[1, -1].flatMap(s => [pipe([[.035 * s, 0, 0], [.055 * s, .9, 0], [.10 * s, 2.2, 0]], .042, MAT.steel, 20, 8), pipe([[.10 * s, 2.1, 0], [.16 * s, 5.2, 0], [.20 * s, 7.2, .1], [.25 * s, 8.4, 1.1], [.30 * s, 9.6, 1.5], [.36 * s, 13, 1.55], [.22 * s, 17, 1.5], [.03 * s, 19.6, 1.5]], .105, ins, 90, 10)]), turn([[0, 19], [.30, 19.1], [.34, 21.4], [.2, 21.8], [0, 21.9]], MAT.black).translateZ(1.5), pipe([[0, 21.6, 1.5], [.4, 24, 2], [5, 28, 6], [16, 28, 12]], .12, ins, 60, 8)]; },
+  // trapano a manubrio di Hudson: punta, mandrino, manovella a gomito e pomello in alto
+  trapano: () => [giro(turn([[0, 0], [.10, .05], [.42, .52], [.68, .92], [.70, 1.05], [.66, 1.35], [.34, 1.7], [.26, 2.2], [.26, 4.4]], MAT.bareSteel, 32), ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2, b = brick(.07, 1.1, .07, PASTA, Math.cos(a) * .42, .68, Math.sin(a) * .42); b.rotation.set(Math.sin(a) * .62, 0, -Math.cos(a) * -.62); return b; }), turn([[.26, 4.2], [.62, 4.35], [.66, 4.7], [.66, 6.3], [.5, 6.7], [.30, 6.9]], MAT.steel_dark, 28), turn([[.68, 4.9], [.72, 5], [.72, 6], [.68, 6.1]], MAT.steel, 14), pipe([[0, 6.6, 0], [0, 7.5, 0], [.8, 8.3, 0], [4.4, 8.6, 0], [5.35, 9.4, 0], [5.4, 10.6, 0], [5.4, 19.2, 0], [5.35, 20.4, 0], [4.4, 21.2, 0], [.8, 21.5, 0], [0, 22.3, 0], [0, 24.4, 0]], .27, MAT.steel, 200, 14), turn([[.30, 10.3], [.54, 10.6], [.60, 11.4], [.60, 18.4], [.54, 19.2], [.30, 19.5]], MAT.steel_dark, 24).translateX(5.4)), turn([[.30, 23.8], [.42, 24], [1.0, 24.5], [2.3, 25.1], [2.5, 25.6], [2.2, 26.3], [1.1, 26.7], [0, 26.8]], MAT.steel, 40)],
+  perfora: () => [giro(...punta(), turn([[.30, 2], [.42, 2.1], [.42, 3.0], [.32, 3.1], [.32, 3.9]], MAT.steel, 28)), turn([[.32, 3.6], [.74, 3.75], [.80, 4.1], [.80, 5.6], [.95, 5.9], [1.0, 6.4], [1.0, 14.6], [.88, 15.4], [.5, 15.9], [0, 16]], MAT.bareSteel, 36), turn([[1.01, 7.4], [1.03, 7.5], [1.03, 7.9], [1.01, 8]], MAT.blue_plastic, 36), turn([[1.01, 12.8], [1.03, 12.9], [1.03, 13.2], [1.01, 13.3]], MAT.black, 36), pipe([[0, 15.6, 0], [.2, 18, .2], [3, 23, 3], [12, 24, 9], [24, 20, 14]], .42, MAT.black, 80, 12)],
+  uncino: () => [pipe([[.24, .05, 0], [.17, 0, 0], [.03, .03, 0], [0, .22, 0], [0, 3, 0], [0, 6, 0]], .042, MAT.steel, 50, 8), turn([[.05, 5.4], [.18, 5.8], [.30, 6.6], [.30, 13], [.2, 13.8], [0, 14]], MAT.steel_dark)],
+  curette: () => { const c = turn([[0, 0], [.09, .02], [.17, .09], [.20, .19], [.175, .19], [.14, .10], [.06, .05], [0, .05]], MAT.steel, 24); c.rotation.z = .7; return [c, pipe([[.02, .12, 0], [.05, .5, 0], [.02, 1.6, 0], [0, 3, 0], [0, 6, 0]], .06, MAT.steel, 40, 8), turn([[.06, 5.2], [.22, 5.7], [.34, 6.6], [.36, 9], [.34, 12.6], [.24, 13.6], [0, 13.8]], MAT.steel_dark)]; },
+  kerr: () => [brick(.26, .09, .34, MAT.steel, 0, .05, .06), brick(.22, .34, .10, MAT.steel, 0, .24, .20), brick(.22, 9.5, .16, MAT.steel, 0, 4.9, -.06), brick(.22, 9.1, .15, MAT.steel, 0, 5.1, .12), pipe([[0, 9.2, 0], [0, 10.6, .3], [0, 13.8, 2.6], [0, 16.4, 4.6]], .20, MAT.steel, 40, 10), pipe([[0, 9.6, 0], [0, 11.4, -.2], [0, 14.6, .5], [0, 17.2, 2.0]], .20, MAT.steel, 40, 10)],
+  osscera: () => { const w = new THREE.Mesh(new THREE.SphereGeometry(.24, 20, 14), std({ color: 0xe9dcb4, roughness: .55, clearcoat: .15 })); w.scale.set(1.1, .7, .85); w.position.y = .14; const b = brick(.36, 1.3, .06, MAT.steel, 0, .85, .02); return [w, b, turn([[0, 1.3], [.10, 1.4], [.12, 3.2], [.24, 4.2], [.32, 5], [.32, 12.5], [.24, 14], [0, 14.2]], MAT.steel)]; },
+  // siringa da 50 mL con sondino morbido in punta
+  fisio: () => [pipe([[.14, 0, 0], [.03, .5, 0], [0, 1.6, 0], [0, 3.4, 0], [0, 4.6, 0]], .11, std({ color: 0xe7a23a, roughness: .35, clearcoat: .5, transparent: true, opacity: .88 }), 40, 10), turn([[.12, 4.4], [.24, 4.7], [.30, 5.4], [.9, 5.8]], MAT.white), turn([[.9, 5.8], [1.18, 6.1], [1.2, 6.4], [1.2, 14.6], [1.75, 14.7], [1.75, 14.95], [1.2, 15]], MAT.clear, 36), turn([[0, 6.2], [1.12, 6.3], [1.12, 12.6], [0, 12.65]], std({ color: 0xd9e9ee, roughness: .08, transparent: true, opacity: .5, clearcoat: 1 }), 36), turn([[0, 12.6], [1.13, 12.65], [1.13, 13.3], [.4, 13.4], [.4, 18.6], [1.3, 18.7], [1.3, 18.95], [0, 19]], MAT.white, 30)],
+  drensub: () => [pipe([[.05, 0, 0], [0, .6, 0], [0, 4, 0], [0, 10, 0], [2, 15, 1], [9, 19, 4], [22, 19, 8]], .165, std({ color: 0xe9ecea, roughness: .28, clearcoat: .7, transparent: true, opacity: .92 }), 110, 12), ...Array.from({ length: 7 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), MAT.black); m.position.set(.13 * Math.cos(i * 2.1), .35 + i * .42, .13 * Math.sin(i * 2.1)); return m; })],
+  gelat: () => { const g = new THREE.CylinderGeometry(.66, .62, .5, 28, 3), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) * (1 + .05 * Math.sin(P.getY(i) * 19 + P.getZ(i) * 13)), P.getY(i) + .03 * Math.sin(P.getX(i) * 17 + P.getZ(i) * 11), P.getZ(i) * (1 + .05 * Math.sin(P.getX(i) * 23))); g.computeVertexNormals(); const m = new THREE.Mesh(g, std({ color: 0xf1e6cd, roughness: .95 })); m.position.y = -.12; return [m]; },
+});
+// catetere ventricolare con il suo mandrino, provetta, passacatetere, valvola regolabile, clip laparoscopica
+const SIL = std({ color: new THREE.Color(.86, .56, .26), roughness: .30, clearcoat: .75, clearcoatRoughness: .18 }), SILC = std({ color: 0xe9ece8, roughness: .22, clearcoat: .9, transparent: true, opacity: .58, depthWrite: false }), ring = (r, y, h = .05) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20, 1, true).translate(0, y, 0), MAT.black);
+// valvola: corpo lungo l'asse x, alta circa mezzo centimetro. La usa anche il distretto
+// provetta: vetro sottile, si vede attraverso
+const vetro = (o = .20) => new THREE.MeshPhysicalMaterial({ color: 0xd4e2e6, roughness: .05, transparent: true, opacity: o, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .7, side: THREE.DoubleSide, depthWrite: false });
+export function vpValve() {
+  const g = new THREE.Group(), T = std({ color: 0xb9bdc2, metalness: .85, roughness: .34 }), W = std({ color: 0xe6e3da, roughness: .42, clearcoat: .5 }), put = (m, x, y = 0, z = 0) => { m.position.set(x, y, z); g.add(m); return m; }, flat = (r, h, m, n = 40) => new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, h, n), m);
+  { const s = new THREE.Shape(), a = 1.75, b = .52; s.moveTo(-a, -b * .5); s.quadraticCurveTo(-a, -b, -a + .4, -b); s.lineTo(a - .4, -b); s.quadraticCurveTo(a, -b, a, -b * .5); s.lineTo(a, b * .5); s.quadraticCurveTo(a, b, a - .4, b); s.lineTo(-a + .4, b); s.quadraticCurveTo(-a, b, -a, b * .5); const e = new THREE.ExtrudeGeometry(s, { depth: .14, bevelEnabled: true, bevelThickness: .05, bevelSize: .05, bevelSegments: 4, curveSegments: 10 }); e.rotateX(-Math.PI / 2); put(new THREE.Mesh(e, SILC), 0, -.20).renderOrder = 1; }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(.44, 30, 16, 0, Math.PI * 2, 0, Math.PI / 2), SILC); dome.scale.y = .62; put(dome, -.86, -.04); put(flat(.40, .05, T), -.86, -.09);
+  put(flat(.47, .26, W), .28, .02); put(flat(.33, .04, T), .28, .165); { const b = new THREE.Mesh(new THREE.BoxGeometry(.44, .03, .09), MAT.black); b.rotation.y = .6; put(b, .28, .19); }
+  const tr = new THREE.Mesh(new THREE.CapsuleGeometry(.17, .46, 8, 18), T); tr.rotation.z = Math.PI / 2; put(tr, 1.22, .0);
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.085, .11, .55, 16), T); c.rotation.z = Math.PI / 2; put(c, s * 2.0, -.02); }
+  { const a = new THREE.Shape(); a.moveTo(.16, 0); a.lineTo(-.10, .10); a.lineTo(-.04, 0); a.lineTo(-.10, -.10); const m = new THREE.Mesh(new THREE.ShapeGeometry(a), MAT.black); m.rotation.x = -Math.PI / 2; put(m, -.22, .005); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return g;
+}
+Object.assign(VASC, {
+  vpcat: () => [turn([[0, -.01], [.05, .01], [.10, .05], [.125, .13], [.125, 18]], SIL, 22), ring(.1265, 5), ring(.1265, 10), ring(.1265, 10.14), ...Array.from({ length: 12 }, (_, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(.026, 8, 6), MAT.black); m.position.set(.118 * Math.cos(i * 1.571), .30 + (i >> 1) * .17, .118 * Math.sin(i * 1.571)); return m; }), turn([[.045, 17.9], [.045, 18.5], [.16, 18.55], [.19, 18.7], [.19, 19.1], [.12, 19.25], [0, 19.3]], MAT.steel, 20)],
+  vpprov: () => [turn([[.56, 0], [.60, .04], [.60, 7.2], [.52, 7.75], [.30, 8.1], [0, 8.2]], vetro(), 32), turn([[.57, .02], [.64, .03], [.64, .16], [.60, .20]], vetro(.5), 32), turn([[.55, 6.3], [.55, 7.2], [.48, 7.7], [.28, 8.0], [0, 8.1]], vetro(.35), 28), brick(.02, 2.4, .7, MAT.white, .605, 4, 0)],
+  vppass: () => [pipe([[0, 0, 0], [.02, 5, 0], [0, 10, 0]], .24, MAT.steel, 30, 12), turn([[0, -.35], [.14, -.3], [.24, 0]], MAT.steel), turn([[.24, 9.6], [.55, 9.9], [.75, 10.8], [.78, 13], [.62, 14.2], [0, 14.5]], MAT.steel_dark)],
+  vpvalv: () => { const v = vpValve(); v.position.set(-.3, -.22, .1); v.rotation.y = 2.84; return [v]; },
+  vpdista: () => [pipe([[-.05, -1.1, .03], [-.02, -.5, 0], [0, .1, 0], [.06, .6, .08], [.25, 1.0, .28]], .125, SILC, 40, 12)],
+  vpago: () => [asta(), ...[1, -1].map(s => pipe([[0, 1.3, 0], [.13 * s, .9, 0], [.10 * s, .35, 0], [.035 * s, .05, 0]], .075, MAT.steel, 24, 8)), pipe(Array.from({ length: 13 }, (_, i) => { const a = -2.5 + i * .26; return [0, .12 + .52 * Math.sin(a) + .30, .52 * Math.cos(a)]; }), .030, MAT.steel, 40, 8), pipe([[0, .55, .46], [.10, .9, .70], [.25, .5, 1.0], [.1, -.1, 1.25], [.35, -.5, 1.5]], .020, MAT.silk, 40, 6)],
+});
+// craniotomia per ematoma epidurale. mid: altezza della presa quando lo strumento si tiene per il centro; pair: la seconda mano, speculare, all'altro capo; put/tac/snd/fx: suoni ed effetti quando si usa
+Object.assign(MAT, { edvicryl: std({ color: 0x6a3fa0, roughness: .5, clearcoat: .3 }) });
+Object.assign(TOOLS, {
+  edclip: { n: 'Scalp clips', node: 'needleholder', grip: 'portaaghi', ext: 4.5, extra: 'edclip', tac: [2100, .05, .28] },
+  edhook: { n: 'Elastic hook', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'edhook', put: ['hit', 700, .10, .3] },
+  eddiss: { n: 'Penfield dissector', grip: 'bisturi', ext: 2.5, extra: 'eddiss', put: ['hit', 900, .07, .2] },
+  edcran: { n: 'Craniotome', grip: 'canna', ext: 4, extra: 'edcran', snd: 'perfora', fx: 'kerf', ico: [7.4, 6.8] },
+  edguide: { n: 'Saw guide', grip: 'canna', ext: 3, extra: 'edguide', put: ['hit', 1500, .12, .22] },
+  edgigli: { n: 'Gigli saw', grip: 'pugno', extra: 'edgigli', dir: [0, 1, 0], mid: 12.5, pair: 1, ico: [12.2, 5.6] },
+  edsucc: { n: 'Clot suction', grip: 'bisturi', ext: 2.5, extra: 'edsucc', put: ['run', 'aspira', 620] },
+  edoxy: { n: 'Oxidized cellulose', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'edoxy', put: ['hit', 480, .08, .2] },
+  edseta: { n: '4-0 silk', node: 'needleholder', grip: 'portaaghi', ext: 9, needle: 'silk' },
+  edtoppa: { n: 'Pericranial patch', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'edtoppa', put: ['hit', 480, .08, .2] },
+  edspat: { n: 'Brain spatula', grip: 'bisturi', ext: 3, extra: 'edspat', put: ['hit', 480, .10, .2] },
+  edplate: { n: 'Plates and screws', node: 'forceps', grip: 'pinza', ext: 4, open: .024, piv: 20, extra: 'edplate', put: ['hit', 2600, .07, .35] },
+  edvic: { n: '2-0 Vicryl', node: 'needleholder', grip: 'portaaghi', ext: 9, needle: 'edvicryl' },
+  eddren: { n: 'Silicone drain', grip: 'canna', ext: 3, extra: 'drensub', put: ['hit', 480, .08, .25] },
+  edstap: { n: 'Skin stapler', grip: 'pugno', extra: 'edstap', dir: [.28, 1, .42], tac: [1500, .05, .45], ico: [8.4, 7.4] },
+});
+Object.assign(VASC, {
+  // clip di Raney in punta al portaclip: plastica azzurra a C
+  edclip: () => [pipe([[-.16, .30, 0], [-.24, .05, 0], [-.20, -.32, 0], [-.05, -.52, 0], [.10, -.50, 0], [.20, -.30, 0], [.24, .05, 0], [.16, .30, 0]].map(([x, y]) => [x, y, 0]), .075, std({ color: 0x3f7fc4, roughness: .38, clearcoat: .5 }), 40, 8), brick(.50, .10, .78, std({ color: 0x3f7fc4, roughness: .38, clearcoat: .5 }), 0, .10, 0)],
+  edhook: () => [pipe([[.05, .45, 0], [-.10, .20, 0], [-.12, -.22, 0], [.06, -.40, 0], [.22, -.24, 0], [.20, -.05, 0]], .045, MAT.steel, 40, 8), pipe([[.05, .45, 0], [.22, .85, .10], [.62, 1.02, .34], [1.05, .70, .62]], .075, std({ color: 0xc9b98a, roughness: .55, clearcoat: .2 }), 50, 8)],
+  // aspiratore metallico sottile: cannula da 3 mm appena curva, piastrina col foro per il pollice, tubo
+  edsucc: () => { const h = new THREE.Mesh(new THREE.CircleGeometry(.105, 18), MAT.black); h.rotation.x = Math.PI / 2; h.position.y = -.004; return [h, pipe([[0, 0, 0], [0, 1.2, .10], [0, 2.8, .12], [0, 4.4, .03], [0, 5.8, 0]], .15, MAT.steel, 60, 14), turn([[.15, 5.6], [.26, 6.0], [.30, 6.6], [.30, 11.6], [.24, 12.2], [.32, 12.5], [.32, 13.6], [.20, 13.8]], MAT.steel, 22), brick(.70, 1.5, .10, MAT.steel, 0, 7.0, .30), pipe([[0, 13.4, 0], [.1, 15.5, .1], [1.6, 19, 2], [8, 22, 8], [18, 18, 14]], .36, MAT.clear, 70, 12)]; },
+  // dissettore di Penfield: paletta sottile appena curva, manico zigrinato
+  eddiss: () => { const b = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 12), MAT.steel); b.scale.set(.50, 1.05, .09); b.position.set(0, .46, .06); b.rotation.x = -.20; return [b, pipe([[0, .85, .12], [0, 1.6, .06], [0, 3.2, 0], [0, 5.4, 0]], .085, MAT.steel, 40, 10), turn([[.085, 5.2], [.20, 5.7], [.30, 6.5], [.31, 11.6], [.22, 12.5], [.10, 13.4], [.10, 15.2], [0, 15.3]], MAT.steel_dark, 20)]; },
+  // craniotomo: fresa a spirale che sporge sotto l'osso e piedino che la separa dalla dura
+  edcran: () => { const r = .085, H = []; for (let i = 0; i <= 60; i++) { const y = -.62 + i / 60 * 1.7, a = i * .62; H.push([Math.cos(a) * r * .9, y, Math.sin(a) * r * .9]); } return [giro(turn([[0, -.66], [r * .8, -.62], [r * .8, 1.9]], MAT.bareSteel, 14), pipe(H, .024, MAT.bareSteel, 160, 5)), pipe([[.05, -.72, 0], [-.10, -.74, 0], [-.24, -.70, 0], [-.27, -.50, 0], [-.27, .9, 0], [-.20, 1.9, 0]], .062, MAT.steel, 50, 10), turn([[.15, 1.7], [.30, 1.9], [.34, 2.4], [.34, 3.4], [.50, 4.0], [.56, 4.6]], MAT.steel, 28), turn([[.56, 4.5], [.62, 4.7], [.62, 14.4], [.54, 15.4], [.30, 15.9], [0, 16]], MAT.bareSteel, 32), ...[6.4, 6.8, 7.2, 7.6].map(y => turn([[.625, y], [.645, y + .05], [.645, y + .18], [.625, y + .23]], MAT.black, 32)), pipe([[0, 15.6, 0], [.1, 18, .1], [3, 23, 3], [12, 24, 9], [24, 20, 14]], .34, MAT.black, 80, 12)]; },
+  // guida di Poppen: lamina flessibile smussa con l'occhiello per il filo
+  edguide: () => { const b = brick(.34, 1, .05, MAT.steel, 0, 0, 0), g = b.geometry; g.dispose(); b.geometry = (() => { const n = 40, P = [], I = []; for (let i = 0; i <= n; i++) { const k = i / n, y = k * 12 - .35, z = -.55 * Math.pow(Math.max(0, 1 - k * 4), 2), w = .20 * Math.min(1, .35 + k * 14); P.push(-w, y, z, w, y, z, -w, y, z + .05, w, y, z + .05); if (i < n) { const a = i * 4; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4, a + 2, a + 6, a + 3, a + 3, a + 6, a + 7, a, a + 4, a + 2, a + 2, a + 4, a + 6, a + 1, a + 3, a + 5, a + 3, a + 7, a + 5); } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); return q; })(); b.position.set(0, 0, 0); return [b, turn([[0, 9.2], [.42, 9.3], [.48, 9.8], [.48, 15.6], [.40, 16.2], [0, 16.3]], MAT.steel_dark, 24), pipe([[0, .05, .05], [.25, 1.2, .5], [.8, 3.2, 1.4], [1.9, 5.2, 3.2], [3.5, 5.6, 6]], .035, MAT.wire, 60, 6)]; },
+  // maniglia della sega a filo: barra da 9 cm e gancio al centro
+  edgigli: () => [turn([[0, 8.0], [.30, 8.1], [.42, 8.5], [.40, 9.4], [.33, 10.4], [.33, 14.6], [.40, 15.6], [.42, 16.5], [.30, 16.9], [0, 17]], MAT.steel, 28), turn([[.34, 12.1], [.44, 12.2], [.44, 12.8], [.34, 12.9]], MAT.steel_dark, 24)],
+  edoxy: () => { const n = 18, P = [], I = []; for (let i = 0; i <= n; i++) { const k = i / n * 2 - 1; for (const s of [-1, 1]) P.push(k * 1.05 + .15, -.12 + .16 * k * k + .05 * Math.sin(i * 1.3 + s), s * (.36 + .03 * Math.sin(i * 2.1 + s))); if (i < n) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return [new THREE.Mesh(g, std({ color: 0xe6d5b2, roughness: .95, side: THREE.DoubleSide }))]; },
+  edtoppa: () => { const n = 24, P = [0, -.10, 0], I = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = 1 + .05 * Math.sin(a * 3 + 1); P.push(Math.cos(a) * .95 * r + .1, -.10 + .10 * Math.cos(a * 2) + .04 * Math.sin(a * 5), Math.sin(a) * .58 * r); if (i < n) I.push(0, i + 2, i + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return [new THREE.Mesh(g, std({ color: 0xd9a48c, roughness: .55, clearcoat: .5, side: THREE.DoubleSide }))]; },
+  edspat: () => { const b = brick(.95, 9.5, .05, MAT.steel, 0, 4.7, 0), P = b.geometry.attributes.position; void P; const e = new THREE.Mesh(new THREE.CylinderGeometry(.475, .475, .05, 28), MAT.steel); e.rotation.x = Math.PI / 2; return [b, e, turn([[0, 9.2], [.30, 9.3], [.30, 13.8], [0, 14]], MAT.steel, 20)]; },
+  edplate: () => [turn([[.16, -.06], [.72, -.10], [.80, -.05], [.80, .0], [.16, .04]], MAT.wire, 30), ...[0, 1, 2, 3].map(i => { const a = i * Math.PI / 2 + .4, m = new THREE.Mesh(new THREE.CylinderGeometry(.10, .10, .05, 14), MAT.bareSteel); m.position.set(Math.cos(a) * .58, .0, Math.sin(a) * .58); return m; })],
+  // cucitrice per cute: testa stretta, impugnatura a pistola di plastica
+  edstap: () => { const p = std({ color: 0xeef0ef, roughness: .42, clearcoat: .4 }), q = std({ color: 0x3c8f8a, roughness: .45, clearcoat: .4 }), m = brick(1.0, 6.5, .9, p, 0, 15.2, -1.2); m.rotation.x = -.5; return [brick(.62, 1.5, .42, p, 0, .75, 0), brick(.55, .12, .36, MAT.steel, 0, .03, 0), brick(.74, 5.5, .8, p, 0, 4.1, 0), turn([[0, 6.4], [.42, 6.6], [.46, 7.4], [.44, 15.4], [.5, 16.6], [.3, 17.2], [0, 17.3]], p, 26), brick(.34, 7.2, .34, q, 0, 11.4, .72), void m].filter(Boolean); },
+});
 export class Hand {
   constructor(got) {
     this.root = new THREE.Group(); this.hold = new THREE.Group(); this.root.add(this.hold); this.src = {}; this.tools = {};
@@ -135,7 +239,7 @@ export class Hand {
     if (t.extra === 'canVen') g.add(pipe([[.2, -.6, 1.3], [0, .1, .4], [0, 1.6, 0], [0, 6, 0], [0, 12, 0], [2, 18, 1], [9, 23, 4], [22, 23, 8]], .5, tubeMat([.13, .006, .012])));
     if (t.extra === 'vent' || t.extra === 'drain') { const r = t.extra === 'vent' ? .2 : .45; g.add(pipe([[0, 0, 0], [0, 2, 0], [0, 7, 0], [0, 12, 0], [2, 17, 1], [9, 21, 4], [22, 21, 8]], r, t.extra === 'vent' ? tubeMat([.3, .01, .01], 0) : std({ color: 0xe9ecea, roughness: .3, clearcoat: .5, transparent: true, opacity: .8 }))); }
     if (VASC[t.extra]) g.add(...VASC[t.extra]());
-    g.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); return g;
+    g.spin = g.getObjectByName('spin'); g.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; }); return g;
   }
   #pivot(g, o, y) { const p = new THREE.Group(); p.position.y = y; o.position.y = -y; p.add(o); g.add(p); return p; }
   #skin(got) {
@@ -162,7 +266,7 @@ export class Hand {
     // manica del camice, rigida al polso: polsino a coste e telo
     const cloth = std({ color: 0x2b7f97, roughness: .92, sheen: .4, side: THREE.DoubleSide }), cuff = std({ color: 0xe7e6e0, roughness: .95, side: THREE.DoubleSide }); this.sleeve = new THREE.Group();
     const lathe = (pts, n, fold, mat) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), n), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + fold * (Math.sin(a * 3 + y * .5) * .05 + Math.sin(y * 1.7 + a * 2) * .035 + Math.sin(a * 7 - y * .9) * .018); P.setXYZ(i, x * k, y, z * k * .86); } g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
-    this.sleeve.add(lathe([[2.95, -.5], [3.1, .1], [3.22, .8], [3.3, 2.2], [3.42, 4], [3.5, 5.2], [3.66, 5.5], [3.72, 5.72], [3.62, 5.9], [3.4, 5.8]], 64, .55, glove(1, 1)), lathe(Array.from({ length: 34 }, (_, i) => [3.55 + i * .115 + .18 * Math.sin(i * .9), 5.0 + i * 1.15]), 64, 1, cloth));
+    this.sleeve.add(lathe([[2.95, -.5], [3.1, .1], [3.22, .8], [3.3, 2.2], [3.42, 4], [3.5, 5.2], [3.66, 5.5], [3.72, 5.72], [3.62, 5.9], [3.4, 5.8]], 64, .55, glove(1, 1)), lathe(Array.from({ length: 34 }, (_, i) => [i ? 3.55 + i * .115 + .18 * Math.sin(i * .9) : 3.05, 5.0 + i * 1.15]), 64, 1, cloth));
   }
   at(n) { return this.b[n].getWorldPosition(new V3()); }
   // seconda mano, speculare: serve per le piastre
@@ -171,12 +275,18 @@ export class Hand {
   }
   // mette in mano lo strumento k: la presa e' gia' calcolata nel riferimento dello strumento (punta nell'origine, manico verso +Y)
   set(k) {
-    const t = TOOLS[k]; this.k = k; this.hold.clear(); this.cur = this.tools[k]; if (!t.free && !t.crank) this.hold.add(this.cur); setPose(this, this.poses[t.grip]); this.mem = {}; this.up = 0; this.gr = null;
+    const t = TOOLS[k]; this.k = k; this.hold.clear(); this.cur = this.tools[k]; if (!t.free && !t.crank) this.hold.add(this.cur); setPose(this, this.poses[t.grip]); this.mem = {}; this.up = 0; this.gr = null; this.orb0 = this.tdir = null;
     this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.arm.position.set(0, 0, 0); this.arm.quaternion.identity(); this.arm.scale.setScalar(1); this.root.updateMatrixWorld(true);
     if (t.free) { const th = this.at('thumb-tip'), ix = this.at('index-finger-tip'), ip = this.at('index-finger-phalanx-proximal'), pp = this.at('pinky-finger-phalanx-proximal'), wr = this.at('wrist'), P = th.clone().multiplyScalar(.4).addScaledVector(ix, .6), ax = wr.clone().sub(P).normalize(), side = ip.clone().sub(pp); side.addScaledVector(ax, -side.dot(ax)).normalize(); const z = new V3().crossVectors(side, ax).normalize(); new THREE.Matrix4().makeBasis(side, ax, z).setPosition(P).invert().decompose(this.arm.position, this.arm.quaternion, this.arm.scale); this.yaw = -.9; }
-    else { gripM(t.grip).decompose(this.arm.position, this.arm.quaternion, this.arm.scale); this.arm.position.y += t.ext || 0; this.armX = this.arm.position.x; this.root.updateMatrixWorld(true); const f = this.at('wrist').sub(this.at('middle-finger-phalanx-proximal')); this.yaw = t.yaw ?? Math.atan2(f.z, f.x) - (t.crank ? .6 : .9); }
+    else { gripM(t.grip).decompose(this.arm.position, this.arm.quaternion, this.arm.scale); this.arm.position.y += t.ext || 0; this.armX = this.arm.position.x; this.root.updateMatrixWorld(true); const f = this.at('wrist').sub(this.at('middle-finger-phalanx-proximal')); this.yaw = t.yaw ?? Math.atan2(f.z, f.x) - (t.via ?? (t.crank ? .6 : .9)); }
     this.root.updateMatrixWorld(true); const w2 = this.at('wrist'), d = w2.clone().sub(this.at('middle-finger-phalanx-proximal')).normalize(); if (!this.sleeve.parent) this.root.add(this.sleeve); this.sleeve.position.copy(w2).addScaledVector(d, -1.2); this.sleeve.quaternion.setFromUnitVectors(new V3(0, 1, 0), d); this.arm.updateMatrix(); this.armI = this.arm.matrix.clone().invert(); this.spr = 0; this.sl = 0; this.pl = null; this.y0 = [this.arm.position.y, this.sleeve.position.y]; this.fresh = 1; this.foreN = d.clone(); this.palmN = this.fr.n.clone().applyQuaternion(this.arm.quaternion).normalize(); this.probe = Object.keys(this.b).map(n => [this.at(n), /metacarpal|wrist/.test(n) ? 1.35 : .8]); for (const [l, r] of [[3, 2.9], [8, 3.6], [13, 4.1], [19, 4.6]]) this.probe.push([w2.clone().addScaledVector(d, l), r]); this.probe.top = this.at('index-finger-phalanx-distal').y; if (t.two) this.probe.push(...this.probe.map(([p, r]) => [new V3(-p.x, p.y, p.z), r]));
     if (this.mirror) { this.mirror.visible = !!t.two; if (t.two) { for (const n in this.bL) this.bL[n].quaternion.copy(this.b[n].quaternion); for (const [a, b] of [[this.armL, this.arm], [this.sleeveL, this.sleeve]]) { a.position.copy(b.position); a.quaternion.copy(b.quaternion); } } }
+  }
+  // seconda mano all'altro capo di uno strumento a due maniglie: d = direzione fra le due mani, D = distanza, via = da dove arriva l'avambraccio
+  pair(d, D, f) {
+    const m = this.mirror, t = TOOLS[this.k]; if (!t.pair) { if (m.position.lengthSq()) { m.position.set(0, 0, 0); m.quaternion.identity(); } return; } const a = Math.atan2(d.z, d.x), psi = (t.via ?? .9) - Math.atan2(f.z, f.x) + this.yaw, Y = new V3(0, 1, 0);
+    this.root.quaternion.setFromAxisAngle(Y, psi); m.quaternion.setFromAxisAngle(Y, -2 * psi - 2 * a); m.position.copy(D).applyAxisAngle(Y, -psi); m.visible = true; this.rise = 0;
+    if (this.pk !== this.k) { this.pk = this.k; } for (const n in this.bL) this.bL[n].quaternion.copy(this.b[n].quaternion); for (const [x, y] of [[this.armL, this.arm], [this.sleeveL, this.sleeve]]) { x.position.copy(y.position); x.quaternion.copy(y.quaternion); }
   }
   // sceglie come arrivare sul punto: costo = cm dentro il campo + quanto la mano copre la visuale + posa innaturale. eye = camera
   plan(tip, field, eye, dt) {
@@ -190,10 +300,12 @@ export class Hand {
   }
   // punta in posizione, manico verso l'operatore. field(p) = distanza dal campo in cm
   place(tip, yaw = 0, tilt = 0, press = 0, open = 0, field = null, dt = 0, eye = null) {
-    const t = TOOLS[this.k], lap = !this.arm.visible, td = lap ? [.92, .72, .30] : t.dir, R = this.root, Y = new V3(0, 1, 0), r = new THREE.Quaternion().setFromAxisAngle(Y, yaw + (t.free || td || !eye ? this.yaw : 0)); R.position.copy(tip); const dir = td ? new V3(...td) : t.free ? new V3(.95 + tilt, .95, 1.15) : new V3(.62 + tilt, 1, .72); dir.normalize();
+    const t = TOOLS[this.k], lap = !this.arm.visible, td = lap ? [.92, .72, .30] : (t.dir ? this.tdir || t.dir : this.via), R = this.root, Y = new V3(0, 1, 0), r = new THREE.Quaternion().setFromAxisAngle(Y, yaw + (t.free || td || !eye ? this.yaw : 0)); R.position.copy(tip); const dir = td ? new V3(...td) : t.free ? new V3(.95 + tilt, .95, 1.15) : new V3(.62 + tilt, 1, .72); dir.normalize();
     if (t.free || td || !eye || !field) R.quaternion.setFromUnitVectors(Y, dir).multiply(r);
     else { this.plan(tip, field, eye, dt); const q = this.pq ??= this.pl.q.clone(); if (this.fresh) q.copy(this.pl.q); else q.slerp(this.pl.q, 1 - Math.exp(-dt * 6)); R.quaternion.copy(q).multiply(r); if (t.slide) { this.sl = this.fresh ? this.ps : this.sl + (this.ps - this.sl) * (1 - Math.exp(-dt * 9)); this.arm.position.y = this.y0[0] + this.sl; this.sleeve.position.y = this.y0[1] + this.sl; } this.fresh = 0; }
     if (lap) this.rise = 0; else if (field && !t.free && !t.crank) { const q = R.quaternion, p = new V3(); let c = 0; for (const [v, rr] of this.probe) { p.copy(v); p.y += this.sl; p.applyQuaternion(q).add(tip); c = Math.max(c, rr - field(p)); } c = c < .15 ? 0 : Math.min(press ? .5 : 9, c); const o = this.rise || 0; this.rise = c > o ? o + (c - o) * (1 - Math.exp(-dt * 45)) : o + (c - o) * (1 - Math.exp(-dt * 5)); R.position.y += this.rise; }
+    // punta che gira; nel trapano a mano la mano segue la manovella
+    if (t.spin && this.cur?.spin) { const a = this.ang || 0; this.cur.spin.rotation.y = -a; if (t.orbit) { const x = Math.cos(a) * t.orbit, z = Math.sin(a) * t.orbit, o = this.orb0 ??= [this.arm.position.clone(), this.sleeve.position.clone()]; this.arm.position.set(o[0].x + x, o[0].y, o[0].z + z); this.sleeve.position.set(o[1].x + x, o[1].y, o[1].z + z); } }
     if (this.cur?.a && t.open) { this.cur.a.rotation.z = open * t.open; this.cur.b.rotation.z = -open * t.open; }
     if (t.two) { this.cur.a.position.x = open; this.cur.b.position.x = -open; this.arm.position.x = open + this.armX; this.sleeve.position.x += open - (this.spr || 0); this.spr = open; this.armL.position.x = this.arm.position.x; this.sleeveL.position.x = this.sleeve.position.x; }
   }
@@ -209,6 +321,14 @@ export class Hand {
     const f = this.fu || 0, g = f + (y - f) * (1 - Math.exp(-dts * (y > f ? 14 : 6)));
     this.fu = g; this.root.position.y = baseY + g; this.root.updateMatrixWorld(true);
     relax(this, field, this.poses.libera, this.mem, dts, false);
+  }
+  // mano che palpa: dita verso il capo, palmo in giu', l'indice sulla pelle nel punto p. Il polso si alza quanto serve per non entrare nel corpo
+  tocca_(p, field, dt) {
+    const R = this.root, t = this.at('index-finger-tip'), w = this.at('wrist'), a = t.clone().sub(w).normalize(), n = this.fr.n.clone().transformDirection(this.arm.matrixWorld), M = (x, y) => { y.addScaledVector(x, -y.dot(x)).normalize(); return new THREE.Matrix4().makeBasis(x, y, new V3().crossVectors(x, y)); }, B = M(a, n).invert(), c = p.clone(); c.y -= field(p) - .74;
+    const S = this.fr.palm.map(([q, r]) => [q.clone().applyMatrix4(this.arm.matrixWorld), r]), d0 = w.clone().sub(this.at('middle-finger-phalanx-proximal')).normalize(); for (const l of [2, 6, 11, 17]) S.push([w.clone().addScaledVector(d0, l), 3.1]); const m = new THREE.Matrix4(), v = new V3(); let e = .12;
+    for (; e < .95; e += .07) { m.copy(M(new V3(-.40 * Math.cos(e), -Math.sin(e), -.92 * Math.cos(e)).normalize(), new V3(0, -1, 0))).multiply(B); if (!S.some(([q, r]) => { v.copy(q).sub(t).applyMatrix4(m).add(c); return field(v) < r - .25; })) break; }
+    this.pal = this.pal === undefined ? e : this.pal + (e - this.pal) * (1 - Math.exp(-Math.min(dt, .05) * 8)); e = this.pal; m.copy(M(new V3(-.40 * Math.cos(e), -Math.sin(e), -.92 * Math.cos(e)).normalize(), new V3(0, -1, 0))).multiply(B);
+    R.position.sub(t).applyMatrix4(m).add(c); R.quaternion.premultiply(new THREE.Quaternion().setFromRotationMatrix(m)); R.updateMatrixWorld(true);
   }
   // aggancia la mano a un oggetto (matrice m): si avvicina da fuori, poi chiude le dita
   grab(k, m, dt) {

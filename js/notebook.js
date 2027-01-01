@@ -8,7 +8,7 @@ import { COMPLICATIONS, DEFAULT_SCENARIO, normalizeScenario, applies, badgeOf, s
 import { resolveTechnique } from './procedures/index.js';
 
 // guide scritte (cartella procedures/), leggibili anche dove non si puo' operare
-const GUIDE = { 'heart-transplant': 'heart-transplant', cabg: 'cabg', 'carotid-cea': 'carotid-endarterectomy', 'fempop-bypass': 'femoro-popliteal-bypass', coarctation: 'neonatal-coarctation-repair', pyloromyotomy: 'pyloromyotomy' };
+const GUIDE = { 'heart-transplant': 'heart-transplant', cabg: 'cabg', 'carotid-cea': 'carotid-endarterectomy', 'fempop-bypass': 'femoro-popliteal-bypass', coarctation: 'neonatal-coarctation-repair', pyloromyotomy: 'pyloromyotomy', 'chronic-subdural': 'chronic-subdural-hematoma', 'vp-shunt': 'ventriculoperitoneal-shunt', 'acute-epidural': 'acute-epidural-hematoma' };
 
 export function mountNotebook({
   container,
@@ -270,13 +270,13 @@ export function mountNotebook({
             <button type="button" class="nb-toc-row" data-goto="3"><span><em>I</em> Cardiac Surgery <small>(${liveIn(3)} live)</small></span><i></i><b>p. 03</b></button>
             <button type="button" class="nb-toc-row" data-goto="4"><span><em>II</em> Pediatric Surgery <small>(${liveIn(4)} live)</small></span><i></i><b>p. 04</b></button>
             <button type="button" class="nb-toc-row" data-goto="5"><span><em>III</em> Vascular &amp; Aortic <small>(${liveIn(5)} live)</small></span><i></i><b>p. 05</b></button>
-            <button type="button" class="nb-toc-row" data-goto="6"><span><em>IV</em> Trauma &amp; Neurosurgery</span><i></i><b>p. 06</b></button>
+            <button type="button" class="nb-toc-row" data-goto="6"><span><em>IV</em> Trauma &amp; Neurosurgery <small>(${liveIn(6)} live)</small></span><i></i><b>p. 06</b></button>
           </div>
           <div class="nb-sec-label">${nDone ? `Live Procedures · ${nDone} completed` : 'Live Procedures · Click to Prepare OR'}</div>
           <div class="nb-toc-cases">
             ${cases.map((c, i) => `
               <button type="button" class="nb-quick" data-case="${c.id}" data-playable="1">
-                <span><b>0${i + 1}</b> ${c.shortTitle || c.title}</span>
+                <span><b>${String(i + 1).padStart(2, '0')}</b> ${c.shortTitle || c.title}</span>
                 <em>${log[c.id] ? `Best ${log[c.id].best}` : c.techniques ? `${c.techniques.length} techniques` : `${c.stepsCount} steps`} →</em>
               </button>`).join('')}
           </div>

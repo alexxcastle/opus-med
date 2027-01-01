@@ -64,11 +64,11 @@ export class Region {
   }
   // clamp vascolare angolato: il modello lungo ridotto, ganasce di traverso sul vaso
   clampBig(c, Y, X, k = .62) { const S = this.hand.src, q = this.group(S.clamp_a.clone(), S.clamp_b.clone()); q.children.forEach(o => { o.position.set(0, 0, 0); o.traverse(m => { if (m.material === MAT.steel || m.material === MAT.steel_dark) m.material = MAT.fieldSteel; }); }); Y = Y.clone().normalize(); X = X.clone().addScaledVector(Y, -X.dot(Y)).normalize(); q.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V(0, 0, 0).crossVectors(X, Y))); q.scale.setScalar(k); q.position.copy(c).addScaledVector(Y, -.95 * k); return this.group(q); }
-  // divaricatore autostatico: due bracci incernierati fuori dalla ferita, denti che agganciano i margini
-  weitlaner(cut, end, reach = .30) {
+  // divaricatore autostatico: due bracci incernierati fuori dalla ferita, denti che agganciano i margini. dn = lunghezza dei denti
+  weitlaner(cut, end, reach = .30, dn = 1) {
     const M = MAT.fieldSteel, G = new THREE.Group(), arms = [], hv = end * (cut.L + 2.1), tip = end * cut.L * reach, L = Math.abs(hv - tip), dz = -end; const hx = cut.X(0, hv), hz = cut.Z(0, hv);
-    for (const q of [1, -1]) { const A = new THREE.Group(); A.add(pipe([[0, 0, 0], [q * .10, .05, dz * L * .3], [q * .06, .05, dz * L * .75], [0, 0, dz * L]], .13, M, 40, 8)); for (let i = 0; i < 4; i++) { const z = dz * (L - .15 - i * .42); A.add(pipe([[0, 0, z], [-q * .10, -.35, z], [-q * .04, -.85, z], [q * .22, -1.08, z]], .055, M, 14, 6)); } A.add(pipe([[0, 0, 0], [-q * .25, .02, -dz * 1.6], [-q * .75, .02, -dz * 3.4]], .12, M, 20, 8)); const r = new THREE.Mesh(new THREE.TorusGeometry(.72, .12, 8, 26), M); r.rotation.x = Math.PI / 2; r.position.set(-q * 1.05, .02, -dz * 4.1); A.add(r); G.add(A); arms.push([A, q, L]); }
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(.26, .26, .34, 20), M); G.add(h); const y = this.ground(hx, hz); G.position.set(hx, y + .5, hz); G.rotation.y = Math.atan2(cut.sn, cut.cs); G.userData = { cut, arms, tip, dz, y }; (this.wt ??= []).push(G); return G;
+    for (const q of [1, -1]) { const A = new THREE.Group(); A.add(pipe([[0, 0, 0], [q * .10, .05, dz * L * .3], [q * .06, .05, dz * L * .75], [0, 0, dz * L]], .13, M, 40, 8)); for (let i = 0; i < 4; i++) { const z = dz * (L - .15 - i * .42); A.add(pipe([[0, 0, z], [-q * .10, -.35 * dn, z], [-q * .04, -.85 * dn, z], [q * .22 * (dn < 1 ? .7 : 1), -1.08 * dn, z]], .055, M, 14, 6)); } A.add(pipe([[0, 0, 0], [-q * .25, .02, -dz * 1.6], [-q * .75, .02, -dz * 3.4]], .12, M, 20, 8)); const r = new THREE.Mesh(new THREE.TorusGeometry(.72, .12, 8, 26), M); r.rotation.x = Math.PI / 2; r.position.set(-q * 1.05, .02, -dz * 4.1); A.add(r); G.add(A); arms.push([A, q, L]); }
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.26, .26, .34, 20), M); G.add(h); const y = this.ground(hx, hz); G.position.set(hx, y + .5, hz); G.rotation.y = Math.atan2(cut.sn, cut.cs); G.userData = { cut, arms, tip, dz, y, hv }; (this.wt ??= []).push(G); return G;
   }
 
   // --- cute
@@ -81,14 +81,14 @@ export class Region {
   #skin() {
     const [x0, x1, z0, z1] = this.B, S = .25, nx = Math.round((x1 - x0) / S) + 1, nz = Math.round((z1 - z0) / S) + 1, g = new THREE.BufferGeometry(), n = nx * nz, W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4 + 3] = 1;
     // quote a riposo, calcolate una volta sola. on: 0 dove la pelle la disegna il volume pieno del corpo
-    const y = new Float32Array(n), on = new Uint8Array(n).fill(1); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i; y[q] = this.skinY(x, z) - 3 * ss(-this.inside(x, z), .22, 1.2); if (this.body?.solid && this.body.own(x, z) < -.8) on[q] = 0; } this.sk = { nx, nz, S, x0, z0, y, on };
+    const y = new Float32Array(n), on = new Uint8Array(n).fill(1); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i; y[q] = this.skinY(x, z) - 3 * ss(-this.inside(x, z), .22, 1.2); if (this.body?.solid) { const o = this.body.own(x, z); if (o < -.8) on[q] = 0; else y[q] -= .15 * (1 - ss(o, -.8, -.4)); } } this.sk = { nx, nz, S, x0, z0, y, on };
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('_w', new THREE.BufferAttribute(W, 4));
-    const vec = () => Array.from({ length: 4 }, () => new THREE.Vector4()); this.su = { uCA: { value: vec() }, uCB: { value: vec() }, uInk: { value: new THREE.Vector4() }, uMap: { value: new THREE.Vector4() }, uMapOn: { value: 0 } }; this.cuts.forEach((c, i) => this.su.uCA.value[i].set(c.x, c.z, c.sn, c.cs));
+    const vec = () => Array.from({ length: 4 }, () => new THREE.Vector4()); this.su = { uCA: { value: vec() }, uCB: { value: vec() }, uInk: { value: new THREE.Vector4() }, uMap: { value: new THREE.Vector4() }, uMapOn: { value: 0 }, ...(this.hair && { uHair: { value: this.hair } }) }; this.cuts.forEach((c, i) => this.su.uCA.value[i].set(c.x, c.z, c.sn, c.cs));
     this.skin = new THREE.Mesh(g, tissue('cute', this.su, { ...DS, wet: .75, ccr: .2 })); this.skin.castShadow = this.skin.receiveShadow = true; this.skin.frustumCulled = false; this.g.add(this.skin);
     const h = new THREE.BufferGeometry(); h.setAttribute('position', g.attributes.position); this.skinHm = new THREE.Mesh(h, this.skin.material); this.skinHm.visible = false; this.g.add(this.skinHm);
   }
   // --- il corpo oltre la griglia delle incisioni
-  #around() { const m = this.skin.material; for (const [f, h] of this.body.solids || []) this.still(this.iso(f, h, m, () => [0, 0, 0, 1])); if (!this.body.solid) this.still(new THREE.Mesh(this.body.around(this.B), m)); }
+  #around() { const m = this.skin.material; for (const s of this.body.solids || []) this.still(s.isBufferGeometry ? new THREE.Mesh(s, m) : this.iso(s[0], s[1], m, () => [0, 0, 0, 1])); if (!this.body.solid) this.still(new THREE.Mesh(this.body.around(this.B), m)); }
   still(m) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.g.add(m); (this.fixed ??= []).push(m); return m; }
   // --- pareti e fondo
   #wall(c) {
@@ -158,9 +158,9 @@ export class Region {
     const { nx, nz, S, x0, z0, y: Y, on } = this.sk, P = this.skin.geometry.attributes.position, N = this.skin.geometry.attributes.normal, I = [], J = [], st = new Uint8Array(nx * nz), H = new Float32Array(nx * nz);
     this.cuts.forEach((c, i) => { this.su.uCB.value[i].set(c.L, c.half, c.front, c.close); });
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + j * S, q = j * nx + i; H[q] = Y[q]; if (on[q]) H[q] += this.lift(x, z) + (this.bump?.(x, z) || 0); P.setXYZ(q, x, H[q], z); if (on[q]) for (const c of this.cuts) { const [u, v] = c.uv(x, z), w = c.w(v / c.L); if (w > .02 && Math.abs(u) < w) st[q] = 1; } }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, gx = H[q + (i < nx - 1 ? 1 : 0)] - H[q - (i ? 1 : 0)], gz = H[q + (j < nz - 1 ? nx : 0)] - H[q - (j ? nx : 0)], l = Math.hypot(gx, 2 * S, gz); N.setXYZ(q, -gx / l, 2 * S / l, -gz / l); if (i < nx - 1 && j < nz - 1) { const k = st[q] + st[q + 1] + st[q + nx] + st[q + nx + 1], t = [q, q + nx, q + 1, q + 1, q + nx, q + nx + 1]; if (!on[q] || !on[q + 1] || !on[q + nx] || !on[q + nx + 1]) continue; if (k < 4) I.push(...t); if (!k) J.push(...t); } }
-    P.needsUpdate = N.needsUpdate = true; this.skin.geometry.setIndex(I); this.skinHm.geometry.setIndex(J); this.cuts.forEach(c => this.#wallUp(c)); this.sheaths.forEach(s => this.#sheathUp(s));
-    for (const G of this.wt || []) { const { cut: c, arms, tip, dz, y } = G.userData, w = c.w(tip / c.L) + .10, yt = this.skinH(c.X(w, tip), c.Z(w, tip)) + .26; for (const [A, q, L] of arms) { A.rotation.y = q * dz * Math.atan2(w, L); A.rotation.x = -dz * Math.atan2(yt - y - .5, L); } }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, gx = (H[q + (i < nx - 1 ? 1 : 0)] - H[q - (i ? 1 : 0)]) * (i && i < nx - 1 ? 1 : 2), gz = (H[q + (j < nz - 1 ? nx : 0)] - H[q - (j ? nx : 0)]) * (j && j < nz - 1 ? 1 : 2), l = Math.hypot(gx, 2 * S, gz); N.setXYZ(q, -gx / l, 2 * S / l, -gz / l); if (i < nx - 1 && j < nz - 1) { const k = st[q] + st[q + 1] + st[q + nx] + st[q + nx + 1], t = [q, q + nx, q + 1, q + 1, q + nx, q + nx + 1]; if (!on[q] || !on[q + 1] || !on[q + nx] || !on[q + nx + 1]) continue; if (k < 4) I.push(...t); if (!k) J.push(...t); } }
+    P.needsUpdate = N.needsUpdate = true; this.skin.geometry.setIndex(I); this.skinHm.geometry.setIndex(this.frame?.k > 1 ? I : J); this.cuts.forEach(c => this.#wallUp(c)); this.sheaths.forEach(s => this.#sheathUp(s));
+    for (const G of this.wt || []) { const { cut: c, arms, tip, dz, y: y0, hv } = G.userData, w = c.w(tip / c.L) + .10, yt = this.skinH(c.X(w, tip), c.Z(w, tip)) + .26; let y = y0; if (this.body) for (const f of [.15, .3, .45, .6]) for (const q of [1, -1]) { const v = lerp(hv, tip, f), u = q * Math.max(w * f, Math.abs(v) < c.L ? c.w(v / c.L) + .1 : 0); y = Math.max(y, (this.skinH(c.X(u, v), c.Z(u, v)) + .17 - yt * f) / (1 - f) - .5); } G.position.y = y + .5; for (const [A, q, L] of arms) { A.rotation.y = q * dz * Math.atan2(w, L); A.rotation.x = -dz * Math.atan2(yt - y - .5, L); } }
     this.hd = 1; this.grid();
   }
 
@@ -175,7 +175,7 @@ export class Region {
   #at(H, x, z) { const { S, X, Z, NX, NZ } = this.h, a = clamp((x - X) / S, 0, NX - 1.01), b = clamp((z - Z) / S, 0, NZ - 1.01), i = a | 0, j = b | 0, u = a - i, w = b - j, q = j * NX + i; return [lerp(lerp(H[q], H[q + 1], u), lerp(H[q + NX], H[q + NX + 1], u), w), ((H[q + 1] - H[q]) * (1 - w) + (H[q + NX + 1] - H[q + NX]) * w) / S, ((H[q + NX] - H[q]) * (1 - u) + (H[q + NX + 1] - H[q + 1]) * u) / S]; }
   height(x, z) { return this.#at(this.h.A, x, z)[0]; }
   near() { return this._F ??= Object.assign(q => { const [y, gx, gz] = this.#at(this.h.B, q.x, q.z); return (q.y - y - .05) / Math.sqrt(1 + gx * gx + gz * gz); }, { top: 2 }); }
-  heightList() { const L = [[this.skinHm], ...(this.fixed || []).map(m => [m]), [this.drape, 1], ...this.towels.map(t => [t, 1]), ...this.gauze.filter(g => g.visible).map(g => [g, 1])]; for (const c of this.cuts) if (c.mesh.visible) L.push([c.mesh]); for (const s of this.sheaths) if (s.mesh.visible) L.push([s.mesh]); for (const o of this.solid) if (o.visible) o.traverse(m => m.isMesh && L.push([m])); return L; }
+  heightList() { const L = [[this.skinHm, 0, this.frame?.k > 1 ? this.su : null], ...(this.fixed || []).map(m => [m]), [this.drape, 1], ...this.towels.map(t => [t, 1]), ...this.gauze.filter(g => g.visible).map(g => [g, 1])]; for (const c of this.cuts) if (c.mesh.visible) L.push([c.mesh]); for (const s of this.sheaths) if (s.mesh.visible) L.push([s.mesh]); for (const o of this.solid) if (o.visible) o.traverse(m => m.isMesh && L.push([m])); return L; }
 
   // --- stato
   show(k, v) { const o = this.o[k]; if (o && o.visible !== !!v) { o.visible = !!v; this.gd = 1; } }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Opus Med — Interactive 3D Surgical Procedure Simulator</title>
-<meta name="description" content="Perform real surgical procedures in the browser, step by step — Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair and Pyloromyotomy — with clinical prerequisites, consequences, and medical literature sources.">
+<meta name="description" content="Perform real surgical procedures in the browser, step by step — Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair, Pyloromyotomy, Chronic Subdural Hematoma, Ventriculoperitoneal Shunt and Acute Epidural Hematoma — with clinical prerequisites, consequences, and medical literature sources.">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="https://opusmed.app/">
 <link rel="artifact-thumbnail" href="og-image.png">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="Opus Med">
 <meta property="og:url" content="https://opusmed.app/">
 <meta property="og:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
-<meta property="og:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair and Pyloromyotomy.">
+<meta property="og:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair, Pyloromyotomy, Chronic Subdural Hematoma, Ventriculoperitoneal Shunt and Acute Epidural Hematoma.">
 <meta property="og:image" content="https://opusmed.app/og-image.png">
 <meta property="og:image:secure_url" content="https://opusmed.app/og-image.png">
 <meta property="og:image:type" content="image/png">
@@ -26,7 +26,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://opusmed.app/">
 <meta name="twitter:title" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
-<meta name="twitter:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair and Pyloromyotomy.">
+<meta name="twitter:description" content="Perform real surgical procedures in the browser, step by step: Heart Transplant (Four Hours), Coronary Bypass (CABG), Carotid Endarterectomy (TEA/EEA), Femoro-Popliteal Bypass, Neonatal Coarctation Repair, Pyloromyotomy, Chronic Subdural Hematoma, Ventriculoperitoneal Shunt and Acute Epidural Hematoma.">
 <meta name="twitter:image" content="https://opusmed.app/og-image.png">
 <meta name="twitter:image:alt" content="Opus Med — Interactive 3D Surgical Procedure Simulator">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -113,6 +113,24 @@
           "position": 6,
           "name": "Pyloromyotomy (Open & Laparoscopic)",
           "url": "https://opusmed.app/procedures/pyloromyotomy"
+        },
+        {
+          "@type": "ListItem",
+          "position": 7,
+          "name": "Chronic Subdural Hematoma (Burr Hole Drainage)",
+          "url": "https://opusmed.app/procedures/chronic-subdural-hematoma"
+        },
+        {
+          "@type": "ListItem",
+          "position": 8,
+          "name": "Ventriculoperitoneal Shunt (Mini-Laparotomy & Laparoscopic)",
+          "url": "https://opusmed.app/procedures/ventriculoperitoneal-shunt"
+        },
+        {
+          "@type": "ListItem",
+          "position": 9,
+          "name": "Acute Epidural Hematoma (Temporal Craniotomy)",
+          "url": "https://opusmed.app/procedures/acute-epidural-hematoma"
         }
       ]
     }
@@ -196,6 +214,9 @@
         <li><a href="/procedures/femoro-popliteal-bypass">Case 04 · Femoro-Popliteal Leg Bypass — 40 steps</a></li>
         <li><a href="/procedures/neonatal-coarctation-repair">Case 05 · Neonatal Coarctation Repair (end-to-end / subclavian flap) — 34 steps</a></li>
         <li><a href="/procedures/pyloromyotomy">Case 06 · Pyloromyotomy (open / laparoscopic) — 15 steps</a></li>
+        <li><a href="/procedures/chronic-subdural-hematoma">Case 07 · Chronic Subdural Hematoma (power perforator / hand drill) — 26 steps</a></li>
+        <li><a href="/procedures/ventriculoperitoneal-shunt">Case 08 · Ventriculoperitoneal Shunt (mini-laparotomy / laparoscopy) — 39 steps</a></li>
+        <li><a href="/procedures/acute-epidural-hematoma">Case 09 · Acute Epidural Hematoma (powered craniotome / Gigli saw) — 34 steps</a></li>
         <li><a href="/hub">Opus Med Community Hub &amp; Clinical Feedback</a></li>
       </ul>
     </nav>
@@ -205,7 +226,7 @@
 <dialog id="d_fail"><h2 id="f_t"></h2><p id="f_m"></p><p id="f_r"></p><button id="f_b" type="button">Retry from the last step</button><button id="f_x" type="button" class="alt">Back to Opus Med</button></dialog>
 <dialog id="d_end"><h2 id="e_t"></h2><p id="e_s"></p><p id="e_r" hidden></p><dl id="e_d"></dl><h3>How the sutures held</h3><div id="e_u"></div><p id="e_w"></p><button id="e_n" type="button" hidden></button><div class="row"><button id="e_c" type="button">Copy the result</button><button id="e_b" type="button" class="alt">All procedures</button></div><a class="bmc bmc-end" href="/hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span><b>Opus Med Hub</b> — suggest a surgery or report a clinical correction</span></a></dialog>
 <dialog id="d_src"><h2>Sources and credits</h2><p id="s_case" class="s-case"></p><p>The sequence, doses and timings follow these published clinical references. Where surgical centers work in a different safe order, Opus Med accepts every safe order.</p><ul id="s_l"></ul><h3>How often the emergencies happen</h3><p>Advanced and Weighted % draw each emergency at its published rate, counting the cases that needed treatment. Where no study reports one, the simulator uses 1% and says so.</p><ul id="s_inc"></ul><h3>Models and libraries</h3>
-<p>Anatomy derived from <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC Attribution-Share Alike 2.1 Japan</a>. The modified models and derived data (assets folder, files anatomy-3d.json and anatomy.json) are shared under the same license.</p><p>Hand skeleton: WebXR Input Profiles, Amazon, MIT license. Graphics: three.js and N8AO. Team voices: generated with <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>.</p><button id="s_x" type="button">Close</button></dialog>
+<p>Anatomy derived from <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/" target="_blank" rel="noopener">CC Attribution-Share Alike 2.1 Japan</a>. The modified models and derived data (assets folder, files anatomy-3d.json and anatomy.json) are shared under the same license.</p><p>Patient bodies: MakeHuman base mesh, CC0, posed for each operation. Hand skeleton: WebXR Input Profiles, Amazon, MIT license. Graphics: three.js and N8AO. Team voices: generated with <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a>.</p><button id="s_x" type="button">Close</button></dialog>
 <script type="module" src="js/main.js"></script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>

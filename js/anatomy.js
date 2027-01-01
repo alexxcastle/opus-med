@@ -1,5 +1,5 @@
 // Paziente: cuore, monconi, ferita sternale, pericardio, teli. Coordinate in cm (+x sinistra del paziente, +y su, -z testa).
-import { Body, ADULT, rad, limb, egg, trunk, girdle, head, headAxes } from './body.js';
+import { Body, Figure, setBodies } from './body.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, BLOOD, tissue, heartUniforms } from './tissue.js';
@@ -10,21 +10,19 @@ export const profile = z => { const t = (z - Z0) / (Z1 - Z0); return t <= 0 || t
 
 export async function loadAll(base, onp) {
   const L = new GLTFLoader(), files = ['anatomy', 'tools', 'hand'], got = {}; let tot = 0;
-  const tick = b => { tot += b; onp?.(tot / 9546282); };
+  const tick = b => { tot += b; onp?.(tot / 10722741); };
   const buf = async f => { const r = await fetch(base + f); if (!r.ok) throw Error(f + ' ' + r.status); if (!r.body) { const b = await r.arrayBuffer(); tick(b.byteLength); return b; } const rd = r.body.getReader(), c = []; for (;;) { const { done, value } = await rd.read(); if (done) break; c.push(value); tick(value.length); } return new Blob(c).arrayBuffer(); };
-  await Promise.all([...files.map(async f => { const s = atob(JSON.parse(new TextDecoder().decode(await buf(f + '-3d.json'))).dati), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); got[f] = await L.parseAsync(b.buffer, ''); }), ...['anatomy.json', 'skin.json'].map(async f => { got[f.split('.')[0] + 'J'] = JSON.parse(new TextDecoder().decode(await buf(f))); }),
+  await Promise.all([...files.map(async f => { const s = atob(JSON.parse(new TextDecoder().decode(await buf(f + '-3d.json'))).dati), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); got[f] = await L.parseAsync(b.buffer, ''); }), buf('bodies-3d.json').then(b => setBodies(JSON.parse(new TextDecoder().decode(b)))), ...['anatomy.json', 'skin.json'].map(async f => { got[f.split('.')[0] + 'J'] = JSON.parse(new TextDecoder().decode(await buf(f))); }),
     ...['noise', 'noise2', 'tissue'].map(async f => { const bm = await createImageBitmap(new Blob([await buf(f + '.png')], { type: 'image/png' }), { colorSpaceConversion: 'none' }); const t = new THREE.Texture(bm); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.needsUpdate = true; got[f] = t; })]);
   return got;
 }
 const grid = (m, k) => (x, z) => { const a = clamp((x - m.x0) / (m.x1 - m.x0) * (m.nx - 1), 0, m.nx - 1.001), b = clamp((z - m.z0) / (m.z1 - m.z0) * (m.nz - 1), 0, m.nz - 1.001), i = a | 0, j = b | 0, u = a - i, v = b - j, g = m[k], q = i * m.nz + j; return (g[q] * (1 - u) + g[q + m.nz] * u) * (1 - v) + (g[q + 1] * (1 - u) + g[q + m.nz + 1] * u) * v; };
 
 export class Patient {
-  // il corpo intero attorno allo sterno, supino, con le misure medie di ADULT: il campo comanda la cute locale, il resto sono volumi
+  // il corpo intero attorno allo sterno, supino, con le braccia lungo i fianchi: il campo comanda la cute locale, il resto e' la figura vera
   #body() {
-    const A = ADULT, M = X0, Z = Z0, y0 = -18.3, at = h => Z + A.suprasternal - h, zn = at(A.nipple), zo = at(A.navel), zc = at(A.crotch), B = headAxes(0, .08), H = head([M, y0 + 13.4, Z - 19.6], B), rn = rad(A.neck);
-    const chest = trunk(M, [[Z - 3, -1.6, -15, 11], [Z + 2, 1.8, -17, 14], [Z + 8, 5, y0, 15], [zn, y0 + A.chestD, y0, A.chestB / 2], [14, 7.3, y0, 14.6], [21, 6.2, y0, 15.3], [zo, y0 + A.waistD, y0, A.waistB / 2], [zo + 10, 4.9, y0, 17], [zc - 3, 3.4, y0 + 1, A.hipB / 2], [zc + 6, .5, y0 + 2, A.hipB / 2 - .5]]);
-    const neck = limb([[M, -6.2, Z - 17, rn], [M, -6.4, Z - 9, rn], [M, -7.4, Z - 2, rad(A.neckBase)]], 4), pec = s => egg([M + s * 8.2, 2.2, zn - 3.5], [7.6, 4.6, 6.2], undefined, 5), leg = s => limb([[M + s * 8.9, y0 + 9.6, zc - 3, 9.9], [M + s * 9.6, y0 + 8.6, zc + 20, 8.6]], 4);
-    return { parts: [chest, neck, pec(1), pec(-1), ...girdle(M, Z, .7, 2.6)], y0, table: [M, 28, Z - 36, 62], core: (x, z) => Math.min(x + 14, 10 - x, z + 11.4, (17 - z) * .4), band: 2.5, tuck: 1.8, over: [...H, leg(1), leg(-1)], relief: (x, z) => { const d = Math.abs(x - M), n = (a, b, c, e) => Math.exp(-(((d - a) / b) ** 2) - ((z - Z - c) / e) ** 2); return -1.0 * n(0, 1.5, -1.2, 1.5) - .8 * n(6.2, 3, -3.4, 1.7) + .45 * n(3.0, .9, -3.2, 2.6) + .35 * n(2.4, 1.5, .3, 1.0); }, win: [[M - 10.2, Z - 5.3], [M + 10.2, Z - 5.3], [M + 9.6, 21], [M - 9.6, 21]] };
+    const M = X0, Z = Z0;
+    return { fig: Figure.get('cuore'), y0: -16.8, table: [M, 28, Z - 36, 62], core: (x, z) => Math.min(x + 14, 10 - x, z + 11.4, (17 - z) * .4), band: 2.5, tuck: 1.8, win: [[M - 10.2, Z - 5.3], [M + 10.2, Z - 5.3], [M + 9.6, 21], [M - 9.6, 21]] };
   }
   constructor(got) {
     this.g = new THREE.Group(); this.info = got.anatomyJ; const sk = got.skinJ;
@@ -107,7 +105,7 @@ export class Patient {
       m.onBeforeCompile = s => { Object.assign(s.uniforms, U, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying vec2 vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(modelMatrix*vec4(position,1.)).xyz;vF=uv;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP;varying vec2 vF;uniform sampler2D uN,uN2;uniform float uPre;${BLOOD}`).replace('#include <map_fragment>', `vec2 q=vP.xz;
           vec2 wp=vec2(texture2D(uN,q*.21).r+texture2D(uN2,q*.55).g*.35,texture2D(uN,q*.21+.4).r+texture2D(uN2,q*.55+.3).g*.35)-.67; vec4 bq=bloodAt(vP+vec3(wp.x,0.,wp.y)*.95); bq.xy*=.55+.9*texture2D(uN,q*.10+.2).r; float fade=clamp(1.-fwidth(q.x)*${o.w > 40 ? '14.' : '3.2'},0.,1.); float we=${o.w > 40 ? `sin(q.x*62.)*sin(q.y*62.)` : `(sin(vF.x*${o.w}.)*sin(vF.y*${o.w}.))`}; float cr=texture2D(uN2,q*.018).b,sp=texture2D(uN2,q*.09).r; diffuseColor.rgb*=.80+.28*cr+.1*sp+${o.w > 40 ? '.12' : '.20'}*we*fade; ${o.x || ''}
-          float st=bq.y+bq.x; float dr=smoothstep(.0,.035,st); vec3 wc=diffuseColor.rgb*mix(1.,.62,dr); diffuseColor.rgb=mix(wc*exp(-vec3(8.,46.,40.)*st),vec3(.110,.0024,.0028)*mix(1.1,.36,smoothstep(.02,.20,st))*(.86+.10*we*fade+.22*sp),1.-exp(-44.*st)); float wetC=smoothstep(.05,.22,st);`)
+          float sw=bq.y+bq.x,st=uAcq>.99?sw*(1.-smoothstep(.04,.25,bWat)):sw; float dr=smoothstep(.0,.035,sw); vec3 wc=diffuseColor.rgb*mix(1.,.62,dr); diffuseColor.rgb=mix(wc*exp(-vec3(8.,46.,40.)*st),vec3(.110,.0024,.0028)*mix(1.1,.36,smoothstep(.02,.20,st))*(.86+.10*we*fade+.22*sp),1.-exp(-44.*st)); float wetC=smoothstep(.05,.22,sw);`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.34,wetC);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.sheenColor*=1.-.95*dr;')
           .replace('#include <normal_fragment_maps>', `{ vec2 e=vec2(.03,0.); float a=texture2D(uN,q*.03).r+texture2D(uN,q*.03).g*.35,b=texture2D(uN,(q+e.xy*4.)*.03).r+texture2D(uN,(q+e.xy*4.)*.03).g*.35,c=texture2D(uN,(q+e.yx*4.)*.03).r+texture2D(uN,(q+e.yx*4.)*.03).g*.35; vec3 d=(viewMatrix*vec4(a-b,0.,a-c,0.)).xyz; normal=normalize(normal+d*1.5${o.w > 40 ? '' : `+(viewMatrix*vec4(cos(vF.x*${o.w}.)*sin(vF.y*${o.w}.),0.,sin(vF.x*${o.w}.)*cos(vF.y*${o.w}.),0.)).xyz*.30*fade`}); }`); }; return m; };
     const put = m => { this.g.add(m); return m; }, B = this.body, c = [.018, .115, .165]; this.benchCloth = cloth({ k: 'bench', c, b: 0, w: 62 }); this.sheetMat = cloth({ k: 'corpo', c, w: 62, v: 1 }); this.ground = (x, z) => B.cloth(x, z);

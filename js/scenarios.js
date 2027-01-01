@@ -5,6 +5,9 @@
 //   - 'custom'   : Full user control over individual complications and trigger probability
 import { carotidPack, fempopPack } from './procedures/vascular-crises.js';
 import { coarctPack, pyloricPack } from './procedures/pediatric-crises.js';
+import { subduralPack } from './procedures/neuro-crises.js';
+import { shuntPack } from './procedures/vp-shunt-crises.js';
+import { epiduralPack } from './procedures/epidural-crises.js';
 
 // Incidenze reali. `p` e' la probabilita' usata nei sorteggi, `txt` cio' che si legge a schermo,
 // `what` che cosa ha contato lo studio, `by`/`url` la fonte. Ogni intervento ha il suo valore.
@@ -315,6 +318,205 @@ export const COMPLICATIONS = [
     last: 2,
     desc: 'The two halves still move together: extend the cut onto the antrum and spread again.',
   },
+  {
+    id: 'cs_plunge',
+    title: 'Perforator plunge',
+    short: 'Perforator plunge',
+    rates: { 'chronic-subdural': [{
+      p: 0.0054, txt: '0.54%',
+      what: 'The automatic clutch failed to stop the drill in 9 of 1,652 cranial procedures',
+      by: 'Vogel et al., J Neurosurg 2011', url: 'https://doi.org/10.3171/2011.3.jns101310',
+    }] },
+    cases: ['chronic-subdural'],
+    techs: { 'chronic-subdural': ['power'] },
+    last: 2,
+    desc: 'The clutch does not release and the bit goes through the dura: wash the hole, find the torn vessel, seal it.',
+  },
+  {
+    id: 'cs_seiz',
+    title: 'Seizure',
+    short: 'Seizure',
+    rates: { 'chronic-subdural': [{
+      p: 0.054, txt: '5.4%',
+      what: 'Seizures within three weeks of burr hole drainage in 7 of 128 patients. The game brings them into the operation',
+      by: 'Chen et al., J Clin Neurosci 2004', url: 'https://doi.org/10.1016/j.jocn.2004.03.019',
+    }] },
+    cases: ['chronic-subdural'],
+    last: 3,
+    desc: 'The right arm starts to jerk: hands out of the wound, oxygen, then a benzodiazepine.',
+  },
+  {
+    id: 'cs_bleed',
+    title: 'Fresh bleeding from the scalp',
+    short: 'Fresh bleeding',
+    rates: { 'chronic-subdural': [{
+      p: 0.026, txt: '2.6%',
+      what: 'Acute subdural hematoma from incomplete hemostasis of the scalp in 13 of 500 patients',
+      by: 'Mori & Maeda, Neurol Med Chir 2001', url: 'https://doi.org/10.2176/nmc.41.371',
+    }] },
+    cases: ['chronic-subdural'],
+    last: 4,
+    desc: 'The washout turns bright red: a skin edge has opened again and drips into the hole. Dry it, then wash again.',
+  },
+  {
+    id: 'cs_air',
+    title: 'Tension pneumocephalus',
+    short: 'Trapped air',
+    rates: { 'chronic-subdural': [{
+      p: 0.008, txt: '0.8%',
+      what: 'Tension pneumocephalus after burr hole drainage in 4 of 500 patients',
+      by: 'Mori & Maeda, Neurol Med Chir 2001', url: 'https://doi.org/10.2176/nmc.41.371',
+    }] },
+    cases: ['chronic-subdural'],
+    last: 4,
+    desc: 'Air trapped inside the head presses on the brain: draw it out and fill the space with saline.',
+  },
+  {
+    id: 'vp_miss',
+    title: 'Catheter misses the ventricle',
+    short: 'Missed ventricle',
+    rates: { 'vp-shunt': [{
+      p: 0.058, txt: '5.8%',
+      what: 'Malpositioned catheters in 10 freehand shunt operations, 5.8% of the freehand group',
+      by: 'Leu et al., J Neurol Surg A 2021', url: 'https://doi.org/10.1055/s-0040-1714388',
+    }] },
+    cases: ['vp-shunt'],
+    last: 2,
+    desc: 'The stylet comes out and no fluid follows: take the catheter out, check both landmarks, one careful pass.',
+  },
+  {
+    id: 'vp_block',
+    title: 'Blocked valve',
+    short: 'Blocked valve',
+    rates: { 'vp-shunt': [{
+      p: 0.039, txt: '3.9%',
+      what: 'Valve malfunction in 9 of 232 adults with a new shunt, found during a follow-up of 33 months on average. The game brings it into the operation',
+      by: 'Nigim et al., Asian J Neurosurg 2014', url: 'https://doi.org/10.4103/1793-5482.136717',
+    }] },
+    cases: ['vp-shunt'],
+    last: 4,
+    desc: 'Nothing drips from the lower end: test above the valve, flush below it, change the valve.',
+  },
+  {
+    id: 'vp_extra',
+    title: 'Catheter outside the peritoneum',
+    short: 'Outside the peritoneum',
+    rates: { 'vp-shunt': [{
+      p: 0.026, txt: '2.6%',
+      what: 'Malposition of the lower catheter in 2 of 77 open operations, found later because of abdominal pain. The game brings it into the operation',
+      by: 'Nigim et al., Asian J Neurosurg 2014', url: 'https://doi.org/10.4103/1793-5482.136717',
+    }] },
+    cases: ['vp-shunt'],
+    techs: { 'vp-shunt': ['open'] },
+    last: 5,
+    desc: 'The catheter curls up in the wall of the abdomen: take it out, find the real opening, feed it in again.',
+  },
+  {
+    id: 'vp_bowel',
+    title: 'Hole in the bowel',
+    short: 'Bowel injury',
+    rates: { 'vp-shunt': [{
+      p: 0.0049, txt: '0.5%',
+      what: 'Small bowel injured in 2 of 405 laparoscopic shunt operations, and repaired at once',
+      by: 'Alyeldien et al., Int J Surg 2016', url: 'https://doi.org/10.1016/j.ijsu.2016.07.052',
+    }] },
+    cases: ['vp-shunt'],
+    techs: { 'vp-shunt': ['lap'] },
+    last: 5,
+    desc: 'The first look with the camera shows a hole in a loop of bowel under the trocar: hold the loop, sew the hole, then bring the catheter in.',
+  },
+  {
+    id: 'vp_hem',
+    title: 'Bleeding along the catheter',
+    short: 'Bleeding in the brain',
+    rates: { 'vp-shunt': [{
+      p: 0.0585, txt: '5.85%',
+      what: 'Bleeding inside the skull after a ventriculoperitoneal shunt in 49 of 838 patients',
+      by: 'Wang et al., Sci Rep 2025', url: 'https://doi.org/10.1038/s41598-025-08799-1',
+    }] },
+    cases: ['vp-shunt'],
+    last: 6,
+    desc: 'The CT after two hours shows blood along the catheter: examine him, then choose between watching and operating.',
+  },
+  {
+    id: 'vp_over',
+    title: 'Overdrainage',
+    short: 'Overdrainage',
+    rates: { 'vp-shunt': [{
+      p: 0.12, txt: '12%',
+      what: 'Subdural hematoma within three months in 6 of 49 patients with an open shunt',
+      by: 'Luciano et al., N Engl J Med 2025', url: 'https://doi.org/10.1056/NEJMoa2503109',
+    }] },
+    cases: ['vp-shunt'],
+    last: 6,
+    desc: 'Headache on standing and a thin layer of blood over the brain at six weeks: change the valve setting from outside, then scan again.',
+  },
+  {
+    id: 'ed_deter',
+    title: 'Herniation before the bone is open',
+    short: 'Herniation',
+    rates: { 'acute-epidural': [{
+      p: 0.22, txt: '22%',
+      what: 'Neurological deterioration after reaching the hospital in 19 of 85 operated patients. The game brings it into the operation',
+      by: 'Marchesini et al., Brain Spine 2026', url: 'https://doi.org/10.1016/j.bas.2026.105963',
+    }] },
+    cases: ['acute-epidural'],
+    last: 1,
+    desc: 'The pulse falls, the pressure climbs and the second pupil opens: buy time with CO₂ and mannitol, then suck clot through the first hole.',
+  },
+  {
+    id: 'ed_dural',
+    title: 'Dura torn by the craniotome',
+    short: 'Dural tear',
+    rates: { 'acute-epidural': [{
+      p: 0.30, txt: '30%',
+      what: 'Accidental dural tears in 30 of 100 craniotomies of every kind and with every tool, 64 of them for lesions inside the brain. The game gives them to the powered craniotome',
+      by: 'Engelhardt et al., Zentralbl Neurochir 2005', url: 'https://doi.org/10.1055/s-2005-836476',
+    }] },
+    cases: ['acute-epidural'],
+    techs: { 'acute-epidural': ['power'] },
+    last: 2,
+    desc: 'Clear fluid leaks from under the bone edge: take the clot out, then close the tear with a patch of pericranium.',
+  },
+  {
+    id: 'ed_hypo',
+    title: 'Low blood pressure at decompression',
+    short: 'Low pressure',
+    rates: { 'acute-epidural': [{
+      p: 0.38, txt: '38%',
+      what: 'Low blood pressure at any time during emergency surgery for moderate to severe head injury, with any clot, in 384 of 1,018 patients, 17 to 67% depending on the study. The game places it at decompression',
+      by: 'Gomez et al., Anesth Analg 2026', url: 'https://doi.org/10.1213/ane.0000000000008508',
+    }] },
+    cases: ['acute-epidural'],
+    last: 3,
+    desc: 'The clot comes out and the blood pressure falls: volume first, then a vasopressor.',
+  },
+  {
+    id: 'ed_swell',
+    title: 'Brain swelling after the clot is out',
+    short: 'Brain swelling',
+    rates: { 'acute-epidural': [{
+      p: 0.076, txt: '7.6%',
+      what: 'Swelling or bleeding from excess blood flow within 6 hours of evacuation in 12 of 157 patients, all with herniation before surgery. The game shows it during the operation',
+      by: 'Huang et al., Front Neurol 2023', url: 'https://doi.org/10.3389/fneur.2023.1141395',
+    }] },
+    cases: ['acute-epidural'],
+    last: 3,
+    desc: 'The dura rises, tight, through the opening: head up, CO₂ down, cold saline, mannitol, and the dura stays closed.',
+  },
+  {
+    id: 'ed_rebleed',
+    title: 'Bleeding starts again',
+    short: 'Rebleeding',
+    rates: { 'acute-epidural': [{
+      p: 0.144, txt: '14.4%',
+      what: 'Bleeding again after craniotomy, from any source, in 14 of 97 patients. The game brings it into the operation and puts it at the meningeal artery',
+      by: 'Zhang et al., Front Neurol 2025', url: 'https://doi.org/10.3389/fneur.2025.1502408',
+    }] },
+    cases: ['acute-epidural'],
+    last: 4,
+    desc: 'Bright blood wells up from under the low edge: find the foramen spinosum and plug it with bone wax.',
+  },
 ];
 
 // La complicanza riguarda questo intervento, con questa tecnica? (senza tecnica: basta una qualsiasi)
@@ -455,6 +657,9 @@ export function buildCrisisPack(procId) {
   if (procId === 'fempop-bypass') return fempopPack();
   if (procId === 'coarctation') return coarctPack();
   if (procId === 'pyloromyotomy') return pyloricPack();
+  if (procId === 'chronic-subdural') return subduralPack();
+  if (procId === 'vp-shunt') return shuntPack();
+  if (procId === 'acute-epidural') return epiduralPack();
   const isCabg = procId === 'cabg';
   const phBypass = 1;
   const phChatter = 2;

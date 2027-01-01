@@ -7,7 +7,7 @@ import { MAT, pipe } from '../tools.js';
 import { tissue } from '../tissue.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, shell, lumen } from './base.js';
-import { limb, egg, trunk, head, headAxes, BABY, rad } from '../body.js';
+import { Figure, BABY } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 export const PYLORUS_CAMS = {
@@ -33,15 +33,12 @@ export class Pylorus extends Region {
     this.rate = { del: 1.5, infl: 1.0 };
   }
   // il lattante intero, supino. Ombelico a circa il 62% fra xifoide e pube (Onal 2010); braccia lungo i fianchi e gambe divaricate sono una scelta mia
+  // lattante ingrandito ZOOM volte, supino, con le gambe a rana
   anatomy() {
-    const A = Object.fromEntries(Object.entries(BABY).map(([k, v]) => [k, v * ZOOM])), M = MX, y1 = 1, y0 = y1 - A.chestD + .4, zu = UMB[1], zp = zu + 4.52 * 1.127 * ZOOM, zx = zu - 7.41 * 1.127 * ZOOM, zr = zp + 2.2 * ZOOM, zv = zr - A.crownRump, s = A.headL / 19.2, H = head([M, y0 + 10.6 * s, zv + 10.8 * s], headAxes(0, .04), s, 1);
-    const ra = rad(A.armC), rf = rad(A.forearmC), rt = rad(A.thigh), rc = rad(A.calf), rk = rad(A.ankle), rn = rad(A.neck), zs = zx - 5.2 * ZOOM, wb = A.waistB / 2, cb = A.chestB / 2, hb = A.hipB / 2, sh = A.shoulder / 2, S = f => [1, -1].map(f);
-    const belly = trunk(M, [[zs - 2, -6.5, y0 + 4, 7], [zs + 3, -1.4, y0, cb - 1], [zx - 5, y1 + .3, y0, cb], [zx + 2, y1 + .2, y0, cb - .2], [-4, y1, y0, wb + .3], [2, y1, y0, wb], [8, y1 - .1, y0, wb + .2], [13, y1 - 1.0, y0, hb - .4], [zp, y1 - 3.4, y0, hb], [zr, y1 - 8, y0 + 1, hb - 1.5]], 3);
+    const M = MX, y0 = -23.6;
     return {
-      parts: [belly, limb([[M, y0 + 10, zs - 9, rn], [M, y0 + 10, zs + 2, rn + .5]], 4)], y0, R: 70, Z: 72, table: [M, 38, -70, 72], lift: .6, sag: .035, it: 160, shade: 1.1, band: .42, relief: (x, z) => this.ombelico(x, z), win: [[M - 10.4, -13], [M + 10.4, -13], [M + 10, 12.4], [M - 10, 12.4]],
+      fig: Figure.get('lattante'), y0, R: 70, Z: 72, table: [M, 38, -70, 72], lift: .6, sag: .035, it: 160, shade: 1.1, band: .42, relief: (x, z) => this.ombelico(x, z), win: [[M - 10.4, -13], [M + 10.4, -13], [M + 10, 12.4], [M - 10, 12.4]],
       core: (x, z) => 1.3 - Math.hypot((x - .9) / 7, (z - 1) / 6.5),
-      over: [H[0], H[1], H[4], ...S(i => limb([[M + i * (sh - ra), y0 + 9.5, zs + 2.5, ra + .8], [M + i * (sh + 2.5), y0 + 6, zs + 2.5 + A.upperArm * .9, rf], [M + i * (sh - .5), y0 + 5, zs + A.upperArm * .9 + A.lowerArm * .75, rk * .85], [M + i * (sh - 1), y0 + 5, zs + A.upperArm * .9 + A.lowerArm, rk * .85]], 3)),
-        ...S(i => limb([[M + i * (hb - rt), y0 + rt + 1.6, zp - 1, rt + 1.4], [M + i * (hb + 1), y0 + rt + 2.4, zp + A.rumpKnee * .36, rt + .9], [M + i * (hb + 4.4), y0 + rt + 2.4, zp + A.rumpKnee * .70, rc + 1.4], [M + i * (hb + 2.4), y0 + rc + 1, zp + A.rumpKnee * .72 + A.kneeSole * .36, rc + 1.1], [M + i * (hb - 3), y0 + rk + .5, zp + A.rumpKnee * .72 + A.kneeSole * .86, rk], [M + i * (hb - .5), y0 + rk + 5, zp + A.rumpKnee * .72 + A.kneeSole * .95, 3.6]], 3))],
     };
   }
   skin0(x, z) { const d = Math.min(.96, Math.abs(x - MX) / (BABY.waistB * ZOOM / 2)); return 1 - BABY.chestD * ZOOM / 2 * (1 - (1 - d ** 2.5) ** .4) + this.ombelico(x, z); }

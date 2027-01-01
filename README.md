@@ -13,6 +13,9 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
   - Case 04 — Femoro-Popliteal Bypass (*reversed saphenous vein, above or below the knee*, 40 steps): https://opusmed.app/?case=fempop-bypass
   - Case 05 — Neonatal Coarctation Repair (*extended end-to-end* or *subclavian flap*, 34 steps): https://opusmed.app/?case=coarctation
   - Case 06 — Pyloromyotomy (*open* or *laparoscopic*, 15 steps): https://opusmed.app/?case=pyloromyotomy
+  - Case 07 — Chronic Subdural Hematoma (*power perforator* or *hand drill*, 26 steps): https://opusmed.app/?case=chronic-subdural
+  - Case 08 — Ventriculoperitoneal Shunt (*mini-laparotomy*, 39 steps, or *laparoscopy*, 41 steps): https://opusmed.app/?case=vp-shunt
+  - Case 09 — Acute Epidural Hematoma (*powered craniotome*, 34 steps, or *Gigli wire saw*, 36 steps): https://opusmed.app/?case=acute-epidural
 - **Support Development:** https://buymeacoffee.com/alex.castle
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
@@ -44,6 +47,18 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
 ### 06 · Pyloromyotomy (*open* or *laparoscopic*)
 - **16 clinical steps** across 5 operative phases on a five-week-old: electrolyte check, stomach emptying, open incision or three-port laparoscopy with a camera view, serosal incision, muscle spreading, mobility test, air leak test, and closure.
 - Capnography on the monitor. Emergencies: desaturation, mucosal perforation, incomplete myotomy.
+
+### 07 · Chronic Subdural Hematoma (*power perforator* or *hand drill*)
+- **26 clinical steps** across 6 operative phases on an awake 76-year-old: side check on the scan, local anesthesia, scalp arteries sealed with bipolar forceps, burr hole with an automatic perforator or a Hudson brace, dural artery, cross-shaped dural opening (the dura alone, or the dura and the outer membrane together), slow drainage, irrigation at 37 °C, subdural drain, and closure.
+- Drill gauge with the three layers of the skull. Emergencies: perforator plunge, seizure, fresh bleeding from the scalp, tension pneumocephalus.
+
+### 08 · Ventriculoperitoneal Shunt (*mini-laparotomy* or *laparoscopy*)
+- **39 or 41 clinical steps** across 7 operative phases on a man with normal pressure hydrocephalus: choice of side on the scan, curved scalp flap, burr hole at Kocher's point, glove change, freehand ventricular catheter aimed with two landmarks, fluid sample, pocket behind the ear, tunnel from the head to the belly, adjustable valve, then the abdomen opened layer by layer or a camera and two silk stitches on the ligaments of the liver, closure, and the scans after two hours and six weeks.
+- Depth scale for the catheter and a gauge for the tip of the tunneler. Emergencies: missed ventricle, blocked valve, catheter outside the peritoneum, hole in the bowel, bleeding along the catheter, overdrainage.
+
+### 09 · Acute Epidural Hematoma (*powered craniotome* or *Gigli wire saw*)
+- **34 or 36 clinical steps** across 6 operative phases on a patient who is herniating: mannitol and ventilation targets, scalp flap in one piece, Raney clips, burr holes, bone flap cut with a craniotome or sawn with a wire, clot evacuation, middle meningeal artery, bone wax, dural tack-up stitches, bone flap fixed with plates or sutures, drain, and closure.
+- A clock counts the minutes of herniation. Emergencies: herniation before the bone is open, dural tear, low blood pressure at decompression, brain swelling, new bleeding.
 
 ---
 
@@ -83,6 +98,7 @@ The demo panel on `/hub` plays `assets/gameplay.mp4` with `assets/gameplay-poste
 ## Clinical Sources & Attributions
 
 - **Anatomical 3D models:** Derived from [BodyParts3D](https://lifesciencedb.jp/bp3d/), © The Database Center for Life Science, licensed under [CC Attribution-Share Alike 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified meshes and derived data (`assets/anatomy-3d.json` and `assets/anatomy.json`) are shared under the same license.
+- **Patient bodies:** [MakeHuman](http://www.makehumancommunity.org/) base mesh (CC0), posed for each operation (`assets/bodies-3d.json`).
 - **Hand skeleton:** WebXR Input Profiles (Amazon, MIT License).
 - **Rendering:** Three.js & N8AO.
 - **Team voices** (CABG on-pump): generated with [ElevenLabs](https://elevenlabs.io).

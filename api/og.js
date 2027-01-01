@@ -10,6 +10,9 @@ function hubCard() {
     ['04', 'Fem-Pop Bypass', '40 steps · Live', true],
     ['05', 'Neonatal Coarctation', '34 steps · Live', true],
     ['06', 'Pyloromyotomy', '15 steps · Live', true],
+    ['07', 'Chronic Subdural', '26 steps · Live', true],
+    ['08', 'VP Shunt', '39 steps · Live', true],
+    ['09', 'Acute Epidural', '34 steps · Live', true],
   ];
 
   return new ImageResponse(
@@ -209,8 +212,8 @@ function hubCard() {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '8px 12px',
-                            marginBottom: '6px',
+                            padding: '4px 12px',
+                            marginBottom: '5px',
                             borderRadius: '8px',
                             backgroundColor: active ? 'rgba(255,255,255,0.09)' : 'transparent',
                             borderLeft: active ? '3px solid #d92d20' : '3px solid transparent',
@@ -430,16 +433,17 @@ export default function handler(req) {
                   ['01  Heart Transplant', '02  CABG Bypass'],
                   ['03  Carotid TEA / EEA', '04  Fem-Pop Bypass'],
                   ['05  Neonatal Coarctation', '06  Pyloromyotomy'],
+                  ['07  Chronic Subdural', '08  VP Shunt', '09  Acute Epidural'],
                 ].map((row, r) => ({
                   type: 'div',
                   props: {
-                    style: { display: 'flex', gap: '12px', marginBottom: r === 2 ? '24px' : '10px' },
+                    style: { display: 'flex', gap: '12px', marginBottom: r === 3 ? '22px' : '8px' },
                     children: row.map((label, c) => ({
                       type: 'div',
                       props: {
                         style: {
                           display: 'flex',
-                          padding: '9px 16px',
+                          padding: '7px 15px',
                           borderRadius: '8px',
                           backgroundColor: r || c ? '#ffffff' : '#111418',
                           border: r || c ? '1.5px solid rgba(17,20,24,0.22)' : '1.5px solid #111418',

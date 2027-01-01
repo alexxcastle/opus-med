@@ -9,6 +9,8 @@ import { Neck, NECK_CAMS } from './regions/neck.js';
 import { Leg, LEG_CAMS } from './regions/leg.js';
 import { ChestPed, CHESTPED_CAMS } from './regions/chestped.js';
 import { Pylorus, PYLORUS_CAMS } from './regions/pylorus.js';
+import { Head, HEAD_CAMS } from './regions/head.js';
+import { Shunt, SHUNT_CAMS } from './regions/shunt.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils;
 const to = (v, t, r, dt) => { const d = t - v; return Math.abs(d) < 1e-4 ? t : v + d * (1 - Math.exp(-r * dt)); };
 export const HINGE = V(2.15, -6.05, 0);
@@ -38,10 +40,14 @@ export const CAMS = {
   aortotomy: [[-1.1, 23.0, 6.5], [-.95, -1.1, -3.2]],
 };
 
-Object.assign(CAMS, NECK_CAMS, LEG_CAMS, CHESTPED_CAMS, PYLORUS_CAMS);
+Object.assign(CAMS, NECK_CAMS, LEG_CAMS, CHESTPED_CAMS, PYLORUS_CAMS, HEAD_CAMS);
 // l'inquadratura che mostra tutto il paziente: apertura del caso, vista Patient, limite dello zoom all'indietro
-export const WIDE = { carotid: 'neck_all', fempop: 'leg_all', chestped: 'coa_all', pylorus: 'pyl_all' };
-const REGIONS = { carotid: Neck, fempop: Leg, chestped: ChestPed, pylorus: Pylorus };
+export const WIDE = { carotid: 'neck_all', fempop: 'leg_all', chestped: 'coa_all', pylorus: 'pyl_all', head: 'hd_all' };
+const REGIONS = { carotid: Neck, fempop: Leg, chestped: ChestPed, pylorus: Pylorus, head: Head };
+Object.assign(CAMS, SHUNT_CAMS); WIDE.shunt = 'vp_all'; REGIONS.shunt = Shunt;
+
+import { Craniotomy, CRANIO_CAMS } from './regions/craniotomy.js';
+Object.assign(CAMS, CRANIO_CAMS); WIDE.craniotomy = 'ed_all'; REGIONS.craniotomy = Craniotomy;
 
 class Threads {
   constructor(mat, n, r) { const g = new THREE.CylinderGeometry(r, r, 1, 6, 1, true); this.m = new THREE.InstancedMesh(g, mat, n); this.m.count = 0; this.m.frustumCulled = false; this.m.castShadow = true; this.n = n; this.o = new THREE.Object3D(); }
@@ -83,9 +89,9 @@ export class World {
   // distretto: torace oppure collo/gamba. Gli effetti (gocce, fumo, fili) seguono la radice attiva
   #region(proc) {
     const C = REGIONS[proc?.region]; for (const k in this.regs) this.regs[k].g.visible = false;
-    this.reg = C ? (this.regs[this.#key(proc)] ??= new C(this.p, this.hand, proc.technique)) : null; this.fluid.frame(this.reg?.frame);
+    this.reg = C ? (this.regs[this.#key(proc)] ??= new C(this.p, this.hand, proc.technique)) : null; this.fluid.frame(this.reg?.frame); U.uAcq.value = this.reg?.acqua ?? .95;   // quanto e' limpida l'acqua: 1 per il liquor
     (this.reg ? this.reg.g : this.p.g).add(this.fxg);
-    if (this.reg) { this.reg.g.visible = true; this.reg.acts = Object.fromEntries(proc.ACTIONS.map(a => [a.id, a])); }
+    if (this.reg) { this.reg.world = this; this.reg.g.visible = true; this.reg.acts = Object.fromEntries(proc.ACTIONS.map(a => [a.id, a])); }
     this.p.g.visible = !this.reg; this.bench.visible = this.ben = false; this.hf = null; this.gk = null; this.jets.length = 0;
   }
   height(x, z) { return this.reg ? this.reg.height(x, z) : this.p.height(x, z); }
@@ -292,7 +298,7 @@ export class World {
     const dm = new THREE.MeshPhysicalMaterial({ color: 0xe6ebea, roughness: .22, clearcoat: .8, transparent: true, opacity: .78 });
     add('drain0', pipe([V(-4.9, -3.4, -3), V(-5.1, -2.6, 2), V(-4.4, -.4, 6), V(-3.7, 2.4, 9.4), sk(-4.4, 11.6, .5), V(-6, 3, 17), V(-9, 1, 32)], .42, dm, 110, 14)); add('drain1', pipe([V(3.4, .2, -3), V(3.2, .9, 1), V(2.2, 1.2, 5.4), V(1.2, 2.7, 9.4), sk(1.6, 11.6, .5), V(3, 3, 17), V(5, 1, 32)], .42, dm, 110, 14));
     this.targets('wires').forEach((c, i) => { const z = c.z, y = c.y, sgn = i % 2 ? 1 : -1; add('wire' + i, G(pipe([V(X0 - 1.15, y - .9, z - .1), V(X0 - 1.05, y - .1, z - .08), V(X0 - .5, y + .1, z - .04), V(X0, y + .14, z), V(X0 + .5, y + .1, z + .04), V(X0 + 1.05, y - .1, z + .08), V(X0 + 1.15, y - .9, z + .1)], .05, MAT.wire, 50, 8), pipe(Array.from({ length: 15 }, (_, k) => V(X0 + Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 + Math.sin(k * 1.5) * .06, z + Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6), pipe(Array.from({ length: 15 }, (_, k) => V(X0 - Math.cos(k * 1.5) * .075 + k * .035 * sgn, y + .17 - Math.sin(k * 1.5) * .06, z - Math.sin(k * 1.5) * .04 + k * .02)), .045, MAT.wire, 60, 6))); });
-    this.th = new Threads(MAT.prolene, 320, .034); this.sk = new Threads(MAT.prolene, 160, .045); this.fxg.add(this.th.m, this.sk.m);
+    this.th = new Threads(MAT.prolene, 320, .034); this.sk = new Threads(MAT.prolene, 160, .045); this.seta = new Threads(MAT.silk, 420, .020); this.fxg.add(this.seta.m); this.fxg.add(this.th.m, this.sk.m);
     this.lineMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.07, .003, .003), roughness: .25, clearcoat: 1 }); this.lines = {};
   }
 
@@ -350,7 +356,7 @@ export class World {
   }
 
   #fx() {
-    const N = 760, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.22, .006, .004), roughness: .06, clearcoat: 1, clearcoatRoughness: .03 }), N); m.frustumCulled = false; m.castShadow = true; m.count = N; this.drops = Array.from({ length: N }, () => ({ l: 0, p: V(0, -90, 0), v: V(0, 0, 0), r: .05 })); this.dm = m; this.dN = 0; this.fxg.add(m);
+    const N = 760, m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.22, .006, .004), roughness: .06, clearcoat: 1, clearcoatRoughness: .03 }), N); m.frustumCulled = false; m.castShadow = true; m.count = N; this.drops = Array.from({ length: N }, () => ({ l: 0, p: V(0, -90, 0), v: V(0, 0, 0), r: .05, k: 0 })); this.dm = m; { const w = new THREE.Color(1, 1, 1); for (let i = 0; i < N; i++) m.setColorAt(i, w); } this.dN = 0; this.fxg.add(m);
     const bm = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.24, .005, .004), roughness: .1, clearcoat: 1 }), ch = new THREE.MeshStandardMaterial({ color: new THREE.Color(.045, .014, .007), roughness: .95, transparent: true, depthWrite: false, map: null }); { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 14 * Math.sqrt(i / 60), g = x.createRadialGradient(32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 0, 32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 5 + (i * 7 % 6)); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } ch.alphaMap = null; ch.map = new THREE.CanvasTexture(c); }
     this.bl = this.bleedP.map(c => { const a = new THREE.Mesh(new THREE.SphereGeometry(.42, 18, 12), bm), b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ch); a.scale.y = .35; a.position.copy(c); b.position.copy(c).add(V(0, .04, 0)); b.rotation.x = -Math.PI / 2; a.visible = b.visible = false; this.field.add(a, b); return { a, b, c }; });
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); const tx = new THREE.CanvasTexture(cv);
@@ -358,7 +364,8 @@ export class World {
     this.spark = new THREE.PointLight(0x9fc4ff, 0, 9, 1.6); this.fxg.add(this.spark);
   }
 
-  drop(p, vx, vy, vz, r) { const d = this.drops[this.dN = (this.dN + 1) % this.drops.length]; d.l = 1.6; d.r = r; d.p.copy(p); d.v.set(vx, vy, vz); return d; }
+  // k come in Fluid.add: 0 sangue fresco, 1 sangue vecchio, 2 acqua
+  drop(p, vx, vy, vz, r, k = 0) { const d = this.drops[this.dN = (this.dN + 1) % this.drops.length]; d.l = 1.6; d.r = r; if (d.k !== k) { d.k = k; this.dm.setColorAt(this.dN, (this.dC ??= new THREE.Color()).setRGB(...(k < 1 ? [1, 1, 1] : [lerp(.24, 1.5, k - 1), lerp(2.4, 55, k - 1), lerp(1.5, 78, k - 1)]))); this.dm.instanceColor.needsUpdate = true; } d.p.copy(p); d.v.set(vx, vy, vz); return d; }
   spurt(at, n = 10, f = 6) { const R = Math.random; for (let i = 0; i < n; i++) this.drop(at, (R() - .5) * f, f * (.7 + R() * .8), (R() - .5) * f, .02 + R() ** 2.2 * .085); }
   jet(at, v, rate = 140, T = .6, pulse = 0, sp = .09, big = 1) { this.jets.push({ at: at.clone(), v: v.clone(), rate, T, T0: T, pulse, sp, big, a: 0, t: 0 }); }
   ooze(at, r = .5, a = .08, n = 5) { for (let i = 0; i < n; i++) { const t = Math.random() * 6.283, k = Math.sqrt(Math.random()) * r; this.fluid.add(at.x + Math.cos(t) * k, at.z + Math.sin(t) * k, .12 + Math.random() * .22, a); } }
@@ -524,7 +531,7 @@ export class World {
     const v = this.v, g = this.tg, p = this.p, st = this.st, O = this.o; if (!g) return;
     // veduta laparoscopica: niente mani, solo gli strumenti lunghi, e il bordo rotondo dell'ottica
     { const sc = !!this.reg?.scope; this.hand.arm.visible = this.hand.sleeve.visible = !sc; if (sc !== this.sc) { this.sc = sc; document.body.classList.toggle('scope', sc); } }
-    if (this.reg) { this.reg.step(dt, t, beat, this.first); this.first = 0; U.uBlood.value = 0; this.th.set(this.reg.segs(st)); this.sk.set(this.reg.closing()); this.#particles(dt, t, id => id in st.done, beat); return; }
+    if (this.reg) { this.reg.step(dt, t, beat, this.first); this.first = 0; U.uBlood.value = 0; this.th.set(this.reg.segs(st)); this[this.reg.silk ? 'seta' : 'sk'].set(this.reg.closing()); this[this.reg.silk ? 'sk' : 'seta'].set([]); this.#particles(dt, t, id => id in st.done, beat); return; }
     const D = id => id in st.done, k = this.first ? 1e4 : 1; if (this.first) dt = Math.max(dt, .016);
     let ch = this.dirty; const S = (n, r) => { const o = v[n]; v[n] = to(o, g[n], r * k, dt); if (Math.abs(o - v[n]) > 2e-5) return true; };
     if (S('b', D('chiudi') ? 1.6 : 7)) ch = 1; if (S('s', 2)) ch = 1; if (S('p', 1.6)) ch = 1;
@@ -616,7 +623,7 @@ export class World {
   #particles(dt, t, D, beat) {
     const R = Math.random, F = this.fluid; this.#bleed(dt, t, D, beat);
     this.jets = this.jets.filter(j => { j.T -= dt; j.t += dt; const p = j.pulse ? Math.max(0, .22 + Math.sin(j.t * j.pulse * 6.283)) : Math.min(1, j.T / j.T0 * 2.2); j.a += j.rate * dt * p; const f = .55 + .45 * p; while (j.a >= 1) { j.a--; const u = R() * dt, s = j.sp * j.v.length(), q = j.at.clone().addScaledVector(j.v, u * f); this.drop(q, j.v.x * f + (R() - .5) * s, j.v.y * f + (R() - .5) * s, j.v.z * f + (R() - .5) * s, (.045 + R() ** 1.8 * .085) * j.big); } return j.T > 0; });
-    const o = this.dO ??= new THREE.Object3D(), Y = V(0, 1, 0), dv = V(0, 0, 0); this.drops.forEach((d, i) => { if (d.l > 0) { d.l -= dt * .9; d.v.y -= 62 * dt; d.p.addScaledVector(d.v, dt); const g = d.v.y < 0 ? this.surf(d.p.x, d.p.z) : -99; if (d.p.y < g) { d.l = 0; const h = Math.hypot(d.v.x, d.v.z), e = Math.min(2.2, h * .16), r = d.r * (1.7 + R() * .9); F.add(d.p.x, d.p.z, r, .03 + d.r * .75, d.v.x / (h || 1) * e, d.v.z / (h || 1) * e); if (d.r > .05 && R() < .6) for (let n = 0; n < 3; n++) F.add(d.p.x + d.v.x * .03 + (R() - .5) * .9, d.p.z + d.v.z * .03 + (R() - .5) * .9, .025 + R() * .04, .03); } }
+    const o = this.dO ??= new THREE.Object3D(), Y = V(0, 1, 0), dv = V(0, 0, 0); this.drops.forEach((d, i) => { if (d.l > 0) { d.l -= dt * .9; d.v.y -= 62 * dt; d.p.addScaledVector(d.v, dt); const g = d.v.y < 0 ? this.surf(d.p.x, d.p.z) : -99; if (d.p.y < g) { d.l = 0; const h = Math.hypot(d.v.x, d.v.z), e = Math.min(2.2, h * .16), r = d.r * (1.7 + R() * .9); F.add(d.p.x, d.p.z, r, .03 + d.r * .75, d.v.x / (h || 1) * e, d.v.z / (h || 1) * e, d.k); if (d.r > .05 && R() < .6) for (let n = 0; n < 3; n++) F.add(d.p.x + d.v.x * .03 + (R() - .5) * .9, d.p.z + d.v.z * .03 + (R() - .5) * .9, .025 + R() * .04, .03, 0, 0, d.k); } }
       if (d.l <= 0) { o.position.set(0, -90, 0); o.scale.setScalar(.001); o.quaternion.identity(); } else { const L = d.v.length(); o.position.copy(d.p); o.quaternion.setFromUnitVectors(Y, dv.copy(d.v).divideScalar(L || 1)); o.scale.set(d.r * .85, d.r * (1 + Math.min(2.6, L * .055)), d.r * .85); } o.updateMatrix(); this.dm.setMatrixAt(i, o.matrix); }); this.dm.instanceMatrix.needsUpdate = true;
     this.smoke.forEach(s => { if (s.l > 0) { s.l -= dt * .8; s.position.y += dt * 4; s.position.x += s.vx * dt; s.scale.setScalar(.5 + (1 - s.l) * 3); s.material.opacity = Math.max(0, s.l) * .22; s.visible = s.l > 0; } }); this.spark.intensity *= Math.exp(-dt * 18);
     if (!this.reg) this.bl.forEach((b, i) => { if (b.a.visible) { b.a.scale.setScalar(1 + .15 * Math.sin(t * 5 + i)); b.a.scale.y = .35; F.add(b.c.x + (R() - .5) * .3, b.c.z + (R() - .5) * .3, .22, dt * .5); if (Math.random() < dt * 5) this.spurt(b.c, 2, 4); } });

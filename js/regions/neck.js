@@ -4,7 +4,7 @@ import { MAT, pipe, tubeMat } from '../tools.js';
 import { tissue } from '../tissue.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, belt, shell, lumen } from './base.js';
-import { limb, egg, head, headAxes, ear, girdle, ADULT, rad } from '../body.js';
+import { limb, Figure } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 export const NECK_CAMS = {
@@ -24,18 +24,16 @@ export class Neck extends Region {
     this.c = new Cut({ x: .55, z: 0, dir: [-.31, .95], L: 6.3, W: 2.75, floor: -2.45, dip: .75, fat: .95, side: [3.0, 3.1], mark: 1 }); this.cuts = [this.c];
     this.rate = { iug: 1.4, plac: 1.5, ev: 1.6 };
   }
-  // il corpo attorno, a grandezza naturale: testa girata a destra (45 gradi) e collo esteso, tronco misurato (lo stesso del torace), spalle all'altezza dello sterno.
+  // il corpo attorno, a grandezza naturale: testa girata a destra (54 gradi) e collo esteso, tronco misurato (lo stesso del torace), spalle all'altezza dello sterno.
   // In piedi dal trago allo sterno ci sono 18.7 cm: qui 20.4, per l'estensione
   anatomy() {
-    const A = ADULT, M = -2.8, Z = 7.2, B = headAxes(Math.PI / 4, .26), H = head([-1.8, -3.2, -14.2], B), T = this.p.torso, E = (l, f, a, r, k) => egg(H.at(l, f, a), r, B, k), rn = rad(A.neck), rb = rad(A.neckBase);
-    const neck = limb([[-.1, -5.2, -14, rn - .1], [.2, 1.5 - rn, -5, rn], [.2, 1.5 - rn, 0, rn], [-1.3, -5.7, 5, rn + .2], [M, -7.6, 10, rb]], 3.5);
-    const lar = [egg([-3.1, -.75, -.6], [1.5, 1.45, 2.0], undefined, 2), limb([[-3.2, -1.3, 1.5, 1.35], [M, -1.9, Z + 1, 1.35]], 2.2)];
+    const M = -1.4, fig = Figure.get('collo');
     // la cute locale comanda attorno all'incisione, il corpo tutto il resto
     const core = (x, z) => { const [u, v] = this.c.uv(x, z); return 1.2 - Math.hypot(u / 4.3, v / 7.4); };
     return {
-      parts: [...H, neck, ...lar, ...girdle(M, Z, -.2)], torso: (x, z) => T(x - M - 1, z - Z - 15) - 14 * ss(Z + 1.5 - z, 0, 4) - 30 * ss(Z - 2 - z, 0, 4), table: [M, 29, -34], core, band: .42, win: [[-8.8, -8.0], [8.6, -20.7], [9.4, 13], [-10.4, 13]],
-      props: [limb([[-10.2, -6.4, -14, 3.6], [-9.7, -5.8, -3, 3.8], [-13.5, -6.8, 5, 3]], 2), limb([[10, -7, -24, 3.6], [10.1, -5.8, -8, 3.9], [10.2, -5.6, 0, 3.9], [14, -6.8, 6, 3]], 2)], over: [E(7.6, -1.9, -.4, [1.9, 2.4, 3.4], 1)],
-      solids: [[ear(H.at, B), .13]],
+      fig, y0: -17.5, table: [M, 29, -34], core, band: .42, win: [[-8.8, -8.0], [8.6, -20.7], [9.4, 13], [-10.4, 13]],
+      props: [limb([[-10.2, -6.4, -14, 3.6], [-9.7, -5.8, -3, 3.8], [-13.5, -6.8, 5, 3]], 2), limb([[10, -7, -24, 3.6], [10.1, -5.8, -8, 3.9], [10.2, -5.6, 0, 3.9], [14, -6.8, 6, 3]], 2)],
+      solids: [fig.earGeo((x, y, z) => y > -6 && z < -11.6)],
     };
   }
   // cute al centro del campo: cilindro obliquo e rilievo dello sternocleidomastoideo; mandibola, laringe e clavicole sono nel corpo attorno
@@ -43,9 +41,9 @@ export class Neck extends Region {
     const r = Math.abs(x - .4), base = 1.55 - .036 * r * r - .00042 * r ** 4, ax = .55 - .33 * z, scm = .55 * Math.exp(-(((x - ax - 1.7) / 1.5) ** 2)) * ss(10 - z, 0, 4), gr = -.30 * Math.exp(-(((x - ax + .6) / 1.3) ** 2)) * ss(9 - Math.abs(z), 0, 4);
     return base + scm + gr;
   }
-  // il muscolo divaricato resta sotto la cute: dove il fianco del collo scende, i suoi punti si spostano verso la ferita
-  dentro(m) {
-    const d = this.N(1, 0, 0).sub(this.N(0, 0, 0)), P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), z = P.getZ(i), k = 0; while (k++ < 40 && this.skinY(x, z) < P.getY(i) + .22) { x -= d.x * .08; z -= d.z * .08; } P.setX(i, x); P.setZ(i, z); }
+  // muscolo divaricato, giugulare, digastrico e ipoglosso restano sotto la cute: dove il fianco del collo scende, i loro punti si spostano verso la ferita
+  dentro(m, q = .22) {
+    const d = this.N(1, 0, 0).sub(this.N(0, 0, 0)), P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), z = P.getZ(i), k = 0; while (k++ < 40 && this.skinY(x, z) < P.getY(i) + q) { x -= d.x * .08; z -= d.z * .08; } P.setX(i, x); P.setZ(i, z); }
     P.needsUpdate = true; m.geometry.computeVertexNormals();
   }
   // coordinate locali (u laterale, y, v caudale) -> mondo
@@ -99,7 +97,7 @@ export class Neck extends Region {
     nv('cn12', [[2.5, -2.6, -6.6], [1.7, -1.75, -5.3], [.95, -1.50, -4.92], [.1, -1.36, -4.72], [-.9, -1.18, -4.62], [-1.9, -1.40, -5.0], [-2.8, -2.0, -5.7]], .095); nv('ansa', [[1.15, -1.52, -5.0], [1.02, -1.40, -4.0], [.98, -1.28, -2.0], [.86, -1.10, .4], [.62, -1.20, 2.8], [.30, -1.45, 5.0], [-.3, -1.9, 7.4]], .05);
     // muscoli
     const f1 = this.flesh([this.c.sn, .05, this.c.cs]); this.add('scm', belt([[3.55, -1.7, -7.4], [3.45, -1.05, -3.6], [3.25, -.95, 0], [3.1, -1.1, 3.8], [2.8, -1.8, 7.6]].map(q => this.N(...q)), 1.05, 1.0, f1)); this.dentro(this.o.scm);
-    const omo = this.N(3, 0, 6.8).sub(this.N(-3, 0, 2)); this.add('omo', belt([[-3.3, -1.7, 2.6], [-1.9, -1.35, 4.5], [-.4, -1.25, 5.55], [1.2, -1.25, 6.2], [3.2, -1.7, 6.9]].map(q => this.N(...q)), .42, .13, this.flesh([omo.x, 0, omo.z]))); const dig = this.N(-3, 0, -5.8).sub(this.N(3, 0, -7)); this.add('dig', belt([[3.0, -2.0, -6.9], [1.1, -1.55, -6.0], [-.8, -1.5, -5.75], [-2.9, -2.0, -6.2]].map(q => this.N(...q)), .32, .20, this.flesh([dig.x, 0, dig.z])));
+    const omo = this.N(3, 0, 6.8).sub(this.N(-3, 0, 2)); this.add('omo', belt([[-3.3, -1.7, 2.6], [-1.9, -1.35, 4.5], [-.4, -1.25, 5.55], [1.2, -1.25, 6.2], [3.2, -1.7, 6.9]].map(q => this.N(...q)), .42, .13, this.flesh([omo.x, 0, omo.z]))); const dig = this.N(-3, 0, -5.8).sub(this.N(3, 0, -7)); this.add('dig', belt([[3.0, -2.0, -6.9], [1.1, -1.55, -6.0], [-.8, -1.5, -5.75], [-2.9, -2.0, -6.2]].map(q => this.N(...q)), .32, .20, this.flesh([dig.x, 0, dig.z]))); for (const k of ['iug', 'cn12', 'dig']) this.dentro(this.o[k], .6);
     this.sheath = { cut: this.c, cover: [all, iug, this.T(vf)], u0: v => .30 + .02 * v }; this.sheaths = [this.sheath];
 
     // lacci

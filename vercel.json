@@ -11,7 +11,10 @@
     { "source": "/procedures/carotid-endarterectomy", "destination": "/procedures/carotid-endarterectomy.html" },
     { "source": "/procedures/femoro-popliteal-bypass", "destination": "/procedures/femoro-popliteal-bypass.html" },
     { "source": "/procedures/neonatal-coarctation-repair", "destination": "/procedures/neonatal-coarctation-repair.html" },
-    { "source": "/procedures/pyloromyotomy", "destination": "/procedures/pyloromyotomy.html" }
+    { "source": "/procedures/pyloromyotomy", "destination": "/procedures/pyloromyotomy.html" },
+    { "source": "/procedures/chronic-subdural-hematoma", "destination": "/procedures/chronic-subdural-hematoma.html" },
+    { "source": "/procedures/ventriculoperitoneal-shunt", "destination": "/procedures/ventriculoperitoneal-shunt.html" },
+    { "source": "/procedures/acute-epidural-hematoma", "destination": "/procedures/acute-epidural-hematoma.html" }
   ],
   "headers": [
     {

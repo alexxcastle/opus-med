@@ -26,6 +26,7 @@ export function fillSources(proc) {
   if (st) st.textContent = `${proc.code} — ${proc.title}`;
 }
 
+const clamp01 = v => Math.max(0, Math.min(1, v));
 export class UI {
   constructor(icons) {
     this.icons = icons; this.ov = $('ov'); this.g = this.ov.getContext('2d'); this.msgs = []; this.anc = null;
@@ -160,7 +161,7 @@ export class UI {
   doses(a) {
     const p = $('pop'), b = [...$('who').children].find(q => q.dataset.w === a.who);
     this.anc = b;
-    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro', 'cr_op_press', 'cr_bp', 'cr_vent'].includes(a.id) ? 'With what?' : 'How much?';
+    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro', 'cr_op_press', 'cr_bp', 'cr_vent', 'cr_sz_drug'].includes(a.id) ? 'With what?' : a.id === 'lento' ? 'How should it be set?' : a.id === 'caldo' ? 'How warm?' : 'How much?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
       const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
@@ -233,9 +234,9 @@ export class UI {
       if (guide && a.pts) G.pts().forEach(v => { const p = P(v); ring(p, 13 + pul * 5, 2.2); dot(p, 2.4); });
       if (guide && a.path) {
         const V = G.pathView(a), f = st.tr[a.id] || 0, q = V.pts.map(P);
-        const k = V.cum.findIndex(c => c / V.L >= f), r = q.slice(Math.max(0, k));
+        const k = V.cum.findIndex(c => c / V.L >= f - 1e-6), r = q.slice(Math.max(0, k)), gap = a.deep ? a.deep.gap + 1 : -1;
         g.setLineDash([9, 8]); g.lineCap = 'round';
-        for (const [w, c] of [[5, '#03161db0'], [2.4, '#fff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
+        for (const [w, c] of [[5, '#03161db0'], [2.4, '#fff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); r.forEach((p, i) => g[i && i + Math.max(0, k) !== gap ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
         g.setLineDash([]); if (r[0]) ring(r[0], 11 + pul * 4, 2.4); const e = r[r.length - 1]; if (e) dot(e, 4);
       }
       if (a.rim) {
@@ -252,10 +253,12 @@ export class UI {
       }
       if (guide && a.at && !G.hold) { const p = P(new THREE.Vector3(...a.at)); ring(p, 22 + pul * 7, 2.6); }
     }
-    const tp = this.tipXY = P(G.hpT), h = G.hold; dot(tp, 2.2, .9);
+    const tp = this.tipXY = P(G.hpT), dg = G.drag, h = G.hold || (dg?.a.deep && !dg.out && st.deep == null ? { k: 'deep', a: dg.a, g: dg.g || 0 } : null); dot(tp, 2.2, .9);
     if (G.steady) { g.lineWidth = 3; g.strokeStyle = '#ffffffb0'; g.beginPath(); g.arc(tp[0], tp[1], 17, -Math.PI / 2, -Math.PI / 2 + G.breath * 6.283); g.stroke(); }
+    if (a?.adv && G.avail(a) && a.tool.includes(G.tool)) { this.#sonda(G, a, P); return; }
+    if (dg?.a.dive) { this.#dive(G, dg, tp); return; }
     if (h) {
-      const win = h.k === 'stitch' ? [.52, .86, 1.12] : h.k === 'crank' ? [.3, .84, 1] : null;
+      const win = h.k === 'stitch' ? [.52, .86, 1.12] : h.k === 'deep' ? [.45, 1, 1.2] : h.k === 'crank' ? [.3, .84, 1] : h.k === 'drill' && h.a.hand && guide ? [.88, 1.0, 1.12] : null;
       const A0 = Math.PI * .8, A1 = Math.PI * 2.2, R = 38, mx = win ? win[2] : 1, an = v => A0 + (A1 - A0) * Math.min(1, v / mx);
       const arc = (x, y, w, c) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(tp[0], tp[1], R, x, y); g.stroke(); };
       g.lineCap = 'butt'; arc(A0 - .05, A1 + .05, 13, '#03161dd0');
@@ -263,8 +266,26 @@ export class UI {
         arc(A0, an(win[0]), 7, '#ffffff40'); arc(an(win[0]), an(win[1]), 7, '#fff'); arc(an(win[1]), A1, 7, '#ff5a48');
         const t = an(h.g); g.lineWidth = 4; g.strokeStyle = h.g > win[1] ? '#ff5a48' : '#fff';
         g.beginPath(); g.moveTo(tp[0] + Math.cos(t) * 24, tp[1] + Math.sin(t) * 24); g.lineTo(tp[0] + Math.cos(t) * 50, tp[1] + Math.sin(t) * 50); g.stroke();
-      } else arc(A0, an(h.g), 7, '#fff');
+      } else if (h.k !== 'drill' || !h.a.hand) arc(A0, an(h.g), 7, h.tl > 1 ? '#ff5a48' : '#fff');
     }
+  }
+
+  // sonda che avanza: le due linee di mira si incrociano dove va tenuta; accanto, la scala della profondita'
+  #sonda(G, a, P) {
+    const g = this.g, v = a.adv, c = G.w.targets(a.pts)[0]; if (!c) return; const T = P(c), m = G.stage.cam.matrixWorld.elements, e = P(c.clone().add({ x: m[0] * v.e, y: m[1] * v.e, z: m[2] * v.e })), R = Math.max(12, Math.hypot(e[0] - T[0], e[1] - T[1])), h = G.hold?.k === 'adv' ? G.hold : null, bad = h && h.e > 1, far = Math.hypot(this.tipXY[0] - T[0], this.tipXY[1] - T[1]) > R * 6; if (far && !h) return;
+    const line = (x0, y0, x1, y1, w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }, txt = (s, x, y, al = 'center') => { g.font = '600 12px system-ui, sans-serif'; g.textAlign = al; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#03161dd8'; g.strokeText(s, x, y); g.fillStyle = '#fff'; g.fillText(s, x, y); };
+    g.lineCap = 'round'; const L = R + 46; for (const [w, s] of [[4, '#03161db0'], [1.6, '#ffffffd0']]) { line(T[0] - L, T[1], T[0] - R, T[1], w, s); line(T[0] + R, T[1], T[0] + L, T[1], w, s); line(T[0], T[1] - L, T[0], T[1] - R, w, s); line(T[0], T[1] + R, T[0], T[1] + L, w, s); }
+    for (const [w, s] of [[5, '#03161dcc'], [2.4, bad ? '#ff5a48' : '#fff']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.arc(T[0], T[1], R, 0, 7); g.stroke(); }
+    if (v.axes) { txt(v.axes[0], T[0], T[1] - L - 11); txt(v.axes[1], T[0] - L - 8, T[1], 'right'); }
+    const H = 190, x = T[0] + L + 34, y = T[1] - H / 2, f = v.from || 0, Y = d => y + H * clamp01((d - f) / (v.len - f)), d = f + (v.len - f) * (G.st.tr[a.id] || 0), bar = (a0, b0, w, s) => line(x, Y(a0), x, Y(b0), w, s); g.lineCap = 'butt';
+    line(x, y - 5, x, y + H + 5, 17, '#03161dd0'); bar(f, v.win[0], 9, '#ffffff3c'); if (v.pop) bar(v.pop, v.win[0], 9, '#8fd8ff90'); bar(v.win[0], v.win[1], 9, '#fff'); bar(v.win[1], v.len, 9, '#ff5a48'); line(x - 13, Y(d), x + 13, Y(d), 7, '#03161d'); line(x - 12, Y(d), x + 12, Y(d), 3.4, bad ? '#ff5a48' : '#fff');
+    for (const n of v.win) txt(`${n} ${v.unit}`, x + 18, Y(n), 'left'); if (h) txt(d.toFixed(1), x - 18, Y(d), 'right');
+  }
+  // punta sotto la pelle: quanto e' profonda
+  #dive(G, d, tp) {
+    const g = this.g, H = 84, x = tp[0] - 58, y = tp[1] - H / 2, k = Math.min(1, d.dp || 0), line = (y0, y1, w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); }; g.lineCap = 'butt';
+    line(y - 5, y + H + 5, 17, '#03161dd0'); line(y, y + H * .55, 9, '#fff'); line(y + H * .55, y + H, 9, '#ff5a48'); const q = y + H * k; g.lineWidth = 7; g.strokeStyle = '#03161d'; g.beginPath(); g.moveTo(x - 13, q); g.lineTo(x + 13, q); g.stroke(); g.lineWidth = 3.4; g.strokeStyle = k > .55 ? '#ff5a48' : '#fff'; g.beginPath(); g.moveTo(x - 12, q); g.lineTo(x + 12, q); g.stroke();
+    g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center'; for (const [s, yy] of [['skin', y - 15], ['ribs', y + H + 16]]) { g.lineWidth = 4; g.strokeStyle = '#03161dd8'; g.strokeText(s, x, yy); g.fillStyle = '#fff'; g.fillText(s, x, yy); }
   }
 
   end(r) {
@@ -285,7 +306,7 @@ export class UI {
       d.append(el('span', n.replace(/ anastomosis$/, '')), i, el('b', v + '%')); return d;
     }));
     $('e_u').previousElementSibling.hidden = !r.sut.length;
-    $('e_w').textContent = r.worst.length ? 'To review: ' + r.worst.map(low).join(', ') + '.' : 'No serious complications.';
+    $('e_w').textContent = r.worst.length ? 'To review: ' + r.worst.map(low).join(', ') + '.' : 'No serious complications.'; if (r.note) $('e_w').textContent += ' ' + r.note;
     this.shareTxt = `${proc.shareVerb(r.from)}\n${proc.clockMetricLabel} ${r.isch}, precision ${r.prec}%, complications ${r.comp}, patients lost ${r.dead}.\n${s} points out of 100 as ${r.mode === 'guida' ? 'a resident' : 'chief surgeon'}.\nhttps://opusmed.app/?case=${proc.id}`;
     // record salvato nel browser e operazione consigliata: li prepara main.js a fine intervento
     $('e_r').textContent = r.saved || ''; $('e_r').hidden = !r.saved;
@@ -300,7 +321,7 @@ export function icons(stage, hand) {
   const r = stage.r, N = 136, out = {}, sc = new THREE.Scene(); sc.environment = stage.scene.environment; sc.environmentIntensity = .9; const L = new THREE.DirectionalLight(0xffffff, 1.6); L.position.set(-3, 6, 9); sc.add(L); const fl = v => { for (const k in hand.tools) hand.tools[k].traverse(o => { if (o.material?.un?.uFillT) o.material.un.uFillT.value = v; }); }; fl(1); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200), rt = new THREE.WebGLRenderTarget(N, N, { samples: 4, colorSpace: THREE.NoColorSpace }), px = new Uint8Array(N * N * 4), was = r.getClearAlpha(); r.setClearColor(0, 0);
   for (const k in TOOLS) {
     const g = new THREE.Group(); let c = new THREE.Vector3(0, 7.6, 0), h = 6.3, rot = -.72; if (k === 'mano') { hand.set('mano'); g.add(hand.root); hand.root.position.set(0, 0, 0); hand.root.quaternion.identity(); c.set(0, 6, 0); h = 9.5; rot = .1; } else if (k === 'divaricatore') { for (const n of ['l', 'r', 'bar', 'crank']) { const o = hand.src['retractor_' + n].clone(); o.position.x = n === 'l' ? -5 : n === 'r' ? 5 : n === 'crank' ? -6 : 0; if (n === 'crank') o.position.z = 12.4; g.add(o); } g.rotation.x = Math.PI / 2; c.set(0, -2.5, 0); h = 11.5; rot = 0; } else g.add(hand.tools[k]);
-    if (/can|vent|drain/.test(k)) { c.y = 4.6; h = 5; } if (k === 'sega') { c.set(0, 6.5, 0); h = 7.6; } if (/^l(grasp|knife|sprd|hook)$/.test(k)) { c.set(0, 1.25, 0); h = 1.75; } if (k === 'piastre') { c.y = 8.6; h = 9.6; } const p = new THREE.Group(); p.add(g); if (k !== 'divaricatore') { p.rotation.z = rot; c.applyAxisAngle(new THREE.Vector3(0, 0, 1), rot); } sc.add(p); cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, 60); cam.lookAt(c.x, c.y, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); sc.remove(p); const cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { const s = ((N - 1 - y) * N + i) * 4, d = (y * N + i) * 4; for (let q = 0; q < 3; q++) im.data[d + q] = 255 * Math.pow(px[s + q] / 255, 1 / 2.2); im.data[d + 3] = px[s + 3]; } x.putImageData(im, 0, 0); out[k] = cv; if (k === 'mano') stage.scene.add(hand.root);
+    if (/can|vent|drain/.test(k)) { c.y = 4.6; h = 5; } if (k === 'sega') { c.set(0, 6.5, 0); h = 7.6; } if (/^l(grasp|knife|sprd|hook)$/.test(k)) { c.set(0, 1.25, 0); h = 1.75; } if (k === 'piastre') { c.y = 8.6; h = 9.6; } if (k === 'trapano') { c.set(2, 13.4, 0); h = 10.8; } if (k === 'perfora') { c.set(0, 7.4, 0); h = 6.4; } if (k === 'fisio') { c.y = 9.4; h = 7.4; } if (TOOLS[k].ico) [c.y, h] = TOOLS[k].ico; const p = new THREE.Group(); p.add(g); if (k !== 'divaricatore') { p.rotation.z = rot; c.applyAxisAngle(new THREE.Vector3(0, 0, 1), rot); } sc.add(p); cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.updateProjectionMatrix(); cam.position.set(c.x, c.y, 60); cam.lookAt(c.x, c.y, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); sc.remove(p); const cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), im = x.createImageData(N, N); for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) { const s = ((N - 1 - y) * N + i) * 4, d = (y * N + i) * 4; for (let q = 0; q < 3; q++) im.data[d + q] = 255 * Math.pow(px[s + q] / 255, 1 / 2.2); im.data[d + 3] = px[s + 3]; } x.putImageData(im, 0, 0); out[k] = cv; if (k === 'mano') stage.scene.add(hand.root);
   }
   fl(0); r.setRenderTarget(null); r.setClearColor(0, was); rt.dispose(); return out;
 }

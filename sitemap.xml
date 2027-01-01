@@ -49,6 +49,24 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://opusmed.app/procedures/chronic-subdural-hematoma</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://opusmed.app/procedures/ventriculoperitoneal-shunt</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://opusmed.app/procedures/acute-epidural-hematoma</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://opusmed.app/privacy</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>yearly</changefreq>

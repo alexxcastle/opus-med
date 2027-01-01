@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MAT, pipe } from '../tools.js';
 import { tube, tree, topY } from '../iso.js';
 import { Region, Cut, V, COL, belt, shell, lumen } from './base.js';
-import { limb, egg, join, shaft, ADULT, rad } from '../body.js';
+import { limb, shaft, Figure, ADULT, rad } from '../body.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils;
 
 // le inquadrature che dipendono dalla distanza fra i due campi le completa setVariant
@@ -37,24 +37,16 @@ export class Leg extends Region {
     const zz = this.zz = z => z < -5.4 ? z : -5.4 + (z + 5.4) * (bk ? 2.6 : 1.9), K = (x, z, n, fl) => new Cut({ x, z: zz(z), dir: [n, 1], L: 1.45, W: .78, gape: .3, floor: fl, dip: .15, fat: .8, bed: 1.9, small: 1, mark: 1 }); this.k = [K(2.35, -3.5, .08, .15), K(2.7, 1.6, .05, 0)];
     this.cuts = [this.g0, this.d0, ...this.k]; this.pulG = new THREE.Vector2(); this.bp = { on: 0, t: 0 };
   }
-  // arto destro ruotato in fuori e nudo fino al piede, su un rotolo dietro il ginocchio; bacino, addome e arto sinistro sotto i teli
+  // arto destro ruotato in fuori e nudo fino al piede, su un rotolo dietro il ginocchio; bacino, addome e arto sinistro sotto i teli, braccia sui reggibraccio fuori dal campo
   anatomy() {
-    const A = ADULT, bk = this.variant === 'bk', y0 = -16.5, n = Math.SQRT1_2, D = [-n, n], W = [n, n], R = { th: rad(A.thigh), lo: rad(A.lowThigh), ca: rad(A.calf), an: rad(A.ankle) }, yk = bk ? -3.4 : -4.35, sl = bk ? .1 : .172, dn = z => yk - (z - ZK) * sl;
-    // centro e raggio dell'arto lungo z: circonferenza della coscia sotto l'inguine, della coscia bassa sopra la rotula, del polpaccio, della caviglia
-    const leg = this.leg = shaft([[-34, -1.4, -8.3, R.th + .8], [ZG, -.7, -8.1, R.th + .3], [-8, -.5, 2.1 - R.th, R.th], [5, 0, -6.9, 8.95], [15, .5, bk ? -5.35 : -5.7, 7.6], [ZK - 4, .9, bk ? -4 : -4.65, R.lo], [ZK, 1, yk, 6.2], [ZK + 4.5, 1.1, dn(ZK + 4.5), 5.75], [ZK + 13, 1.2, dn(ZK + 13), R.ca], [ZK + 21, 1.05, dn(ZK + 21), 5.35], [ZK + 31, .8, dn(ZK + 31), 4.1], [ZA - 4, .7, dn(ZA - 4), R.an], [ZA, .6, dn(ZA), R.an + .15]]);
-    const on = (z, d, w, k = 0) => { const [x, y] = leg.at(z); return [x + D[0] * d + W[0] * w, y + D[1] * d + W[1] * w, z + k]; }, ax = [[...W, 0], [...D, 0], [0, 0, 1]];
-    const pat = egg(on(ZK, 5.6, 0), [2.3, 1.35, 2.5], ax, 1.8), con = egg(on(ZK, .4, 3.9, -.3), [2.7, 3.2, 3.0], ax, 3), shin = limb([ZK + 5, ZK + 14, ZK + 26, ZA - 3].map((z, i) => [...on(z, [4.9, 5.1, 3.6, 2.7][i], -.6), [1.3, 1.2, 1.1, 1][i]]), 2.6);
-    // piede: tallone, dorso, avampiede e dita; l'alluce guarda in alto
-    const [ax0, ay0] = leg.at(ZA), q = 1.42, F = (d, w, z, r) => [ax0 + q * (D[0] * d + W[0] * w * 1.06), ay0 + q * (D[1] * d + W[1] * w * 1.06), ZA + z * q, r * q], foot = [
-      limb([F(-2.6, -.2, 2.9, 2.35), F(-1.6, 0, 1.2, 2.4), F(0, 0, -.5, 2.5)], 3), limb([F(-1.6, -.2, 3.0, 2.2), F(4, -.2, 3.6, 2.3), F(8.6, .4, 4.6, 2.0)], 3.4), limb([F(0, .2, .2, 2.4), F(4.2, .6, 2.6, 2.0), F(8.6, 1.3, 4.6, 1.6)], 3.4), limb([F(4, -1.4, 3.8, 1.7), F(8.2, -1.7, 4.8, 1.5)], 2.8),
-      egg(F(.2, 2.1, .2, 0).slice(0, 3), [1.6, 1.6, 2], undefined, 2), egg(F(-.4, -2.0, .7, 0).slice(0, 3), [1.6, 1.6, 2], undefined, 2), ...[[2.35, 1.08, 3.7], [.75, .76, 4.0], [-.5, .70, 3.6], [-1.65, .66, 3.1], [-2.7, .62, 2.5]].map(([w, r, l], i) => limb([F(8.4 - i * .35, w * .9, 4.6, r * 1.05), F(9.6 + l * .45 - i * .4, w, 4.7 + (i ? .1 : 0), r * .92), F(9.4 + l - i * .4, w * 1.03, 5.1, r)], .6))];
-    // la striscia dall'inguine al campo distale la comanda la cute locale; il volume pieno li' e' scavato e disegna tutto il resto
-    const end = this.d0.z + 6.8, own = (x, z) => { const [x0, , r] = leg.at(z); return Math.min(Math.min(5.7, r * .63) - Math.abs(x - x0 - Math.min(.9, r * .1)), end - z); }, M = 8.2, parts = [leg, pat, con, shin], up = join(parts), low = join([leg, shin, ...foot]), zf = ZA - 9;
-    const s1 = Object.assign((x, y, z) => { const o = own(x, z); return Math.max(up(x, y, z) + .005 + .065 * ss(o, -.85, -.35) + .08 * ss(z, zf - .5, zf + .3), Math.min(o - .4, y + 10), z - zf - .6); }, { box: [...up.box] }), s2 = Object.assign((x, y, z) => Math.max(low(x, y, z) + .01 + .08 * (1 - ss(z, zf - .9, zf - .3)), zf - 1.2 - z), { box: [...low.box] }); s1.box[2] = -19; s1.box[5] = zf + 1; s2.box[2] = zf - 1.6;
-    const L = (z, d) => { const [, y, r] = leg.at(z); return [M + 9 + d, y0 + r + (y - r - y0) * .5, z, r]; };
+    const A = ADULT, bk = this.variant === 'bk', y0 = -16.5, R = { th: rad(A.thigh), lo: rad(A.lowThigh), ca: rad(A.calf), an: rad(A.ankle) }, yk = bk ? -3.4 : -4.35, sl = bk ? .1 : .172, dn = z => yk - (z - ZK) * sl;
+    // asse e raggio dell'arto lungo z: dicono dove comanda la striscia delle incisioni
+    const leg = shaft([[-34, -1.4, -8.3, R.th + .8], [ZG, -.7, -8.1, R.th + .3], [-8, -.5, 2.1 - R.th, R.th], [5, 0, -6.9, 8.95], [15, .5, bk ? -5.35 : -5.7, 7.6], [ZK - 4, .9, bk ? -4 : -4.65, R.lo], [ZK, 1, yk, 6.2], [ZK + 4.5, 1.1, dn(ZK + 4.5), 5.75], [ZK + 13, 1.2, dn(ZK + 13), R.ca], [ZK + 21, 1.05, dn(ZK + 21), 5.35], [ZK + 31, .8, dn(ZK + 31), 4.1], [ZA - 4, .7, dn(ZA - 4), R.an], [ZA, .6, dn(ZA), R.an + .15]]);
+    // la striscia dall'inguine al campo distale la comanda la cute locale; la pelle vera li' e' aperta e disegna tutto il resto
+    const end = this.d0.z + 6.8, own = (x, z) => { const [x0, , r] = leg.at(z); return Math.min(Math.min(5.7, r * .63) - Math.abs(x - x0 - Math.min(.9, r * .1)), end - z); }, M = 8.2, fig = Figure.get('gamba_' + (bk ? 'bk' : 'ak'), { arms: 0 });
+    const skin = fig.geo((x, y, z) => z > -16.5 && x < M + 5 && !(own(x, z) > .75 && y > -10), (x, y, z) => 1.1 * ss(-z, 15.8, 17) + (y < -10 ? 0 : .01 + .065 * ss(own(x, z), -.85, -.35)), (x, y, z) => y < -10 ? 0 : 2.4 * ss(own(x, z), .75, 1.9));
     return {
-      parts, solids: [[s1, .8], [s2, .55]], solid: 1, y0, Z: 100, table: [M - 1, 33, -62, 94], core: own, band: 1.8,
-      over: [limb([[M, y0 + A.waistD / 2, -62, A.waistB / 2], [M, y0 + A.waistD / 2, -42, A.waistB / 2 + .4], [M, y0 + A.buttockD / 2 - .8, -34, A.hipB / 2 - 1]], 4, A.waistD / A.waistB), limb([-20, -8, 5, 15, ZK, ZK + 13, ZK + 31, ZA].map((z, i) => L(z, i * .5)), 3), limb([[M + 12.6, y0 + 4, ZA + 4, 3.6], [M + 14, y0 + 12, ZA + 6, 3], [M + 16, y0 + 19.5, ZA + 7.5, 2.4]], 2)],
+      fig, solids: [skin], solid: 1, y0, Z: 100, table: [M - 1, 33, -62, 94], core: own, band: 1.8,
       props: [limb([[-10, y0 + 2.2, ZK + 1, 3.1], [12.5, y0 + 2.2, ZK + 1, 3.1]], 2), limb([[-8, y0 + 1, ZA - 9, bk ? 4 : 1.6], [10, y0 + 1, ZA - 9, bk ? 4 : 1.6]], 2)], win: [[-15, -16.2], [6.4, -16.2], [13, ZA + 15], [-18.5, ZA + 15]], noTowel: [2],
     };
   }
@@ -117,8 +109,8 @@ export class Leg extends Region {
     const vt = this.vt = [[-5.05, -6.4], [-4.7, -4.4], [-5.25, -2.0], [-4.85, .6], [-5.2, 3.0], [-4.95, 5.0]].map(([x, z]) => V(x, this.ground(x, z) + 1.18, z)); const vf = this.fV = tree([tube(vt.map((p, i) => [p.x, p.y, p.z, lerp(.20, .25, i / 5)])), ...[[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => { const y = this.ground(x, z) + 1.18; return tube([[x, y, z, .11], [x + q * .32, y, z + .12, .085], [x + q * .55, y - .05, z + .22, .07]]); })], .1);
     this.gauze[0].position.y = .12;   // la cute si solleva un poco quando le ferite si aprono
     this.add('vein', this.iso(vf, .075, this.vnM, () => [0, 0, 0, 1])); this.brP = [[-4.62, -3.9, 1], [-5.15, -.9, -1], [-5.05, 2.2, 1]].map(([x, z, q]) => V(x + q * .34, this.ground(x, z) + 1.2, z + .13)); this.brP.forEach((p, i) => this.tieAt('br' + i, p, .105, .5));
-    const ink = this.ink = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.03, .02, .16), roughness: .5 }); this.inkL = (pts, f) => pipe(pts.map(p => p.clone().setY(topY(f, p.x, p.z, 3.5) + .012)), .028, ink, 110, 5);
-    { const c = new THREE.CatmullRomCurve3(vt), pts = c.getPoints(34); this.vLine = pts.map(p => p.clone().setY(topY(vf, p.x, p.z, 3.5) + .03)); this.add('vInk', this.inkL(pts, vf), 'none'); }
+    const ink = this.ink = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(.03, .02, .16), roughness: .5 }); this.inkL = (pts, f) => pipe(pts.map(p => p.clone().setY(topY(f, p.x, p.z, p.y + 1, p.y - 1) + .012)), .028, ink, 110, 5);
+    { const c = new THREE.CatmullRomCurve3(vt), pts = c.getPoints(34); this.vLine = pts.map(p => p.clone().setY(topY(vf, p.x, p.z, p.y + 1, p.y - 1) + .03)); this.add('vInk', this.inkL(pts, vf), 'none'); }
 
     // --- innesto lato inguine: cappuccio sulla comune, poi libero sulla cute oppure nel tunnel
     const yT = -1.29, hood = [[0, yT - .10, -1.98, .13], [0, yT + .06, -1.45, .26], [.01, yT + .20, -.9, .31], [.03, yT + .36, -.2, .30], [.12, yT + .52, .7, .27]];

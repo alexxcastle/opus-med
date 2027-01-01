@@ -4,6 +4,9 @@ import { CAROTID_CEA } from './carotid-cea.js';
 import { FEMPOP_BYPASS } from './fempop-bypass.js';
 import { COARCTATION } from './coarctation.js';
 import { PYLOROMYOTOMY } from './pyloromyotomy.js';
+import { CHRONIC_SUBDURAL } from './chronic-subdural.js';
+import { VP_SHUNT } from './vp-shunt.js';
+import { ACUTE_EPIDURAL } from './acute-epidural.js';
 import { buildCrisisPack } from '../scenarios.js';
 
 function withCrises(proc) {
@@ -42,13 +45,13 @@ export function resolveTechnique(proc, id) {
   return out;
 }
 
-const RAW = [HEART_TRANSPLANT, CABG, CAROTID_CEA, FEMPOP_BYPASS, COARCTATION, PYLOROMYOTOMY].map(withCrises);
+const RAW = [HEART_TRANSPLANT, CABG, CAROTID_CEA, FEMPOP_BYPASS, COARCTATION, PYLOROMYOTOMY, CHRONIC_SUBDURAL, VP_SHUNT, ACUTE_EPIDURAL].map(withCrises);
 export const CASES = RAW.map(p => (p.techniques ? { ...p, stepsCount: resolveTechnique(p).stepsCount } : p));
 
 export const UPCOMING_CASES = [
   {
     id: 'savr',
-    code: 'CASE 07',
+    code: 'CASE 10',
     title: 'Surgical Aortic Valve Replacement',
     aka: 'SAVR · Prosthetic Valve',
     specialty: 'Cardiac Surgery',
@@ -56,7 +59,7 @@ export const UPCOMING_CASES = [
   },
   {
     id: 'pediatric-vsd',
-    code: 'CASE 08',
+    code: 'CASE 11',
     title: 'Pediatric VSD Patch Closure',
     aka: 'Congenital Heart Repair',
     specialty: 'Pediatric Cardiac',
@@ -64,7 +67,7 @@ export const UPCOMING_CASES = [
   },
   {
     id: 'type-a-dissection',
-    code: 'CASE 09',
+    code: 'CASE 12',
     title: 'Type A Aortic Dissection Repair',
     aka: 'Hemiarch Replacement',
     specialty: 'Vascular & Aortic',
@@ -72,18 +75,10 @@ export const UPCOMING_CASES = [
   },
   {
     id: 'cardiac-trauma',
-    code: 'CASE 10',
+    code: 'CASE 13',
     title: 'Emergency Thoracotomy & Cardiorrhaphy',
     aka: 'Penetrating Cardiac Trauma',
     specialty: 'Trauma Surgery',
-    status: 'planned',
-  },
-  {
-    id: 'epidural-hematoma',
-    code: 'CASE 11',
-    title: 'Acute Epidural Hematoma Evacuation',
-    aka: 'Trauma Craniotomy',
-    specialty: 'Neurosurgery',
     status: 'planned',
   },
 ];
