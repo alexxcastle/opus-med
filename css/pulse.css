@@ -1,0 +1,6 @@
+/* Bottone "Support Opus Med": cuore rosso, con un piccolo doppio battito ogni 8 secondi. */
+.pulse svg.heart{width:18px;height:18px;flex:none;overflow:visible;fill:#d92d20;transform-origin:50% 55%;animation:heart 8s ease-in-out 1.5s infinite}
+.dark .pulse svg.heart{fill:#ff5a4c}
+.btn.main.pulse svg.heart{width:20px;height:20px;fill:#ff5a4c}.dark .btn.main.pulse svg.heart{fill:#d92d20}
+@keyframes heart{0%,10%,100%{transform:scale(1)}2.5%{transform:scale(1.28)}5%{transform:scale(1)}7%{transform:scale(1.18)}}
+@media (prefers-reduced-motion:reduce){.pulse svg.heart{animation:none}}

@@ -16,7 +16,7 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
   - Case 07 — Chronic Subdural Hematoma (*power perforator* or *hand drill*, 26 steps): https://opusmed.app/?case=chronic-subdural
   - Case 08 — Ventriculoperitoneal Shunt (*mini-laparotomy*, 39 steps, or *laparoscopy*, 41 steps): https://opusmed.app/?case=vp-shunt
   - Case 09 — Acute Epidural Hematoma (*powered craniotome*, 34 steps, or *Gigli wire saw*, 36 steps): https://opusmed.app/?case=acute-epidural
-- **Support Development:** https://buymeacoffee.com/alex.castle
+- **Support Opus Med:** https://opusmed.app/support
 
 > **Educational Disclaimer:** Opus Med is an interactive educational simulation designed for studying operative sequence, instrumentation, and clinical reasoning. **It does not replace accredited medical education, clinical supervision, residency, or certified surgical training.**
 
