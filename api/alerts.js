@@ -1,4 +1,4 @@
-// Avvisi "nuova operazione": conferma, cancellazione (anche con il pulsante della posta) e invio riservato al proprietario.
+// Avvisi "nuova operazione": cancellazione (anche con il pulsante della posta) e invio riservato al proprietario.
 import crypto from 'node:crypto';
 import { NOTIFY_TO, currentUser, fail, line, ownerId, sameSite, text } from './_forum-store.js';
 import { alertMail, change, deliver, findToken, importOld, load, remove, tellOwner, today } from './_alerts.js';
@@ -17,6 +17,7 @@ const WHY = {
 };
 
 const ACTIONS = {
+  // Solo per i link di conferma gia' spediti: dal 2 gennaio 2027 l'iscrizione vale subito. Dopo una settimana si puo' togliere.
   async confirm(b) {
     const s = findToken(await load(), b.t);
     if (!s || (!s.on && Date.now() - s.at > 7 * 864e5)) throw fail(404, 'This link is no longer valid. Please sign up again from the hub.');

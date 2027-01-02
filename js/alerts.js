@@ -1,4 +1,4 @@
-// Pagina /alerts: conferma o cancellazione dal link nell'email; per il proprietario, invio dell'avviso.
+// Pagina /alerts: cancellazione dal link nell'email (o conferma, per i link spediti prima del 2 gennaio 2027); per il proprietario, invio dell'avviso.
 // Il segreto sta dopo il cancelletto, quindi non arriva nei registri del server ne' nelle statistiche.
 const box = document.getElementById('box');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -23,7 +23,7 @@ function ask(title, lead, label, action, t, done) {
 
 function closed() {
   const p = el('p', 'lead', 'To get an email when a new operation comes out, sign up on the '), a = el('a', '', 'Community Hub'); a.href = '/hub'; a.style.color = 'inherit';
-  p.append(a, '. The links in our emails open this page to confirm or to unsubscribe.');
+  p.append(a, '. The links in our emails open this page to unsubscribe.');
   box.replaceChildren(el('h1', '', 'New operation alerts'), p);
 }
 

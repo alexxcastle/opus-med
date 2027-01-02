@@ -1,4 +1,4 @@
-// Avvisi "nuova operazione": elenco degli iscritti in un solo JSON privato, conferma via email, cancellazione vera.
+// Avvisi "nuova operazione": elenco degli iscritti in un solo JSON privato, iscrizione immediata, cancellazione vera.
 // Il segreto nel link (k) sta solo nell'elenco e nell'email di quella persona, quindi non serve alcun accesso.
 import { del, get, list } from '@vercel/blob';
 import crypto from 'node:crypto';
@@ -14,6 +14,7 @@ export const load = async () => (await read(LIST, NONE)).data;
 
 const entry = (e, at, c, on = null) => ({ id: crypto.randomBytes(6).toString('hex'), k: crypto.randomBytes(16).toString('hex'), e, at, c, on });
 const token = s => `${s.id}.${s.k}`;
+const stopHeaders = s => ({ 'List-Unsubscribe': `<${SITE}/api/alerts?u=${s ? token(s) : 'test'}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
 export function findToken(d, t) {
   const [id, k] = String(t ?? '').split('.'), s = d.subs.find(x => x.id === id);
   return s && same(s.k, k) ? s : null;
@@ -38,24 +39,28 @@ export async function deliver(mails, key) {
   } catch (e) { console.warn('[opus-med/alerts] email failed:', e?.name); return { ok: false, why: 'network' }; }
 }
 
-// Iscrizione: resta in attesa finche' non si apre il link. La risposta e' la stessa per chi era gia' iscritto.
+// Iscrizione: vale subito, senza conferma. L'email di benvenuto serve a uscire con un clic se l'indirizzo l'ha scritto qualcun altro.
+// La risposta e' la stessa per chi era gia' iscritto, e un'email non partita non annulla l'iscrizione.
 export async function subscribe(email, country) {
-  const s = await change(d => {
+  const { s, fresh } = await change(d => {
     let s = d.subs.find(x => x.e === email);
-    if (!s) d.subs.push(s = entry(email, Date.now(), country)); else if (!s.on) s.at = Date.now();
-    return s;
+    if (s?.on) return { s, fresh: false };
+    if (!s) d.subs.push(s = entry(email, Date.now(), country));
+    s.on = Date.now();
+    return { s, fresh: true };
   });
-  const link = `${SITE}/alerts#${s.on ? 'u' : 'c'}=${token(s)}`;
-  const [subject, body, foot] = s.on
-    ? ['You already get Opus Med alerts', `This address is already on the list. You will get one email when a new operation comes out.\n\nTo stop the alerts, open this link:\n${link}`, 'You get this email because someone entered this address on opusmed.app/hub.']
-    : ['Confirm your Opus Med alerts', `To get one email when a new operation comes out on Opus Med, open this link and confirm:\n${link}\n\nThe link works for 7 days.`, 'If you did not ask for this, ignore this email. You will not get any alerts.'];
-  return deliver([{ from: FROM(), to: [email], subject, text: `${body}\n\n${foot}\n`, html: page(subject, rich(body), esc(foot)) }]);
+  const link = `${SITE}/alerts#u=${token(s)}`;
+  const [subject, first] = fresh ? ['You are on the Opus Med list', 'You will get one email when a new operation comes out on Opus Med. There is nothing to confirm.']
+    : ['You already get Opus Med alerts', 'This address is already on the list. You will get one email when a new operation comes out.'];
+  const body = `${first}\n\nTo stop the alerts, open this link:\n${link}`, foot = 'You get this email because someone entered this address on opusmed.app/hub. If it was not you, use the link above and we will delete the address.';
+  const welcome = { from: FROM(), to: [email], subject, text: `${body}\n\n${foot}\n`, html: page(subject, rich(body), esc(foot)), headers: stopHeaders(s) };
+  await Promise.all([deliver([welcome]), fresh && tellOwner(s)]);
 }
 
 export const tellOwner = s => NOTIFY_TO ? deliver([{
   from: process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>', to: [NOTIFY_TO],
   subject: `[Opus Med Hub] New release alert subscriber: ${s.e}`,
-  text: `${s.e} confirmed the alerts for new operations.\nCountry: ${s.c || 'unknown'}\n\nWrite to everyone on the list: ${SITE}/alerts\n`,
+  text: `${s.e} signed up for the alerts for new operations.\nCountry: ${s.c || 'unknown'}\n\nWrite to everyone on the list: ${SITE}/alerts\n`,
 }]) : null;
 
 export function alertMail(issue, s) {
@@ -65,7 +70,7 @@ export function alertMail(issue, s) {
     from: FROM(), to: [s ? s.e : NOTIFY_TO], subject: (s ? '' : '[Test] ') + issue.subject,
     text: `${issue.body}\n\n--\n${foot}\nUnsubscribe: ${stop}\n`,
     html: page(issue.subject, rich(issue.body), `${foot} <a href="${stop}" style="color:#55606d">Unsubscribe</a>`),
-    headers: { 'List-Unsubscribe': `<${SITE}/api/alerts?u=${t}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    headers: stopHeaders(s),
   };
 }
 

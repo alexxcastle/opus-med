@@ -71,7 +71,7 @@ Perform real cardiac, vascular and pediatric procedures step by step in WebGL 2 
 - **Serverless backend (Vercel):**
   - `api/og.js` — dynamic Edge Open Graph preview banner (`/og-image.png`)
   - `api/hub.js` — clinician/student feedback submitted from `/hub`, kept in private Vercel Blob storage, and sign-up for release alerts
-  - `api/alerts.js` — release alerts at `/alerts`: sign-ups confirmed by email, one-click unsubscribe that deletes the address, and a form only the owner can use to write to the list. Emails leave from `alerts@opusmed.app` (override with `RESEND_ALERTS_FROM`), at most 80 a day to stay inside Resend's free plan (override with `ALERTS_PER_DAY`)
+  - `api/alerts.js` — release alerts at `/alerts`: sign-ups that take effect at once, one-click unsubscribe that deletes the address, and a form only the owner can use to write to the list. Emails leave from `alerts@opusmed.app` (override with `RESEND_ALERTS_FROM`), at most 80 a day to stay inside Resend's free plan (override with `ALERTS_PER_DAY`)
   - `api/forum.js` — public mini forum on `/hub`: topics and replies in one private Blob JSON, conditional writes, rate limit, signed hide/publish links by email
   - `api/forum-auth.js` — forum sign-up with an emailed 6-digit code or a passkey, no passwords; emails are kept only as salted hashes. Codes are sent from `forum@opusmed.app` (override with `RESEND_FROM_EMAIL`), so the domain must be verified in Resend. Passkeys work only on `opusmed.app`
   - `api/_forum-ai.js` — AI moderation of forum posts with `gpt-oss-20b` on Cloudflare Workers AI (free daily allowance). Needs `CF_ACCOUNT_ID` and `CF_AI_TOKEN`; without them, or if the AI does not answer, posts with links wait for the owner and the rest are published

@@ -1,7 +1,7 @@
 import { put } from '@vercel/blob';
 import { metric } from '@vercel/functions';
 import crypto from 'node:crypto';
-import { NOTIFY_TO, fail, hubLimit, sameSite } from './_forum-store.js';
+import { NOTIFY_TO, hubLimit, sameSite } from './_forum-store.js';
 import { subscribe } from './_alerts.js';
 
 const ALLOWED_ROLES = new Set([
@@ -222,9 +222,8 @@ export default async function handler(req, res) {
   try {
     await hubLimit(type, req, email);
     if (type === 'subscribe') {
-      const mail = await subscribe(email, req.headers['x-vercel-ip-country'] || null);
-      metric('opusmed.hub.submission', 1, { type, outcome: mail.ok ? 'success' : 'error' });
-      if (!mail.ok) throw fail(503, 'We could not send the confirmation email. Please try again later.');
+      await subscribe(email, req.headers['x-vercel-ip-country'] || null);
+      metric('opusmed.hub.submission', 1, { type, outcome: 'success' });
       return res.status(200).json({ ok: true });
     }
     await put(blobKey, JSON.stringify(record, null, 2), {
