@@ -13,12 +13,35 @@ const ALLOWED_ROLES = new Set([
   'non_medical',
 ]);
 
+const ROLE_NAMES = {
+  attending_surgeon: 'Attending Physician / Surgeon',
+  resident_fellow: 'Resident / Fellow',
+  anesthesia_perfusion_rn: 'Anesthesiologist / Perfusionist / OR Nurse',
+  med_nursing_student: 'Medical / Nursing Student',
+  researcher_educator: 'Researcher / Medical Educator',
+  non_medical: 'Non-medical / Curious Learner',
+};
 const ALLOWED_KINDS = new Set(['new_procedure', 'clinical_correction']);
+const ABOUT = ['Order', 'Tool', 'Technique', 'Dose or value', 'Anatomy', 'Consequence', 'Source'];
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function clean(v, max) {
   return String(v ?? '').trim().slice(0, max);
 }
+
+const line = (v, max) => clean(String(v ?? '').replace(/\s+/g, ' '), max);
+
+// Segnalazione partita da un passaggio dell'operazione: il gioco aggiunge da solo dove ci si trovava
+function readStep(v) {
+  if (!v || typeof v !== 'object') return null;
+  const s = { procedure: line(v.procedure, 120), technique: line(v.technique, 80), step: line(v.step, 160), number: line(v.number, 20), id: line(v.id, 60), tool: line(v.tool, 60), lastDone: line(v.lastDone, 160), lastError: line(v.lastError, 160), mode: line(v.mode, 20), about: ABOUT.filter(a => Array.isArray(v.about) && v.about.includes(a)) };
+  return s.procedure ? s : null;
+}
+const stepRows = s => [
+  ['Operation', [s.procedure, s.technique].filter(Boolean).join(' · ')],
+  ['Step', [s.number, s.step].filter(Boolean).join(' · ')],
+  ['Tool in hand', s.tool], ['Last step done', s.lastDone], ['Last mistake', s.lastError], ['Mode', s.mode], ['About', s.about.join(', ')],
+].filter(r => r[1]);
 
 function escHtml(s) {
   return String(s ?? '')
@@ -44,7 +67,9 @@ async function sendResendNotification(record, blobKey) {
   const fromAddr = process.env.RESEND_FROM_EMAIL || 'Opus Med Hub <onboarding@resend.dev>';
 
   let replyTo;
-  const kindLabel = record.kind === 'clinical_correction' ? 'Clinical Correction' : 'New Procedure';
+  const step = record.step ? stepRows(record.step) : [];
+  const kindLabel = record.step ? 'Step report' : record.kind === 'clinical_correction' ? 'Clinical Correction' : 'New Procedure';
+  const role = record.step ? ROLE_NAMES[record.role] : record.role;
   const att = record.attachment;
   if (record.contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.contact)) replyTo = record.contact;
   const subject = `[Opus Med Hub] ${kindLabel}: ${record.topic}`;
@@ -52,7 +77,8 @@ async function sendResendNotification(record, blobKey) {
     `New ${kindLabel} submission from Opus Med Hub`,
     '----------------------------------------',
     `Topic: ${record.topic}`,
-    `Role: ${record.role}${record.specialty ? ` (${record.specialty})` : ''}`,
+    ...step.map(([k, v]) => `${k}: ${v}`),
+    `Role: ${role}${record.specialty ? ` (${record.specialty})` : ''}`,
     `Contact: ${record.contact || '—'}`,
     `Country: ${record.country || 'unknown'}`,
     `Time: ${record.createdAt}`,
@@ -67,7 +93,8 @@ async function sendResendNotification(record, blobKey) {
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:620px;padding:24px;background:#ffffff;color:#0d1117;border:1px solid #e5e7eb;border-radius:12px;">
       <p style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#d92d20;margin:0 0 8px;">OPUS MED HUB · ${escHtml(kindLabel.toUpperCase())}</p>
       <h2 style="margin:0 0 14px;font-size:22px;">${escHtml(record.topic)}</h2>
-      <p style="margin:0 0 6px;font-size:14px;"><strong>Role:</strong> ${escHtml(record.role)}${record.specialty ? ` — ${escHtml(record.specialty)}` : ''}</p>
+      ${step.map(([k, v]) => `<p style="margin:0 0 6px;font-size:14px;"><strong>${k}:</strong> ${escHtml(v)}</p>`).join('\n      ')}
+      <p style="margin:0 0 6px;font-size:14px;"><strong>Role:</strong> ${escHtml(role)}${record.specialty ? ` — ${escHtml(record.specialty)}` : ''}</p>
       <p style="margin:0 0 6px;font-size:14px;"><strong>Contact:</strong> ${escHtml(record.contact || '—')} · <strong>Country:</strong> ${escHtml(record.country || 'unknown')}</p>
       ${att ? `<div style="margin:12px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;"><strong>Attachment:</strong> ${escHtml(att.name)} (${escHtml(fmtBytes(att.size))})<br><span style="color:#64748b;font-size:12px;">Private Blob path: <code>${escHtml(att.pathname)}</code></span></div>` : ''}
       <div style="margin:14px 0 0;padding:14px 16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;white-space:pre-wrap;font-size:14px;line-height:1.58;color:#111827;">${escHtml(record.message)}</div>
@@ -127,7 +154,7 @@ export default async function handler(req, res) {
   }
 
   const type = clean(body.type, 24);
-  if (type !== 'subscribe' && type !== 'feedback') {
+  if (type !== 'subscribe' && type !== 'feedback' && type !== 'step') {
     return res.status(400).json({ error: 'Unsupported submission type' });
   }
 
@@ -146,22 +173,25 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
   } else {
-    const kind = ALLOWED_KINDS.has(body.kind) ? body.kind : 'new_procedure';
+    const step = type === 'step' ? readStep(body.step) : null;
+    const kind = step ? 'clinical_correction' : ALLOWED_KINDS.has(body.kind) ? body.kind : 'new_procedure';
     const role = clean(body.role, 40);
     if (!ALLOWED_ROLES.has(role)) {
       metric('opusmed.hub.submission', 1, { type, outcome: 'invalid' });
       return res.status(400).json({ error: 'Please select whether you are a clinician, student, or learner.' });
     }
     roleTag = role;
-    const topic = clean(body.topic, 160);
-    const message = clean(body.message, 15000);
+    const n = step?.number.match(/^\d+/)?.[0];
+    const topic = step ? step.procedure + (n ? `, step ${n}` : step.number ? `, ${step.number.toLowerCase()}` : '') : clean(body.topic, 160);
+    const message = clean(body.message, step ? 4000 : 15000);
+    if (type === 'step' && !step) return res.status(400).json({ error: 'We could not read which step this is about.' });
     if (!topic || !message) {
       metric('opusmed.hub.submission', 1, { type, outcome: 'invalid' });
       return res.status(400).json({ error: 'Please fill in both the procedure/topic and details.' });
     }
 
     let attachment = null;
-    if (body.attachment && typeof body.attachment === 'object') {
+    if (!step && body.attachment && typeof body.attachment === 'object') {
       const aPath = clean(body.attachment.pathname, 300);
       const aName = clean(body.attachment.name, 200);
       const aSize = Number(body.attachment.size) || 0;
@@ -180,6 +210,7 @@ export default async function handler(req, res) {
       specialty: clean(body.specialty, 120) || null,
       topic,
       message,
+      ...(step && { step }),
       contact: clean(body.contact, 140) || null,
       attachment,
       createdAt: now.toISOString(),

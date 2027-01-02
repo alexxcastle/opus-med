@@ -141,6 +141,7 @@ export const ACUTE_EPIDURAL = {
   region: 'craniotomy',
   estTime: '9–13 min',
   lead: 'A blow to the temple. He stood up, talked, even joked about it. An hour later he could not be woken. An artery is bleeding between the skull and the brain, and the brain is running out of room.',
+  badSuture: 'Uneven stitches. This may leak.',   // qui non ci sono clamp
   intro: 'Twenty-four years old, hit on the left temple by a ball. He felt fine, then the headache came, then sleep. Now he is in a coma, his left pupil is wide open and the right arm barely moves. The CT shows a lens of fresh blood under a fracture.',
   techniques: [
     { id: 'power', label: 'Powered craniotome', short: 'powered craniotome', desc: 'Three holes with a drill that stops by itself, then a motor cutter joins them. Its foot runs under the bone, and it can tear the dura.', over: { TRAY: T_POWER } },

@@ -363,7 +363,7 @@ export class Game {
     const cue = proc.CUES?.[id]; if (cue && !this.pending(id)) this.ui.say(cue[0], typeof cue[1] === 'function' ? cue[1](hm(st.isch)) : cue[1]);
     if (a.type === 'suture') {
       const m = q;
-      this.ui.say('First assistant', m > .85 ? 'Even suture line. It holds.' : m > .65 ? 'It holds, but we’ll have to keep an eye on it.' : 'This will bleed when the clamp comes off.');
+      this.ui.say('First assistant', m > .85 ? 'Even suture line. It holds.' : m > .65 ? 'It holds, but we’ll have to keep an eye on it.' : proc.badSuture || 'This will bleed when the clamp comes off.');
     }
 
     // --- Crisis triggers & resolutions

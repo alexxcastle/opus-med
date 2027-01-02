@@ -16,6 +16,7 @@ import { mountCookieBanner } from './cookie.js';
 import { addResult, readLog, recordLine, suggest } from './progress.js';
 import { Voices, hasVoices } from './voices.js';
 import { deviceKind, holdsUp } from './device.js';
+import { mountReport } from './report.js';
 
 const $ = i => document.getElementById(i);
 const KEY = 'opusmed-v1';
@@ -202,6 +203,12 @@ async function boot(data) {
   $('b_menu').onclick = () => { sfx.click(); $('b_menu').setAttribute('aria-expanded', $('menu').classList.toggle('open')); };
   $('b_exit').onclick = () => { sfx.bookClose(); ui.close(); title(); };
   $('help').onclick = () => { sfx.click(); G.help(); };
+  // segnalazione di un errore: mentre si scrive, l'operazione e i suoni della sala si fermano
+  mountReport({
+    game: () => G, store, key: KEY + '-reporter',
+    onPause: late => { G.halt = true; pt.down = false; G.steady = false; ui.close(); if (late) clearTimeout(ui.ft); snd.a?.suspend?.(); },
+    onResume: late => { G.halt = false; snd.a?.resume?.(); if (late) $('d_fail').showModal(); },
+  });
   $('bench').onclick = () => { sfx.click(); G.toggleBench(); };
   $('f_b').onclick = () => { sfx.click(); $('d_fail').close(); G.retry(); };
   $('d_fail').oncancel = e => { e.preventDefault(); $('f_b').click(); };
@@ -298,9 +305,9 @@ async function boot(data) {
   addEventListener('resize', () => { layout(); mon.size(); }); let lay = null;
 
   let last = performance.now(), acc = 0, n = 0, pause = false, stalled = false, f0 = 0, q0 = '';
-  document.addEventListener('visibilitychange', () => { pause = document.hidden; last = performance.now(); if (pause) snd.a?.suspend?.(); else if (G.run) snd.a?.resume?.(); });
+  document.addEventListener('visibilitychange', () => { pause = document.hidden; last = performance.now(); if (pause) snd.a?.suspend?.(); else if (G.run && !G.halt) snd.a?.resume?.(); });
   const frame = now => {
-    requestAnimationFrame(frame); if (pause || G.manual) return;
+    requestAnimationFrame(frame); if (pause || G.halt || G.manual) return;
     const raw = Math.max(0, Math.min(.25, (now - last) / 1000)); last = now;
     if (!G.run) return;
     tick(Math.min(raw, .05), now / 1000);

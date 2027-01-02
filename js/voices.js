@@ -31,7 +31,8 @@ export class Voices {
     this.dir = dir; this.lines = null;
     this.ready = fetch(dir + 'lines.json').then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then(list => {
       if (this.dir !== dir) return;
-      this.lines = new Map(list.map(l => [lineKey(l.who, l.text), { ...l, url: dir + l.id + '.mp3' }]));
+      // src: battuta gia' registrata per un'altra operazione, stesso file
+      this.lines = new Map(list.map(l => [lineKey(l.who, l.text), { ...l, url: l.src ? `assets/voices/${l.src}.mp3` : dir + l.id + '.mp3' }]));
       this.fill([...this.lines.values()].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)));
     }).catch(() => { if (this.dir === dir) { this.dir = ''; this.lines = null; } });
   }

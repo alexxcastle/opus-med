@@ -91,7 +91,7 @@ export class UI {
   update(G) {
     const st = G.st, proc = this.proc, n = G.nxt, guide = st.mode === 'guida' || (n && G.helpId === n.id), card = $('card');
     card.hidden = !guide || !n || G.x.wean;
-    $('help').hidden = guide;
+    $('help').hidden = guide; $('b_rep').hidden = !card.hidden;      // la segnalazione sta nella scheda; senza scheda, sotto l'aiuto
     document.body.classList.toggle('prim', !guide);
     const op = proc.viewsOpen ? proc.viewsOpen(G.D) : 'pericardio' in st.done && !('chiudi' in st.done);
     $('views').hidden = guide || st.bench || !op;
@@ -161,7 +161,7 @@ export class UI {
   doses(a) {
     const p = $('pop'), b = [...$('who').children].find(q => q.dataset.w === a.who);
     this.anc = b;
-    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro', 'cr_op_press', 'cr_bp', 'cr_vent', 'cr_sz_drug'].includes(a.id) ? 'With what?' : a.id === 'lento' ? 'How should it be set?' : a.id === 'caldo' ? 'How warm?' : 'How much?';
+    const prompt = a.id === 'vena_ok' ? 'How do you want it?' : ['inotropi', 'cplegia', 'cr_rv_drug', 'cr_atro', 'cr_op_press', 'cr_bp', 'cr_vent', 'cr_sz_drug'].includes(a.id) ? 'With what?' : a.id === 'lento' ? 'How should it be set?' : a.id === 'caldo' ? 'How warm?' : a.opt.some(([t]) => /\d/.test(t)) ? 'How much?' : 'What do you choose?';
     p.replaceChildren(el('p', prompt), ...a.opt.map(([t], i) => {
       const q = el('button', t); q.type = 'button'; q.onclick = () => { sfx.select(); this.close(); this.game.order(a.order, i); }; return q;
     }));
@@ -178,12 +178,12 @@ export class UI {
   fail(f, a, m) {
     if (f.sev < 3) { this.banner(f.sev === 2 ? '' : 'warn', f.t, m, 5200 + m.length * 22); return; }
     this.voices?.stop(); this.wean(false); $('f_t').textContent = f.t; $('f_m').textContent = m;
-    $('f_r').textContent = (f.out || 'The patient died on the table.') + ' Your next attempt starts right before the mistake.';
+    $('f_r').textContent = (typeof f.out === 'string' ? f.out + ' ' : f.out ? '' : 'The patient died on the table. ') + 'Your next attempt starts right before the mistake.';   // out: 1 = esito grave gia' spiegato nel messaggio
     clearTimeout(this.ft); this.ft = setTimeout(() => $('d_fail').showModal(), 2600);
   }
   done() {}
   tick(t, ok) { const k = $('tick'), p = this.tipXY || [0, 0]; k.textContent = t; k.style.transform = `translate(${p[0] + 40}px,${p[1] - 20}px)`; k.style.color = ok ? '#fff' : '#ffb3a8'; k.classList.remove('on'); void k.offsetWidth; k.classList.add('on'); }
-  wean(on) { $('wean').hidden = !on; if (on) { $('flow').value = 5; this.flowTxt(); $('card').hidden = true; } }
+  wean(on) { $('wean').hidden = !on; if (on) { $('flow').value = 5; this.flowTxt(); $('card').hidden = true; $('b_rep').hidden = false; } }
   weanSet(v) { $('flow').value = v; this.flowTxt(); }
   flowTxt() { $('flow_v').textContent = (+$('flow').value).toFixed(1) + ' L/min'; }
   weanTick(G) {
